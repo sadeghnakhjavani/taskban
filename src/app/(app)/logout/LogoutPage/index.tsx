@@ -1,44 +1,28 @@
 'use client'
 
-import { useAuth } from '@/providers/Auth'
-import Link from 'next/link'
-import React, { Fragment, useEffect, useState } from 'react'
+import { Loader2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import React, { useEffect } from 'react'
 
-export const LogoutPage: React.FC = (props) => {
+import { useAuth } from '@/providers/Auth'
+
+/** Ends the session, then back to the sign-in page (the only public page). */
+export const LogoutPage: React.FC = () => {
   const { logout } = useAuth()
-  const [success, setSuccess] = useState('')
-  const [error, setError] = useState('')
+  const router = useRouter()
 
   useEffect(() => {
-    const performLogout = async () => {
-      try {
-        await logout()
-        setSuccess('Logged out successfully.')
-      } catch (_) {
-        setError('You are already logged out.')
-      }
-    }
-
-    void performLogout()
-  }, [logout])
+    void logout()
+      .catch(() => {})
+      .finally(() => {
+        router.replace('/login')
+        router.refresh()
+      })
+  }, [logout, router])
 
   return (
-    <Fragment>
-      {(error || success) && (
-        <div className="prose dark:prose-invert">
-          <h1>{error || success}</h1>
-          <p>
-            What would you like to do next?
-            <Fragment>
-              {' '}
-              <Link href="/search">Click here</Link>
-              {` to shop.`}
-            </Fragment>
-            {` To log back in, `}
-            <Link href="/login">click here</Link>.
-          </p>
-        </div>
-      )}
-    </Fragment>
+    <div className="grid min-h-dvh place-items-center">
+      <Loader2 aria-hidden className="size-6 animate-spin text-muted-foreground" />
+    </div>
   )
 }

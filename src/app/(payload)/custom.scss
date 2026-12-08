@@ -8,3 +8,433 @@
   clip: rect(0, 0, 0, 0);
   border: 0;
 }
+
+// Two-step sign-in (`components/admin/TwoFactor`): the same code boxes as the customer OTP.
+.two-factor {
+  margin-inline: auto;
+  max-width: 360px;
+  text-align: center;
+  width: 100%;
+
+  &__email {
+    color: var(--theme-elevation-500);
+  }
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  &__code {
+    position: relative;
+
+    input {
+      background: var(--theme-input-bg);
+      border: 1px solid var(--theme-elevation-150);
+      border-radius: 16px;
+      color: var(--theme-text);
+      font-family: monospace;
+      font-size: 18px;
+      height: 48px;
+      text-align: center;
+      width: 100%;
+    }
+
+    // App code: the real input lies invisible over the six boxes.
+    &:not(&--recovery) input {
+      inset: 0;
+      opacity: 0;
+      position: absolute;
+    }
+  }
+
+  &__boxes {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(6, 1fr);
+
+    span {
+      align-items: center;
+      background: var(--theme-input-bg);
+      border: 1px solid var(--theme-elevation-150);
+      border-radius: 16px;
+      display: flex;
+      font-size: 20px;
+      font-weight: 600;
+      height: 48px;
+      justify-content: center;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    span[data-filled='true'] {
+      border-color: var(--theme-elevation-500);
+    }
+  }
+
+  &__code:focus-within &__boxes span[data-active='true'] {
+    border-color: var(--theme-elevation-800);
+    box-shadow: 0 0 0 3px var(--theme-elevation-150);
+  }
+
+  &__code--error {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: two-factor-shake 0.4s ease-in-out;
+    }
+
+    span {
+      border-color: var(--theme-error-500) !important;
+      color: var(--theme-error-500);
+    }
+  }
+
+  &__code--success span {
+    border-color: var(--theme-success-500) !important;
+    color: var(--theme-success-500);
+  }
+
+  &__status {
+    margin: 0;
+    min-height: 24px;
+
+    &--error {
+      color: var(--theme-error-500);
+    }
+  }
+
+  &__submit,
+  &__switch {
+    border: 0;
+    border-radius: 16px;
+    cursor: pointer;
+    font: inherit;
+    min-height: 48px;
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  &__submit {
+    width: 100%;
+    background: var(--theme-elevation-1000);
+    color: var(--theme-elevation-0);
+    font-weight: 600;
+  }
+
+  &__switch {
+    background: none;
+    color: var(--theme-elevation-500);
+
+    &:hover {
+      color: var(--theme-text);
+      text-decoration: underline;
+    }
+  }
+}
+
+@keyframes two-factor-shake {
+  25% {
+    transform: translateX(-6px);
+  }
+
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+// Linking an app (`TotpSetup`): the same look as the code page, on sign-in and in the profile.
+.totp-setup {
+  max-width: 360px;
+  text-align: start;
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  label {
+    color: var(--theme-elevation-800);
+  }
+
+  &__input {
+    background: var(--theme-input-bg);
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 16px;
+    color: var(--theme-text);
+    font: inherit;
+    height: 48px;
+    padding-inline: 16px;
+
+    &:focus {
+      border-color: var(--theme-elevation-800);
+      box-shadow: 0 0 0 3px var(--theme-elevation-150);
+      outline: none;
+    }
+  }
+
+  &__step {
+    align-items: flex-start;
+    display: flex;
+    gap: 10px;
+    margin: 0;
+  }
+
+  &__num {
+    align-items: center;
+    background: var(--theme-elevation-1000);
+    border-radius: 50%;
+    color: var(--theme-elevation-0);
+    display: inline-flex;
+    flex: none;
+    font-size: 13px;
+    font-weight: 600;
+    height: 24px;
+    justify-content: center;
+    width: 24px;
+  }
+
+  &__qr {
+    align-self: center;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 0 0 1px var(--theme-elevation-150);
+    line-height: 0;
+    padding: 12px;
+    width: 216px;
+
+    svg {
+      height: auto;
+      width: 100%;
+    }
+  }
+
+  &__link {
+    align-self: center;
+    color: var(--theme-elevation-500);
+    font-size: 13px;
+
+    &:hover {
+      color: var(--theme-text);
+    }
+  }
+
+  &__key {
+    align-items: center;
+    background: var(--theme-input-bg);
+    border: 1px dashed var(--theme-elevation-150);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    text-align: center;
+
+    span {
+      color: var(--theme-elevation-500);
+      font-size: 13px;
+    }
+
+    code {
+      background: none;
+      font-size: 15px;
+      letter-spacing: 0.05em;
+      user-select: all;
+      word-break: break-all;
+    }
+
+    button {
+      background: none;
+      border: 0;
+      color: var(--theme-elevation-500);
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      text-decoration: underline;
+    }
+  }
+}
+
+// Recovery codes, shown once (`RecoveryCodes`).
+.recovery-codes {
+  background: var(--theme-input-bg);
+  border: 1px solid var(--theme-warning-500);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-block: 16px;
+  max-width: 360px;
+  padding: 16px;
+  text-align: start;
+
+  p {
+    color: var(--theme-elevation-600);
+    font-size: 13px;
+    margin: 0;
+  }
+
+  ol {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(2, 1fr);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li {
+    background: var(--theme-elevation-50);
+    border-radius: 10px;
+    font-family: monospace;
+    font-size: 15px;
+    padding: 8px;
+    text-align: center;
+    user-select: all;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 8px;
+
+    a,
+    button {
+      align-items: center;
+      background: none;
+      border: 1px solid var(--theme-elevation-150);
+      border-radius: 12px;
+      color: var(--theme-text);
+      cursor: pointer;
+      display: inline-flex;
+      flex: 1;
+      font: inherit;
+      font-size: 13px;
+      justify-content: center;
+      min-height: 40px;
+      text-decoration: none;
+
+      &:hover {
+        border-color: var(--theme-elevation-500);
+      }
+    }
+  }
+}
+
+// Two-step sign-in in the admin's own form (`TotpDevices`).
+.totp-panel {
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: calc(var(--base) * 2);
+  max-width: 640px;
+  padding: 20px;
+
+  h3 {
+    margin: 0;
+  }
+
+  &__muted {
+    color: var(--theme-elevation-500);
+    font-size: 13px;
+    margin: 0;
+  }
+
+  &__devices {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li {
+      align-items: center;
+      background: var(--theme-input-bg);
+      border: 1px solid var(--theme-elevation-100);
+      border-radius: 12px;
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      padding: 12px 14px;
+
+      div {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+    }
+  }
+
+  &__confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 360px;
+
+    label {
+      color: var(--theme-elevation-800);
+    }
+  }
+
+  &__row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+    max-width: 360px;
+  }
+
+  &__pill {
+    background: var(--theme-elevation-100);
+    border-radius: 999px;
+    display: inline-block;
+    min-width: 28px;
+    padding: 2px 8px;
+    text-align: center;
+  }
+
+  &__btn {
+    align-self: flex-start;
+    background: none;
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 12px;
+    color: var(--theme-text);
+    cursor: pointer;
+    font: inherit;
+    min-height: 40px;
+    padding-inline: 16px;
+
+    &:hover:not(:disabled) {
+      border-color: var(--theme-elevation-500);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    &--primary {
+      background: var(--theme-elevation-1000);
+      border-color: transparent;
+      color: var(--theme-elevation-0);
+      font-weight: 600;
+    }
+
+    &--danger {
+      border-color: var(--theme-error-500);
+      color: var(--theme-error-500);
+    }
+  }
+
+  .totp-setup,
+  .recovery-codes {
+    margin-block: 0;
+  }
+}

@@ -1,13 +1,15 @@
-import type { User } from '@/payload-types'
+import type { PayloadRequest } from 'payload'
 
-export const checkRole = (allRoles: User['roles'] = [], user?: User | null): boolean => {
-  if (user && allRoles) {
-    return allRoles.some((role) => {
-      return user?.roles?.some((individualRole) => {
-        return individualRole === role
-      })
-    })
-  }
+import { isAdminUser, isFrontendUser } from '@/access/roles'
 
-  return false
-}
+export type TemplateRole = 'admin' | 'customer'
+
+/**
+ * The template's role checks, by collection: `admin` = a panel admin (`admins`),
+ * `customer` = a TaskBan user (`users`, OTP), who is also the shop's customer.
+ */
+export const checkRole = (
+  allRoles: TemplateRole[] = [],
+  user?: PayloadRequest['user'] | null,
+): boolean =>
+  allRoles.some((role) => (role === 'admin' ? isAdminUser(user) : isFrontendUser(user)))

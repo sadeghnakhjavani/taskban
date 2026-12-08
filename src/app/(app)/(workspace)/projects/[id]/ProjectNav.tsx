@@ -1,0 +1,358 @@
+'use client'
+
+import {
+  CalendarDays,
+  ChartPie,
+  Copy,
+  EllipsisVertical,
+  Files,
+  ListTodo,
+  Loader2,
+  Settings,
+  SquareKanban,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import React, { useEffect, useState, useTransition } from 'react'
+import { toast } from 'sonner'
+
+import { copyProject, deleteProject } from '@/app/(app)/actions'
+import { useShowProgress } from '@/components/board/boardPrefs'
+import { COLORS, ColorPicker } from '@/components/shell/CreateDialogs'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import type { MessageKey } from '@/lib/i18n/messages'
+import { useI18n } from '@/providers/I18n'
+import { cn } from '@/utilities/cn'
+
+export type NavProject = {
+  color: null | string
+  description: null | string
+  id: number
+  name: string
+}
+
+const toolButton =
+  'flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+
+/** Name, description and colour; project admins only (the server checks too). */
+const SettingsDialog: React.FC<{
+  onOpenChange: (open: boolean) => void // eslint-disable-line no-unused-vars
+  open: boolean
+  project: NavProject
+}> = ({ onOpenChange, open, project }) => {
+  const { dir, t } = useI18n()
+  const router = useRouter()
+  const [name, setName] = useState(project.name)
+  const [description, setDescription] = useState(project.description ?? '')
+  const [color, setColor] = useState(project.color ?? COLORS[0]!)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<null | string>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setName(project.name)
+    setDescription(project.description ?? '')
+    setColor(project.color ?? COLORS[0]!)
+    setError(null)
+  }, [open, project])
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!name.trim() || pending) return
+    setPending(true)
+    setError(null)
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, {
+        body: JSON.stringify({ color, description: description.trim(), name: name.trim() }),
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH',
+      })
+      const body = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] }
+      if (!res.ok) throw new Error(body.errors?.[0]?.message || t('common.error'))
+      toast.success(t('project.settings.saved'))
+      onOpenChange(false)
+      router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent className="rounded-3xl sm:max-w-md" dir={dir}>
+        <DialogHeader>
+          <span className="mb-1 grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary">
+            <Settings aria-hidden className="size-5" />
+          </span>
+          <DialogTitle className="text-start">{t('project.settings.title')}</DialogTitle>
+        </DialogHeader>
+        <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="settings-name">{t('project.name')}</Label>
+            <Input
+              className="h-11 rounded-xl text-base"
+              id="settings-name"
+              maxLength={120}
+              onChange={(e) => setName(e.target.value)}
+              value={name}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="settings-description">{t('project.description')}</Label>
+            <Textarea
+              className="min-h-20 rounded-xl"
+              id="settings-description"
+              onChange={(e) => setDescription(e.target.value)}
+              value={description}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-foreground/80">{t('project.color')}</span>
+            <ColorPicker onChange={setColor} value={color} />
+          </div>
+          {error && (
+            <p
+              className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+          <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              className="h-11 rounded-xl"
+              onClick={() => onOpenChange(false)}
+              type="button"
+              variant="ghost"
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              className="h-11 rounded-xl px-5"
+              disabled={!name.trim() || pending}
+              type="submit"
+            >
+              {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
+              {pending ? t('common.saving') : t('common.save')}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Asks before deleting the project and everything in it; then leaves for the project list. */
+const DeleteDialog: React.FC<{
+  onOpenChange: (open: boolean) => void // eslint-disable-line no-unused-vars
+  open: boolean
+  project: NavProject
+}> = ({ onOpenChange, open, project }) => {
+  const { dir, t } = useI18n()
+  const router = useRouter()
+  const [pending, startDelete] = useTransition()
+  const [error, setError] = useState<null | string>(null)
+
+  useEffect(() => {
+    if (open) setError(null)
+  }, [open])
+
+  const remove = () =>
+    startDelete(async () => {
+      setError(null)
+      const result = await deleteProject(project.id)
+      if (result.error || !result.ok) {
+        setError(result.error || t('common.error'))
+        return
+      }
+      toast.success(t('project.delete.done'))
+      // Leave first: refreshing this (now missing) project would render a 404.
+      router.replace('/projects')
+    })
+
+  return (
+    <Dialog onOpenChange={(next) => !pending && onOpenChange(next)} open={open}>
+      <DialogContent className="rounded-3xl sm:max-w-md" dir={dir}>
+        <DialogHeader>
+          <span className="mb-1 grid size-11 place-items-center rounded-2xl bg-destructive/10 text-destructive">
+            <Trash2 aria-hidden className="size-5" />
+          </span>
+          <DialogTitle className="text-start">{t('project.delete.title')}</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm leading-7 text-muted-foreground">
+          {t('project.delete.body', { name: project.name })}
+        </p>
+        {error && (
+          <p
+            className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            role="alert"
+          >
+            {error}
+          </p>
+        )}
+        <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            className="h-11 rounded-xl"
+            disabled={pending}
+            onClick={() => onOpenChange(false)}
+            type="button"
+            variant="ghost"
+          >
+            {t('common.cancel')}
+          </Button>
+          <Button
+            className="h-11 rounded-xl px-5"
+            disabled={pending}
+            onClick={remove}
+            type="button"
+            variant="destructive"
+          >
+            {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
+            {pending ? t('project.deleting') : t('project.delete.yes')}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/**
+ * The project's tab bar: Board, Tasks, Calendar and Files tabs, then the list progress-bar toggle
+ * (board only) and the project menu (settings, copy, delete).
+ */
+export const ProjectNav: React.FC<{
+  canCopy: boolean
+  canDelete: boolean
+  canEdit: boolean
+  project: NavProject
+}> = ({ canCopy, canDelete, canEdit, project }) => {
+  const { dir, t } = useI18n()
+  const pathname = usePathname()
+  const router = useRouter()
+  const base = `/projects/${project.id}`
+  const [showProgress, setShowProgress] = useShowProgress(project.id)
+  const [settings, setSettings] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [copying, startCopy] = useTransition()
+
+  const tabs: { href: string; icon: LucideIcon; label: MessageKey }[] = [
+    { href: base, icon: SquareKanban, label: 'project.tab.board' },
+    { href: `${base}/tasks`, icon: ListTodo, label: 'project.tab.tasks' },
+    { href: `${base}/calendar`, icon: CalendarDays, label: 'project.tab.calendar' },
+    { href: `${base}/files`, icon: Files, label: 'project.tab.files' },
+  ]
+  const onBoard = pathname === base
+
+  const copy = () =>
+    startCopy(async () => {
+      if (!canCopy) {
+        toast.info(t('project.copy.notAllowed'))
+        return
+      }
+      const result = await copyProject(project.id)
+      if (result.error || !result.id) {
+        toast.error(result.error || t('common.error'))
+        return
+      }
+      toast.success(t('project.copy.done'))
+      router.push(`/projects/${result.id}`)
+    })
+
+  return (
+    <nav
+      aria-label={project.name}
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b"
+    >
+      <div className="-mb-px flex items-end gap-1 overflow-x-auto">
+        {tabs.map(({ href, icon: Icon, label }) => {
+          const active = pathname === href
+          return (
+            <Link
+              key={href}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-semibold transition-colors',
+                active
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
+              )}
+              href={href}
+            >
+              <Icon aria-hidden className="size-4" />
+              {t(label)}
+            </Link>
+          )
+        })}
+      </div>
+
+      <div className="flex items-center gap-0.5 pb-1.5">
+        {onBoard && (
+          <button
+            aria-label={t(showProgress ? 'board.progress.hide' : 'board.progress.show')}
+            aria-pressed={showProgress}
+            className={cn(toolButton, 'size-9 justify-center px-0', showProgress && 'text-primary')}
+            onClick={() => setShowProgress(!showProgress)}
+            title={t(showProgress ? 'board.progress.hide' : 'board.progress.show')}
+            type="button"
+          >
+            <ChartPie aria-hidden className="size-4" />
+          </button>
+        )}
+        <DropdownMenu dir={dir} modal={false}>
+          <DropdownMenuTrigger
+            aria-label={t('project.menu')}
+            className={cn(toolButton, 'size-9 justify-center px-0')}
+            title={t('project.menu')}
+          >
+            {copying ? (
+              <Loader2 aria-hidden className="size-4 animate-spin" />
+            ) : (
+              <EllipsisVertical aria-hidden className="size-4" />
+            )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {canEdit && (
+              <DropdownMenuItem onSelect={() => setSettings(true)}>
+                <Settings aria-hidden />
+                {t('project.settings')}
+              </DropdownMenuItem>
+            )}
+            {/* Always offered; without project-create rights it explains why instead. */}
+            <DropdownMenuItem disabled={copying} onSelect={copy}>
+              <Copy aria-hidden />
+              {t(copying ? 'project.copying' : 'project.copy')}
+            </DropdownMenuItem>
+            {canDelete && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setDeleting(true)} variant="destructive">
+                  <Trash2 aria-hidden className="text-destructive" />
+                  {t('project.delete')}
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {canEdit && <SettingsDialog onOpenChange={setSettings} open={settings} project={project} />}
+      {canDelete && <DeleteDialog onOpenChange={setDeleting} open={deleting} project={project} />}
+    </nav>
+  )
+}

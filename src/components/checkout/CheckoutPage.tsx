@@ -137,17 +137,13 @@ export const CheckoutPage: React.FC = () => {
               <Button asChild className="no-underline text-inherit" variant="outline">
                 <Link href="/login">Log in</Link>
               </Button>
-              <p className="mt-0">
-                <span className="mx-2">or</span>
-                <Link href="/create-account">create an account</Link>
-              </p>
             </div>
           </div>
         )}
         {user ? (
           <div className="bg-accent dark:bg-card rounded-lg p-4 ">
             <div>
-              <p>{user.email}</p>{' '}
+              <p>{user.email ?? user.mobile}</p>{' '}
               <p>
                 Not you?{' '}
                 <Link className="underline" href="/logout">

@@ -41,3 +41,6 @@ next-env.d.ts
 
 public/media
 
+
+# graphify knowledge graph (rebuild with: graphify update .)
+graphify-out/

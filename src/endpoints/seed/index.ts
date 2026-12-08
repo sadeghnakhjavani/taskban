@@ -41,7 +41,7 @@ const colorVariantOptions = [
   { label: 'White', value: 'white' },
 ]
 
-const globals: GlobalSlug[] = ['header', 'footer']
+const globals = ['header', 'footer'] as const satisfies readonly GlobalSlug[]
 
 const baseAddressUSData: Transaction['billingAddress'] = {
   title: 'Dr.',
@@ -155,8 +155,9 @@ export const seed = async ({
       data: {
         name: 'Customer',
         email: 'customer@example.com',
-        password: 'password',
-        roles: ['customer'],
+        mobile: '+989120000099',
+        orgRole: 'member',
+        kind: 'human',
       },
     }),
     payload.create({

@@ -17,9 +17,13 @@ import { fileURLToPath } from 'url'
 import { Categories } from '@/collections/Categories'
 import { Media } from '@/collections/Media'
 import { Pages } from '@/collections/Pages'
-import { Users } from '@/collections/Users'
+import { Admins } from '@/collections/Admins'
+import { AdminTotpDevices } from '@/collections/AdminTotpDevices'
+import { taskbanCollections } from '@/collections/taskban'
 import { Footer } from '@/globals/Footer'
 import { Header } from '@/globals/Header'
+import { Organization } from '@/globals/Organization'
+import { authEndpoints } from '@/endpoints/auth'
 import { plugins } from './plugins'
 
 const filename = fileURLToPath(import.meta.url)
@@ -30,14 +34,23 @@ export default buildConfig({
     components: {
       // The `BeforeLogin` component renders a message that you see while logging into your admin panel.
       // Feel free to delete this at any time. Simply remove the line below and the import `BeforeLogin` statement on line 15.
-      beforeLogin: ['@/components/BeforeLogin#BeforeLogin'],
+      beforeLogin: ['@/components/BeforeLogin#BeforeLogin', '@/components/admin/TwoFactor#ContinueTwoFactor'],
       // The `BeforeDashboard` component renders the 'welcome' block that you see after logging into your admin panel.
       // Feel free to delete this at any time. Simply remove the line below and the import `BeforeDashboard` statement on line 15.
       beforeDashboard: ['@/components/BeforeDashboard#BeforeDashboard'],
+      views: {
+        // Two-step sign-in, after the password (`src/lib/auth/totp/session.ts`).
+        twoFactor: {
+          Component: '@/components/admin/TwoFactor#TwoFactorView',
+          exact: true,
+          meta: { title: 'Two-step sign-in' },
+          path: '/two-factor',
+        },
+      },
     },
-    user: Users.slug,
+    user: Admins.slug,
   },
-  collections: [Users, Pages, Categories, Media],
+  collections: [Admins, AdminTotpDevices, Pages, Categories, Media, ...taskbanCollections],
   db: postgresAdapter({
     pool: {
       connectionString: process.env.DATABASE_URL || '',
@@ -79,8 +92,8 @@ export default buildConfig({
     },
   }),
   //email: nodemailerAdapter(),
-  endpoints: [],
-  globals: [Header, Footer],
+  endpoints: authEndpoints,
+  globals: [Header, Footer, Organization],
   plugins,
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

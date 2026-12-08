@@ -8,5 +8,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     include: ['tests/int/**/*.int.spec.ts'],
+    // One Payload instance at a time: parallel workers race drizzle schema push.
+    fileParallelism: false,
+    testTimeout: 60000,
+    hookTimeout: 120000,
   },
 })

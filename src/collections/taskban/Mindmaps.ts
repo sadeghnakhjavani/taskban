@@ -1,0 +1,26 @@
+import type { CollectionConfig } from 'payload'
+
+import { userCreate, ownerOnly, sharedRead, sharedUpdate } from '@/access/taskban/shares'
+import { optimisticVersion, ownedShares } from '@/hooks/taskban/ownedShares'
+import { sharesField } from './Notes'
+
+/** Not realtime; concurrent edits are guarded by `version` (optimistic locking). */
+export const Mindmaps: CollectionConfig = {
+  slug: 'mindmaps',
+  admin: { group: 'TaskBan', useAsTitle: 'title', defaultColumns: ['title', 'owner', 'version', 'updatedAt'] },
+  access: {
+    read: sharedRead('mindmaps'),
+    create: userCreate,
+    update: sharedUpdate('mindmaps'),
+    delete: ownerOnly,
+  },
+  hooks: { beforeChange: [ownedShares, optimisticVersion] },
+  fields: [
+    { name: 'owner', type: 'relationship', relationTo: 'users', index: true, admin: { readOnly: true } },
+    { name: 'project', type: 'relationship', relationTo: 'projects', index: true },
+    { name: 'title', type: 'text', required: true },
+    { name: 'data', type: 'json' },
+    sharesField,
+    { name: 'version', type: 'number', defaultValue: 1, admin: { readOnly: true } },
+  ],
+}

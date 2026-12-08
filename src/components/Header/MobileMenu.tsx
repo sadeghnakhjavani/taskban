@@ -98,10 +98,6 @@ export function MobileMenu({ menu }: Props) {
               <Button asChild className="w-full sm:flex-1" variant="outline">
                 <Link href="/login">Log in</Link>
               </Button>
-              <span className="text-center text-sm text-muted-foreground sm:text-base">or</span>
-              <Button asChild className="w-full sm:flex-1">
-                <Link href="/create-account">Create an account</Link>
-              </Button>
             </div>
           </div>
         )}

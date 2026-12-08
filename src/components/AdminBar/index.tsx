@@ -6,7 +6,7 @@ import { cn } from '@/utilities/cn'
 import { useSelectedLayoutSegments } from 'next/navigation'
 import { PayloadAdminBar } from '@payloadcms/admin-bar'
 import React, { useState } from 'react'
-import { User } from '@/payload-types'
+import type { Admin } from '@/payload-types'
 
 const collectionLabels = {
   pages: {
@@ -35,10 +35,9 @@ export const AdminBar: React.FC<{
   // @ts-ignore - todo fix, not sure why this is erroring
   const collection = collectionLabels?.[segments?.[1]] ? segments?.[1] : 'pages'
 
-  const onAuthChange = React.useCallback((user: User) => {
-    const canSeeAdmin = user?.roles && Array.isArray(user?.roles) && user?.roles?.includes('admin')
-
-    setShow(Boolean(canSeeAdmin))
+  // Only panel admins (`admins`) get the bar; TaskBan users never sign in to the panel.
+  const onAuthChange = React.useCallback((user: Admin | null) => {
+    setShow(Boolean(user))
   }, [])
 
   return (
@@ -57,6 +56,7 @@ export const AdminBar: React.FC<{
             logo: 'text-white',
             user: 'text-white',
           }}
+          authCollectionSlug="admins"
           cmsURL={process.env.NEXT_PUBLIC_SERVER_URL}
           collectionLabels={{
             // eslint-disable-next-line @typescript-eslint/ban-ts-comment

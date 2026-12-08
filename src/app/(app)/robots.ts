@@ -1,16 +1,5 @@
 /* eslint-disable no-restricted-exports */
-const baseUrl = process.env.NEXT_PUBLIC_VERCEL_URL
-  ? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`
-  : 'http://localhost:3000'
-
+/** TaskBan is private: nothing on this site is for search engines. */
 export default function robots() {
-  return {
-    host: baseUrl,
-    rules: [
-      {
-        userAgent: '*',
-      },
-    ],
-    sitemap: `${baseUrl}/sitemap.xml`,
-  }
+  return { rules: [{ disallow: '/', userAgent: '*' }] }
 }

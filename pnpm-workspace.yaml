@@ -1,0 +1,10 @@
+allowBuilds:
+  '@vercel/git-hooks': true
+  esbuild: true
+
+# Radix keeps its layer and focus stacks in module state. Two copies of these break
+# popovers/menus inside modal dialogs (clicks are blocked), so pin one copy each.
+overrides:
+  '@radix-ui/react-dismissable-layer': ^1.2.3
+  '@radix-ui/react-focus-scope': ^1.3.3
+  '@radix-ui/react-focus-guards': ^1.2.1

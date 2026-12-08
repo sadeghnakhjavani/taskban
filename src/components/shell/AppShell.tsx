@@ -403,14 +403,9 @@ export const AppShell: React.FC<{
       </Sheet>
 
       <main className="lg:ps-72">
-        {/* The project list and a project's pages (board, tasks, files…) use the full width with the
+        {/* Every page (dashboard, tasks, projects, a project's tabs…) uses the full width with the
             same gutters, so content starts just beside the sidebar. */}
-        <div
-          className={cn(
-            'mx-auto w-full px-4 py-6 sm:px-6',
-            /^\/projects(\/|$)/.test(pathname) ? 'lg:py-6' : 'max-w-6xl lg:px-10 lg:py-10',
-          )}
-        >
+        <div className="w-full px-4 py-6 sm:px-6">
           {children}
         </div>
       </main>

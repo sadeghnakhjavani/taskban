@@ -224,10 +224,14 @@ html[data-theme='light'] {
   opacity: initial;
 }
 
-/* Keyboard focus ring on links and buttons only: text boxes show the caret, no active border. */
-a,
-button {
-  @apply focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+/* No focus rings or focus borders anywhere (a product decision): hover and pressed states show
+   what is active instead. This overrides the ring utilities the UI kit puts on focus. */
+*:focus,
+*:focus-visible {
+  outline: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-width: 0px !important;
 }
 
 input,
@@ -290,4 +294,3 @@ body {
     transform: scale(1);
   }
 }
-

@@ -7,7 +7,6 @@ import { toast } from 'sonner'
 import { type CardContext, cardContext } from '@/app/(app)/cardActions'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useI18n } from '@/providers/I18n'
-import { cn } from '@/utilities/cn'
 
 import { CardDialog } from './CardDialog'
 
@@ -62,7 +61,6 @@ export const CardLauncher: React.FC<{ onClose: () => void; taskId: number }> = (
   return (
     <CardDialog
       canEdit={ctx.canEdit}
-      canManageLabels={ctx.canManageLabels}
       canTick={ctx.canTick}
       labels={ctx.labels}
       list={{ color: listColor(ctx.list.color), id: ctx.list.id, title: ctx.list.title }}
@@ -72,26 +70,5 @@ export const CardLauncher: React.FC<{ onClose: () => void; taskId: number }> = (
       projectId={ctx.projectId}
       taskId={ctx.taskId}
     />
-  )
-}
-
-/** A task row (rendered on the server) that opens its card in place when clicked. */
-export const OpenCardButton: React.FC<{
-  children: React.ReactNode
-  className?: string
-  taskId: number
-}> = ({ children, className, taskId }) => {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button
-        className={cn('w-full cursor-pointer text-start', className)}
-        onClick={() => setOpen(true)}
-        type="button"
-      >
-        {children}
-      </button>
-      {open && <CardLauncher onClose={() => setOpen(false)} taskId={taskId} />}
-    </>
   )
 }

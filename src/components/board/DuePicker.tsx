@@ -22,17 +22,32 @@ import type { Locale } from '@/lib/i18n/messages'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-const FA_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند']
-const FA_DAYS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'] // Iranian weeks start on Saturday
-const EN_DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+export const FA_MONTHS = [
+  'فروردین',
+  'اردیبهشت',
+  'خرداد',
+  'تیر',
+  'مرداد',
+  'شهریور',
+  'مهر',
+  'آبان',
+  'آذر',
+  'دی',
+  'بهمن',
+  'اسفند',
+]
+export const FA_DAYS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'] // Iranian weeks start on Saturday
+export const EN_DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 const DEFAULT_HOUR = 8
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5)
 
 const two = (n: number) => String(n).padStart(2, '0')
-const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-const startOfDay = (date: Date) => {
+export const sameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate()
+export const startOfDay = (date: Date) => {
   const d = new Date(date)
   d.setHours(0, 0, 0, 0)
   return d
@@ -59,7 +74,7 @@ const weekStart = (date: Date, locale: Locale) => {
 }
 
 /** Year/month/day in the viewer's calendar: Jalali in Persian, Gregorian in English. */
-const ymd = (date: Date, locale: Locale) => {
+export const ymd = (date: Date, locale: Locale) => {
   if (locale === 'fa') {
     const j = toJalaali(date.getFullYear(), date.getMonth() + 1, date.getDate())
     return { d: j.jd, m: j.jm, y: j.jy }
@@ -94,7 +109,7 @@ export const dueLabel = (date: Date, locale: Locale) => {
 }
 
 /** Every day cell of one month view, with leading blanks so the week starts right. */
-const monthDays = (y: number, m: number, locale: Locale) => {
+export const monthDays = (y: number, m: number, locale: Locale) => {
   const days: Date[] = []
   if (locale === 'fa') {
     const length = jalaaliMonthLength(y, m)
@@ -111,13 +126,18 @@ const monthDays = (y: number, m: number, locale: Locale) => {
   return { days, lead }
 }
 
-const monthTitle = (y: number, m: number, locale: Locale) =>
+export const monthTitle = (y: number, m: number, locale: Locale) =>
   locale === 'fa'
     ? `${FA_MONTHS[m - 1]} ${localizeDigits(String(y), locale)}`
-    : new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1))
+    : new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(
+        new Date(y, m - 1, 1),
+      )
 
 const footButton = 'min-h-10 cursor-pointer rounded-xl px-4 text-sm font-semibold transition-colors'
-const primaryButton = cn(footButton, 'bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-default disabled:opacity-40')
+const primaryButton = cn(
+  footButton,
+  'bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-default disabled:opacity-40',
+)
 
 // Wheel geometry: a 144px (h-36) window of 36px (h-9) rows, padded by (144 − 36) / 2 so row i
 // sits exactly in the middle band when scrollTop = i × ROW.
@@ -173,7 +193,9 @@ const WheelColumn: React.FC<{
           aria-selected={v === value}
           className={cn(
             'grid h-9 w-full cursor-pointer snap-center place-items-center text-base tabular-nums transition-colors',
-            i === centered ? 'font-bold text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+            i === centered
+              ? 'font-bold text-primary-foreground'
+              : 'text-muted-foreground hover:text-foreground',
           )}
           onClick={() => onPick(v)}
           role="option"
@@ -199,13 +221,32 @@ const TimeWheel: React.FC<{
     <div className="flex justify-center" dir="ltr">
       <div className="relative flex items-center gap-1">
         {/* The selection band: one strip behind both columns, exactly one row high and centred. */}
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-9 -translate-y-1/2 rounded-xl bg-primary shadow-md shadow-primary/25" />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-1/2 h-9 -translate-y-1/2 rounded-xl bg-primary shadow-md shadow-primary/25"
+        />
         {/* Fade rows towards the edges, like a wheel. */}
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-popover to-transparent" />
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-gradient-to-t from-popover to-transparent" />
-        <WheelColumn label={t('card.due.hour')} onPick={(h) => onChange(h * 60 + minute)} value={hour} values={HOURS} />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-popover to-transparent"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-gradient-to-t from-popover to-transparent"
+        />
+        <WheelColumn
+          label={t('card.due.hour')}
+          onPick={(h) => onChange(h * 60 + minute)}
+          value={hour}
+          values={HOURS}
+        />
         <span className="relative text-lg font-bold text-primary-foreground">:</span>
-        <WheelColumn label={t('card.due.minute')} onPick={(m) => onChange(hour * 60 + m)} value={minute} values={MINUTES} />
+        <WheelColumn
+          label={t('card.due.minute')}
+          onPick={(m) => onChange(hour * 60 + m)}
+          value={minute}
+          values={MINUTES}
+        />
       </div>
     </div>
   )
@@ -223,7 +264,7 @@ const TimeButton: React.FC<{
     if (open) setDraft(snap(minutes))
   }, [open, minutes])
   return (
-    // Radix may ask to close (outside click, focus moving); only Cancel/Done here do.
+    // Radix may ask to close (outside click, focus moving); only Escape, Cancel and Done do.
     <Popover onOpenChange={(next) => next && setOpen(true)} open={open}>
       <PopoverTrigger
         aria-label={t('card.due.pickTime')}
@@ -240,14 +281,18 @@ const TimeButton: React.FC<{
         className="w-56 p-3"
         dir={dir}
         onClick={(e) => e.stopPropagation()}
-        onEscapeKeyDown={(e) => e.preventDefault()}
+        onEscapeKeyDown={() => setOpen(false)}
         onInteractOutside={(e) => e.preventDefault()}
         onPointerDown={(e) => e.stopPropagation()}
       >
         <p className="mb-2 text-center text-sm font-bold">{t('card.due.pickTime')}</p>
         <TimeWheel onChange={setDraft} value={draft} />
         <div className="mt-3 flex gap-2">
-          <button className={cn(footButton, 'flex-1 hover:bg-muted')} onClick={() => setOpen(false)} type="button">
+          <button
+            className={cn(footButton, 'flex-1 hover:bg-muted')}
+            onClick={() => setOpen(false)}
+            type="button"
+          >
             {t('common.cancel')}
           </button>
           <button
@@ -309,7 +354,10 @@ export const DuePicker: React.FC<{
     setOpen(false)
   }
 
-  const { days, lead } = useMemo(() => monthDays(month.y, month.m, locale), [month.y, month.m, locale])
+  const { days, lead } = useMemo(
+    () => monthDays(month.y, month.m, locale),
+    [month.y, month.m, locale],
+  )
   const step = (delta: number) =>
     setMonth((v) => {
       const m = v.m + delta
@@ -322,12 +370,14 @@ export const DuePicker: React.FC<{
   const Next = dir === 'rtl' ? ChevronLeft : ChevronRight
 
   return (
-    // Only a choice, Done or Cancel closes the picker.
+    // Only a choice, Done, Cancel or Escape closes the picker.
     <Popover onOpenChange={(next) => next && setOpen(true)} open={open}>
       <PopoverTrigger
         className={cn(
           'flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors disabled:cursor-default',
-          current ? 'bg-primary/10 text-primary hover:bg-primary/15' : 'bg-muted text-muted-foreground hover:text-foreground',
+          current
+            ? 'bg-primary/10 text-primary hover:bg-primary/15'
+            : 'bg-muted text-muted-foreground hover:text-foreground',
         )}
         disabled={disabled}
       >
@@ -338,7 +388,7 @@ export const DuePicker: React.FC<{
         align="start"
         className="w-[22rem] max-w-[calc(100vw-2rem)] p-0"
         dir={dir}
-        onEscapeKeyDown={(e) => e.preventDefault()}
+        onEscapeKeyDown={() => setOpen(false)}
         onInteractOutside={(e) => e.preventDefault()}
       >
         <header className="flex items-center gap-2 border-b px-4 py-3">
@@ -352,7 +402,9 @@ export const DuePicker: React.FC<{
               <ArrowRight aria-hidden className="size-4 ltr:rotate-180" />
             </button>
           )}
-          <h3 className="flex-1 text-sm font-bold">{view === 'custom' ? t('card.due.custom') : t('card.due.title')}</h3>
+          <h3 className="flex-1 text-sm font-bold">
+            {view === 'custom' ? t('card.due.custom') : t('card.due.title')}
+          </h3>
           {view === 'custom' && (
             <button
               className="min-h-8 cursor-pointer rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary hover:bg-primary/15"
@@ -394,14 +446,18 @@ export const DuePicker: React.FC<{
                   <span
                     className={cn(
                       'grid size-9 shrink-0 place-items-center rounded-xl transition-colors',
-                      active ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground group-hover:text-primary',
+                      active
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-background text-muted-foreground group-hover:text-primary',
                     )}
                   >
                     <Icon aria-hidden className="size-4" />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-sm font-bold">{label}</span>
-                    <span className="truncate text-xs text-muted-foreground">{formatLongDay(day, locale)}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {formatLongDay(day, locale)}
+                    </span>
                   </span>
                   <TimeButton minutes={minutes} onPick={(m) => commit(at(day, m))} />
                 </div>
@@ -426,7 +482,10 @@ export const DuePicker: React.FC<{
             <div className="mt-1 flex items-center justify-between gap-2">
               {current ? (
                 <button
-                  className={cn(footButton, 'flex items-center gap-1 px-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive')}
+                  className={cn(
+                    footButton,
+                    'flex items-center gap-1 px-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
+                  )}
                   onClick={() => {
                     onChange(null)
                     setOpen(false)
@@ -439,7 +498,11 @@ export const DuePicker: React.FC<{
               ) : (
                 <span />
               )}
-              <button className={cn(footButton, 'hover:bg-muted')} onClick={() => setOpen(false)} type="button">
+              <button
+                className={cn(footButton, 'hover:bg-muted')}
+                onClick={() => setOpen(false)}
+                type="button"
+              >
                 {t('common.cancel')}
               </button>
             </div>
@@ -493,15 +556,26 @@ export const DuePicker: React.FC<{
                         'relative grid h-9 cursor-pointer place-items-center rounded-xl text-sm tabular-nums transition-colors',
                         selected
                           ? 'bg-primary font-bold text-primary-foreground shadow-md shadow-primary/25'
-                          : cn('hover:bg-primary/10 hover:text-primary', past && 'text-muted-foreground/50', isToday && 'font-bold text-primary'),
-                        !selected && locale === 'fa' && day.getDay() === 5 && !past && 'text-rose-500/90',
+                          : cn(
+                              'hover:bg-primary/10 hover:text-primary',
+                              past && 'text-muted-foreground/50',
+                              isToday && 'font-bold text-primary',
+                            ),
+                        !selected &&
+                          locale === 'fa' &&
+                          day.getDay() === 5 &&
+                          !past &&
+                          'text-rose-500/90',
                       )}
                       onClick={() => setDraftDay(day)}
                       type="button"
                     >
                       {localizeDigits(String(ymd(day, locale).d), locale)}
                       {isToday && !selected && (
-                        <span aria-hidden className="absolute bottom-1 size-1 rounded-full bg-primary" />
+                        <span
+                          aria-hidden
+                          className="absolute bottom-1 size-1 rounded-full bg-primary"
+                        />
                       )}
                     </button>
                   )
@@ -515,7 +589,9 @@ export const DuePicker: React.FC<{
                   <Clock3 aria-hidden className="size-3.5" />
                   {t('card.due.time')}
                 </span>
-                <span className="text-2xl font-extrabold tabular-nums">{formatTime(draftTime, locale)}</span>
+                <span className="text-2xl font-extrabold tabular-nums">
+                  {formatTime(draftTime, locale)}
+                </span>
               </span>
               <div className="flex-1">
                 <TimeWheel onChange={setDraftTime} value={draftTime} />
@@ -526,7 +602,11 @@ export const DuePicker: React.FC<{
               <span className="min-w-0 flex-1 truncate text-xs font-semibold text-primary">
                 {draftDay ? dueLabel(at(draftDay, draftTime), locale) : ''}
               </span>
-              <button className={cn(footButton, 'hover:bg-muted')} onClick={() => setOpen(false)} type="button">
+              <button
+                className={cn(footButton, 'hover:bg-muted')}
+                onClick={() => setOpen(false)}
+                type="button"
+              >
                 {t('common.cancel')}
               </button>
               <button

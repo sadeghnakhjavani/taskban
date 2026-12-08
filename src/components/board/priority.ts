@@ -23,6 +23,14 @@ export const PRIORITY_CHIP: Record<Priority, string> = {
   urgent: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
 }
 
+/** Flag colours (the flag before a board card's title). */
+export const PRIORITY_FLAG: Record<Priority, string> = {
+  high: 'fill-orange-500 text-orange-500',
+  low: 'fill-slate-400 text-slate-400',
+  medium: 'fill-sky-500 text-sky-500',
+  urgent: 'fill-rose-500 text-rose-500',
+}
+
 export const PRIORITY_LABEL: Record<Priority, MessageKey> = {
   high: 'ptasks.priority.high',
   low: 'ptasks.priority.low',

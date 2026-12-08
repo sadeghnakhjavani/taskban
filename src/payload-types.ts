@@ -1279,7 +1279,9 @@ export interface Label {
   id: number;
   project: number | Project;
   name: string;
+  nameKey?: string | null;
   color: string;
+  createdBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -2020,7 +2022,9 @@ export interface TasksSelect<T extends boolean = true> {
 export interface LabelsSelect<T extends boolean = true> {
   project?: T;
   name?: T;
+  nameKey?: T;
   color?: T;
+  createdBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }

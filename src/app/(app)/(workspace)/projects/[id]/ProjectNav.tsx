@@ -10,6 +10,7 @@ import {
   Loader2,
   Settings,
   SquareKanban,
+  Tags,
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
@@ -233,7 +234,7 @@ const DeleteDialog: React.FC<{
 }
 
 /**
- * The project's tab bar: Board, Tasks, Calendar and Files tabs, then the list progress-bar toggle
+ * The project's tab bar: Board, Tasks, Calendar, Files and (admins) Labels tabs, then the list progress-bar toggle
  * (board only) and the project menu (settings, copy, delete).
  */
 export const ProjectNav: React.FC<{
@@ -256,6 +257,10 @@ export const ProjectNav: React.FC<{
     { href: `${base}/tasks`, icon: ListTodo, label: 'project.tab.tasks' },
     { href: `${base}/calendar`, icon: CalendarDays, label: 'project.tab.calendar' },
     { href: `${base}/files`, icon: Files, label: 'project.tab.files' },
+    // Label management: project admins only (the page and the server check too).
+    ...(canEdit
+      ? [{ href: `${base}/labels`, icon: Tags, label: 'project.tab.labels' as const }]
+      : []),
   ]
   const onBoard = pathname === base
 

@@ -10,7 +10,6 @@ import {
   Paperclip,
   Pencil,
   Plus,
-  Tag,
   TextAlignStart,
   Trash2,
   UploadCloud,
@@ -18,12 +17,11 @@ import {
   X,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { type CardDestination, cardDestinations, moveTask } from '@/app/(app)/cardActions'
 import { Avatar } from '@/components/shell/Avatar'
-import { COLORS } from '@/components/shell/CreateDialogs'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -39,7 +37,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { formatNumber } from '@/lib/i18n/messages'
@@ -47,13 +44,15 @@ import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import { DuePicker } from './DuePicker'
+import { LabelIcon, ListIcon, ProjectIcon } from './entityIcons'
+import { LabelPicker } from './LabelPicker'
 import { TaskHistoryDialog } from './TaskHistory'
 import {
   asPriority,
   type Priority,
   PRIORITIES,
   PRIORITY_CHIP,
-  PRIORITY_DOT,
+  PRIORITY_FLAG,
   PRIORITY_LABEL,
 } from './priority'
 import { FileBadge } from './fileKind'
@@ -64,7 +63,7 @@ export type BoardMember = {
   id: number
   name: null | string
 }
-export type BoardLabel = { color: string; id: number; name: string }
+export type BoardLabel = { color: string; createdBy?: null | number; id: number; name: string }
 
 type Item = { done: boolean; id?: string; key: number; text: string }
 /** `name` is the card's display name for the file; `file` is the stored filename (for download). */
@@ -278,12 +277,8 @@ const MoveDialog: React.FC<{
     })
   }
 
-  const dot = (color: null | string) => (
-    <span
-      aria-hidden
-      className="size-2.5 shrink-0 rounded-full"
-      style={{ background: listColor(color) }}
-    />
+  const icon = (Icon: typeof ListIcon, color: null | string) => (
+    <Icon aria-hidden className="size-4 shrink-0" style={{ color: listColor(color) }} />
   )
 
   return (
@@ -301,7 +296,8 @@ const MoveDialog: React.FC<{
         ) : (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-foreground/80">
+              <span className="flex items-center gap-1.5 text-sm font-medium text-foreground/80">
+                <ProjectIcon aria-hidden className="size-4 text-muted-foreground" />
                 {t('card.move.project')}
               </span>
               <Select dir={dir} onValueChange={pickProject} value={String(projectId)}>
@@ -314,7 +310,7 @@ const MoveDialog: React.FC<{
                 <SelectContent>
                   {destinations.map((p) => (
                     <SelectItem key={p.id} value={String(p.id)}>
-                      {dot(p.color)}
+                      {icon(ProjectIcon, p.color)}
                       <span dir="auto">{p.name}</span>
                       {p.id === current.projectId && (
                         <span className="text-xs text-muted-foreground">
@@ -327,7 +323,10 @@ const MoveDialog: React.FC<{
               </Select>
             </div>
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-foreground/80">{t('card.move.list')}</span>
+              <span className="flex items-center gap-1.5 text-sm font-medium text-foreground/80">
+                <ListIcon aria-hidden className="size-4 text-muted-foreground" />
+                {t('card.move.list')}
+              </span>
               <Select
                 dir={dir}
                 disabled={!project?.lists.length}
@@ -343,7 +342,7 @@ const MoveDialog: React.FC<{
                 <SelectContent>
                   {(project?.lists ?? []).map((l) => (
                     <SelectItem key={l.id} value={String(l.id)}>
-                      {dot(l.color)}
+                      {icon(ListIcon, l.color)}
                       <span dir="auto">{l.title}</span>
                       {l.id === current.listId && (
                         <span className="text-xs text-muted-foreground">
@@ -394,6 +393,14 @@ const MoveDialog: React.FC<{
 const chip =
   'flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground'
 
+/** One card property under a small caption, so the header's chips read as labelled fields. */
+const Field: React.FC<{ children: React.ReactNode; label: string }> = ({ children, label }) => (
+  <div className="flex min-w-0 flex-col gap-1">
+    <span className="px-1 text-[0.7rem] font-semibold text-muted-foreground">{label}</span>
+    <div className="flex items-center">{children}</div>
+  </div>
+)
+
 /**
  * A card's form, to create one (no `taskId`) or to open and edit one. Properties sit in a row of
  * chips under the title; description, checklist and attachments follow. Files are attached with
@@ -401,7 +408,6 @@ const chip =
  */
 export const CardDialog: React.FC<{
   canEdit: boolean
-  canManageLabels: boolean
   /** Checklist items can be ticked only by the card's assignees (server rule). */
   canTick: boolean
   labels: BoardLabel[]
@@ -413,7 +419,6 @@ export const CardDialog: React.FC<{
   taskId?: number
 }> = ({
   canEdit,
-  canManageLabels,
   canTick,
   labels: projectLabels,
   list,
@@ -436,8 +441,10 @@ export const CardDialog: React.FC<{
   const [draft, setDraft] = useState('')
   const [assignees, setAssignees] = useState<number[]>(editing || !amMember ? [] : [meId])
   const [labels, setLabels] = useState<number[]>([])
-  const [extraLabels, setExtraLabels] = useState<BoardLabel[]>([])
-  const [labelDraft, setLabelDraft] = useState('')
+  // The project's labels as this dialog last saw them: props, plus what was created, edited or
+  // deleted here (the launcher's props do not refresh).
+  const [allLabels, setAllLabels] = useState<BoardLabel[]>(projectLabels)
+  useEffect(() => setAllLabels(projectLabels), [projectLabels])
   const [due, setDue] = useState<null | string>(null)
   const [priority, setPriority] = useState<Priority>('medium')
   const [files, setFiles] = useState<Attachment[]>([])
@@ -515,7 +522,6 @@ export const CardDialog: React.FC<{
     }
   }, [editing, taskId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const allLabels = useMemo(() => [...projectLabels, ...extraLabels], [projectLabels, extraLabels])
   const chosenMembers = members.filter((m) => assignees.includes(m.id))
   const chosenLabels = allLabels.filter((l) => labels.includes(l.id))
   const toggle = (ids: number[], id: number) =>
@@ -529,24 +535,40 @@ export const CardDialog: React.FC<{
     setDraft('')
   }
 
-  const createLabel = async () => {
-    const name = labelDraft.trim()
-    if (!name) return
+  const takenLabel = (name: string) =>
+    allLabels.some((l) => l.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase())
+  /** Runs a label request; a toast on failure. Resolves to whether it worked. */
+  const labelRequest = async (work: () => Promise<void>) => {
     try {
-      const color = COLORS[(projectLabels.length + extraLabels.length) % COLORS.length]!
+      await work()
+      router.refresh()
+      return true
+    } catch (err) {
+      const message = err instanceof Error ? err.message : ''
+      // Someone else may have taken the name since this dialog loaded the labels.
+      toast.error(
+        /already exists/i.test(message) ? t('label.duplicate') : message || t('common.error'),
+      )
+      return false
+    }
+  }
+
+  const createLabel = async (name: string, color: string) => {
+    if (takenLabel(name)) {
+      toast.error(t('label.duplicate'))
+      return false
+    }
+    return labelRequest(async () => {
       const { doc } = await request(
         'labels',
         json('POST', { color, name, project: projectId }),
         t('common.error'),
       )
       const id = doc?.id as number | undefined
-      if (!id) return
-      setExtraLabels((all) => [...all, { color, id, name }])
+      if (!id) throw new Error(t('common.error'))
+      setAllLabels((all) => [...all, { color, createdBy: meId, id, name }])
       setLabels((all) => [...all, id])
-      setLabelDraft('')
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t('common.error'))
-    }
+    })
   }
 
   /** Uploads to the media library at once; the card links them when it is saved. */
@@ -709,14 +731,14 @@ export const CardDialog: React.FC<{
   }
 
   return (
-    // Radix's own close requests (outside clicks, Escape, focus leaving for a picker) are ignored:
-    // only the Save and Cancel buttons below close the form.
+    // Radix's own close requests (outside clicks, focus leaving for a picker) are ignored: Save,
+    // Cancel and Escape close the form. Escape inside an open picker closes only that picker.
     <Dialog onOpenChange={() => undefined} open>
       <DialogContent
         className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-2xl"
         dir={dir}
-        // Only Save or Cancel closes the form, so a stray click or key never loses what was typed.
-        onEscapeKeyDown={(e) => e.preventDefault()}
+        // Escape works like Cancel; a stray outside click never loses what was typed.
+        onEscapeKeyDown={() => (confirmDelete ? setConfirmDelete(false) : onOpenChange(false))}
         onInteractOutside={(e) => e.preventDefault()}
         showCloseButton={false}
         onDragLeave={(e) => {
@@ -766,9 +788,10 @@ export const CardDialog: React.FC<{
           >
             <div className="flex items-center justify-between gap-2">
               <span
-                className="flex w-fit max-w-full min-w-0 items-center rounded-full px-2.5 py-1 text-[0.7rem] font-bold text-white"
+                className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold text-white"
                 style={{ background: list.color }}
               >
+                <ListIcon aria-hidden className="size-3.5 shrink-0" />
                 <span className="truncate" dir="auto">
                   {list.title}
                 </span>
@@ -808,97 +831,101 @@ export const CardDialog: React.FC<{
               value={title}
             />
 
-            {/* Properties as chips: people, priority, due date, attachments, then labels. */}
-            <div className="flex flex-wrap items-center gap-2">
-              <DropdownMenu dir={dir}>
-                <DropdownMenuTrigger
-                  aria-label={t('card.new.assignees')}
-                  className={cn(
-                    chip,
-                    chosenMembers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
-                  )}
-                  disabled={readOnly || loading}
-                  title={chosenMembers.map((m) => m.display).join('، ') || t('card.assign')}
-                >
-                  {chosenMembers.length ? (
-                    <span className="flex items-center -space-x-1.5 rtl:space-x-reverse">
-                      {chosenMembers.slice(0, 5).map((m) => (
-                        <Avatar
-                          key={m.id}
-                          className="size-8"
-                          id={m.id}
-                          name={m.name}
-                          src={m.avatarUrl}
-                        />
-                      ))}
-                      {chosenMembers.length > 5 && (
-                        <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-bold">
-                          +{formatNumber(chosenMembers.length - 5, locale)}
-                        </span>
-                      )}
-                      {!readOnly && (
-                        <span className="ms-1 grid size-8 place-items-center rounded-full bg-muted text-muted-foreground">
-                          <Plus aria-hidden className="size-3.5" />
-                        </span>
-                      )}
-                    </span>
-                  ) : (
-                    <>
-                      <UserRoundPlus aria-hidden className="size-4" />
-                      {t('card.assign')}
-                    </>
-                  )}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-64">
-                  <DropdownMenuLabel>{t('card.new.assignees')}</DropdownMenuLabel>
-                  {members.map((m) => (
-                    <DropdownMenuCheckboxItem
-                      key={m.id}
-                      checked={assignees.includes(m.id)}
-                      onCheckedChange={() => setAssignees((all) => toggle(all, m.id))}
-                      onSelect={(e) => e.preventDefault()}
-                    >
-                      <Avatar className="size-6" id={m.id} name={m.name} src={m.avatarUrl} />
-                      <span className="truncate" dir="auto">
-                        {m.display}
+            {/* Properties, each under a small caption: people, priority, due date, attachments.
+                Labels get their own box below. */}
+            <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+              <Field label={t('card.new.assignees')}>
+                <DropdownMenu dir={dir}>
+                  <DropdownMenuTrigger
+                    aria-label={t('card.new.assignees')}
+                    className={cn(
+                      chip,
+                      chosenMembers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
+                    )}
+                    disabled={readOnly || loading}
+                    title={chosenMembers.map((m) => m.display).join('، ') || t('card.assign')}
+                  >
+                    {chosenMembers.length ? (
+                      <span className="flex items-center -space-x-1.5 rtl:space-x-reverse">
+                        {chosenMembers.slice(0, 5).map((m) => (
+                          <Avatar
+                            key={m.id}
+                            className="size-8"
+                            id={m.id}
+                            name={m.name}
+                            src={m.avatarUrl}
+                          />
+                        ))}
+                        {chosenMembers.length > 5 && (
+                          <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-bold">
+                            +{formatNumber(chosenMembers.length - 5, locale)}
+                          </span>
+                        )}
+                        {!readOnly && (
+                          <span className="ms-1 grid size-8 place-items-center rounded-full bg-muted text-muted-foreground">
+                            <Plus aria-hidden className="size-3.5" />
+                          </span>
+                        )}
                       </span>
-                      {m.id === meId && (
-                        <span className="text-xs text-muted-foreground">{t('card.new.me')}</span>
-                      )}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    ) : (
+                      <>
+                        <UserRoundPlus aria-hidden className="size-4" />
+                        {t('card.assign')}
+                      </>
+                    )}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-64">
+                    <DropdownMenuLabel>{t('card.new.assignees')}</DropdownMenuLabel>
+                    {members.map((m) => (
+                      <DropdownMenuCheckboxItem
+                        key={m.id}
+                        checked={assignees.includes(m.id)}
+                        onCheckedChange={() => setAssignees((all) => toggle(all, m.id))}
+                        onSelect={(e) => e.preventDefault()}
+                      >
+                        <Avatar className="size-6" id={m.id} name={m.name} src={m.avatarUrl} />
+                        <span className="truncate" dir="auto">
+                          {m.display}
+                        </span>
+                        {m.id === meId && (
+                          <span className="text-xs text-muted-foreground">{t('card.new.me')}</span>
+                        )}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </Field>
 
-              <DropdownMenu dir={dir}>
-                <DropdownMenuTrigger
-                  aria-label={`${t('ptasks.priority')}: ${t(PRIORITY_LABEL[priority])}`}
-                  className={cn(chip, PRIORITY_CHIP[priority], 'disabled:hover:text-current')}
-                  disabled={readOnly || loading}
-                  title={t('ptasks.priority')}
-                >
-                  <Flag aria-hidden className="size-4" />
-                  {t(PRIORITY_LABEL[priority])}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-48">
-                  <DropdownMenuLabel>{t('ptasks.priority')}</DropdownMenuLabel>
-                  {PRIORITIES.map((p) => (
-                    <DropdownMenuItem key={p} onSelect={() => setPriority(p)}>
-                      <span
-                        aria-hidden
-                        className={cn('size-2.5 shrink-0 rounded-full', PRIORITY_DOT[p])}
-                      />
-                      <span className="flex-1">{t(PRIORITY_LABEL[p])}</span>
-                      {p === priority && <Check aria-hidden className="text-primary" />}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Field label={t('ptasks.priority')}>
+                <DropdownMenu dir={dir}>
+                  <DropdownMenuTrigger
+                    aria-label={`${t('ptasks.priority')}: ${t(PRIORITY_LABEL[priority])}`}
+                    className={cn(chip, PRIORITY_CHIP[priority], 'disabled:hover:text-current')}
+                    disabled={readOnly || loading}
+                    title={t('ptasks.priority')}
+                  >
+                    <Flag aria-hidden className="size-4" />
+                    {t(PRIORITY_LABEL[priority])}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-48">
+                    <DropdownMenuLabel>{t('ptasks.priority')}</DropdownMenuLabel>
+                    {PRIORITIES.map((p) => (
+                      <DropdownMenuItem key={p} onSelect={() => setPriority(p)}>
+                        <Flag aria-hidden className={cn('size-4 shrink-0', PRIORITY_FLAG[p])} />
+                        <span className="flex-1">{t(PRIORITY_LABEL[p])}</span>
+                        {p === priority && <Check aria-hidden className="text-primary" />}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </Field>
 
-              <DuePicker disabled={readOnly || loading} onChange={setDue} value={due} />
+              <Field label={t('ptasks.due')}>
+                <DuePicker disabled={readOnly || loading} onChange={setDue} value={due} />
+              </Field>
 
               {!readOnly && (
-                <>
+                <Field label={t('card.attachments')}>
                   <button
                     className={chip}
                     disabled={loading}
@@ -919,91 +946,48 @@ export const CardDialog: React.FC<{
                     }}
                     type="file"
                   />
-                </>
-              )}
-
-              {chosenLabels.map((l) => (
-                <button
-                  key={l.id}
-                  className="flex min-h-7 cursor-pointer items-center gap-1 rounded-full py-1 ps-2.5 pe-2 text-xs font-bold text-white disabled:cursor-default"
-                  disabled={readOnly}
-                  onClick={() => setLabels((all) => all.filter((x) => x !== l.id))}
-                  style={{ background: l.color }}
-                  title={l.name}
-                  type="button"
-                >
-                  {l.name}
-                  {!readOnly && <X aria-hidden className="size-3 opacity-80" />}
-                </button>
-              ))}
-              {!readOnly && (
-                <DropdownMenu dir={dir}>
-                  <DropdownMenuTrigger
-                    aria-label={t('card.label')}
-                    className={chip}
-                    disabled={loading}
-                  >
-                    <Tag aria-hidden className="size-4" />
-                    {chosenLabels.length ? (
-                      <Plus aria-hidden className="size-3.5" />
-                    ) : (
-                      t('card.label')
-                    )}
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-64">
-                    <DropdownMenuLabel>{t('card.new.labels')}</DropdownMenuLabel>
-                    {allLabels.map((l) => (
-                      <DropdownMenuCheckboxItem
-                        key={l.id}
-                        checked={labels.includes(l.id)}
-                        onCheckedChange={() => setLabels((all) => toggle(all, l.id))}
-                        onSelect={(e) => e.preventDefault()}
-                      >
-                        <span
-                          aria-hidden
-                          className="size-3 shrink-0 rounded-full"
-                          style={{ background: l.color }}
-                        />
-                        <span className="truncate">{l.name}</span>
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                    {canManageLabels && (
-                      <>
-                        {allLabels.length > 0 && <DropdownMenuSeparator />}
-                        <div
-                          className="flex items-center gap-1 p-1"
-                          onKeyDown={(e) => e.stopPropagation()}
-                        >
-                          <input
-                            aria-label={t('card.new.addLabel')}
-                            className="h-9 min-w-0 flex-1 rounded-lg bg-muted px-2.5 text-sm"
-                            maxLength={40}
-                            onChange={(e) => setLabelDraft(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault()
-                                void createLabel()
-                              }
-                            }}
-                            placeholder={t('card.new.newLabel')}
-                            value={labelDraft}
-                          />
-                          <button
-                            aria-label={t('card.new.addLabel')}
-                            className="grid size-9 cursor-pointer place-items-center rounded-lg bg-primary text-primary-foreground disabled:opacity-40"
-                            disabled={!labelDraft.trim()}
-                            onClick={() => void createLabel()}
-                            type="button"
-                          >
-                            <Check aria-hidden className="size-4" />
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                </Field>
               )}
             </div>
+
+            {(!readOnly || chosenLabels.length > 0) && (
+              <section
+                aria-label={t('card.new.labels')}
+                className="flex flex-col gap-2 rounded-2xl border border-dashed bg-background/40 p-2.5"
+              >
+                <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-semibold text-muted-foreground">
+                  <LabelIcon aria-hidden className="size-3.5" />
+                  {t('card.new.labels')}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {chosenLabels.map((l) => (
+                    <button
+                      key={l.id}
+                      className="flex min-h-7 cursor-pointer items-center gap-1 rounded-full py-1 ps-2.5 pe-2 text-xs font-bold text-white disabled:cursor-default"
+                      disabled={readOnly}
+                      onClick={() => setLabels((all) => all.filter((x) => x !== l.id))}
+                      style={{ background: l.color }}
+                      title={l.name}
+                      type="button"
+                    >
+                      <LabelIcon aria-hidden className="size-3.5 shrink-0" />
+                      {l.name}
+                      {!readOnly && <X aria-hidden className="size-3 opacity-80" />}
+                    </button>
+                  ))}
+                  {!readOnly && (
+                    <LabelPicker
+                      chipClassName={chip}
+                      disabled={loading}
+                      labels={allLabels}
+                      onCreate={createLabel}
+                      onToggle={(id) => setLabels((all) => toggle(all, id))}
+                      selected={labels}
+                    />
+                  )}
+                </div>
+              </section>
+            )}
           </header>
 
           <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5 [scrollbar-width:thin]">

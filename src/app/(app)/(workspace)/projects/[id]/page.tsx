@@ -121,7 +121,12 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
     <Board
       canAddCards={role === 'admin' || role === 'member'}
       canManageLists={role === 'admin'}
-      labels={labels.docs.map((l) => ({ color: l.color, id: l.id, name: l.name }))}
+      labels={labels.docs.map((l) => ({
+        color: l.color,
+        createdBy: relId(l.createdBy) as null | number,
+        id: l.id,
+        name: l.name,
+      }))}
       lists={board}
       meId={user.id}
       members={members}

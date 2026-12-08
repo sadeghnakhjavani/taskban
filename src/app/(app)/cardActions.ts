@@ -20,7 +20,6 @@ export type CardDestination = { color: null | string; id: number; lists: CardLis
 /** Everything the card form needs to open a card outside its board (e.g. from a task list). */
 export type CardContext = {
   canEdit: boolean
-  canManageLabels: boolean
   canTick: boolean
   labels: BoardLabel[]
   list: CardList
@@ -113,9 +112,13 @@ export async function cardContext(taskId: number): Promise<CardContext | null> {
   return {
     // Same rule as the board and the server: project admins, or members on cards assigned to them.
     canEdit: role === 'admin' || (role === 'member' && assigned),
-    canManageLabels: role === 'admin',
     canTick: assigned,
-    labels: labels.docs.map((l) => ({ color: l.color, id: l.id, name: l.name })),
+    labels: labels.docs.map((l) => ({
+      color: l.color,
+      createdBy: relId(l.createdBy) as null | number,
+      id: l.id,
+      name: l.name,
+    })),
     list: { color: list.color ?? null, id: list.id, title: list.title },
     meId: user.id,
     members: people.docs.map((u) => ({

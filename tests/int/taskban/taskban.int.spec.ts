@@ -2,6 +2,7 @@
 import { createLocalReq, getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { loadTaskRows } from '@/app/(app)/taskRows'
 import { Projects } from '@/collections/taskban/Projects'
 import config from '@/payload.config'
 import type { Project, Task, User } from '@/payload-types'
@@ -300,6 +301,165 @@ describe('TaskBan phase 1', () => {
         })
       ).totalDocs,
     ).toBe(0)
+  })
+
+  it('labels: members create; only project admins edit or delete', async () => {
+    const asMember = (m: User) => ({ user: as(m), overrideAccess: false as const, depth: 0 })
+
+    await expect(
+      payload.create({
+        collection: 'labels',
+        data: { project: project.id, name: 'Nope', color: '#6366f1' },
+        ...asMember(viewerV),
+      }),
+    ).rejects.toThrow()
+    await expect(
+      payload.create({
+        collection: 'labels',
+        data: { project: project.id, name: 'Nope', color: '#6366f1' },
+        ...asMember(outsider),
+      }),
+    ).rejects.toThrow()
+
+    const byB = await payload.create({
+      collection: 'labels',
+      data: { project: project.id, name: '  Bug ', color: '#F43F5E', createdBy: memberC.id },
+      ...asMember(memberB),
+    })
+    expect(byB.name).toBe('Bug')
+    expect(byB.color).toBe('#f43f5e')
+    expect(byB.createdBy).toBe(memberB.id) // not spoofable
+
+    // Unique per project, ignoring case and spaces.
+    await expect(
+      payload.create({
+        collection: 'labels',
+        data: { project: project.id, name: 'bug', color: '#6366f1' },
+        ...asMember(memberC),
+      }),
+    ).rejects.toThrow(/already exists/)
+    // Only hex colors.
+    await expect(
+      payload.create({
+        collection: 'labels',
+        data: { project: project.id, name: 'Red', color: 'red' },
+        ...asMember(memberC),
+      }),
+    ).rejects.toThrow()
+
+    const byC = await payload.create({
+      collection: 'labels',
+      data: { project: project.id, name: 'Feature', color: '#10b981' },
+      ...asMember(memberC),
+    })
+    // Members can't edit or delete any label, not even their own.
+    for (const id of [byB.id, byC.id]) {
+      await expect(
+        payload.update({ collection: 'labels', id, data: { name: 'Mine' }, ...asMember(memberC) }),
+      ).rejects.toThrow()
+      await expect(
+        payload.delete({ collection: 'labels', id, ...asMember(memberC) }),
+      ).rejects.toThrow()
+    }
+
+    // Renaming onto another label's name is a duplicate too; keeping its own name is not.
+    await expect(
+      payload.update({
+        collection: 'labels',
+        id: byC.id,
+        data: { name: 'BUG' },
+        ...asMember(adminA),
+      }),
+    ).rejects.toThrow(/already exists/)
+    const recolored = await payload.update({
+      collection: 'labels',
+      id: byC.id,
+      data: { name: 'Feature', color: '#0ea5e9' },
+      ...asMember(adminA),
+    })
+    expect(recolored.color).toBe('#0ea5e9')
+
+    // The project admin edits and deletes anyone's label; the project never changes.
+    const other = await payload.create({
+      collection: 'projects',
+      data: { name: 'Other' },
+      user: as(owner),
+      overrideAccess: false,
+    })
+    const renamed = await payload.update({
+      collection: 'labels',
+      id: byB.id,
+      data: { name: 'Defect', project: other.id },
+      ...asMember(adminA),
+    })
+    expect(renamed.name).toBe('Defect')
+    expect(renamed.project).toBe(project.id)
+    expect(renamed.createdBy).toBe(memberB.id)
+
+    // The same name is fine in another project.
+    await payload.create({
+      collection: 'labels',
+      data: { project: other.id, name: 'Feature', color: '#10b981' },
+      user: as(owner),
+      overrideAccess: false,
+    })
+
+    // Deleting a label takes it off the cards that carry it.
+    const task = await payload.create({
+      collection: 'tasks',
+      data: {
+        project: project.id,
+        list: listId,
+        title: 'Labelled',
+        labels: [byB.id, byC.id],
+      } as never,
+      ...asMember(memberC),
+    })
+    await payload.delete({ collection: 'labels', id: byB.id, ...asMember(adminA) })
+    await payload.delete({ collection: 'labels', id: byC.id, ...asMember(adminA) })
+    const after = await payload.findByID({
+      collection: 'tasks',
+      id: task.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+    expect(after.labels ?? []).toEqual([])
+    await payload.delete({ collection: 'tasks', id: task.id, overrideAccess: true })
+    await payload.delete({ collection: 'projects', id: other.id, overrideAccess: true })
+  })
+
+  it('task lists: members see their own cards, project admins all, org owner everything', async () => {
+    const mine = await payload.create({
+      collection: 'tasks',
+      data: { project: project.id, list: listId, title: 'For B', assignees: [memberB.id] } as never,
+      overrideAccess: true,
+      depth: 0,
+    })
+    const nobody = await payload.create({
+      collection: 'tasks',
+      data: { project: project.id, list: listId, title: 'Unassigned' } as never,
+      overrideAccess: true,
+      depth: 0,
+    })
+    const rows = async (u: User, projectId?: number) =>
+      (await loadTaskRows(payload, as(u) as User, projectId)).tasks.map((t) => t.id)
+
+    for (const scope of [undefined, project.id]) {
+      const forB = await rows(memberB, scope)
+      expect(forB).toContain(mine.id)
+      expect(forB).not.toContain(nobody.id)
+
+      for (const u of [adminA, owner]) {
+        const all = await rows(u, scope)
+        expect(all).toEqual(expect.arrayContaining([mine.id, nobody.id]))
+      }
+      expect(await rows(outsider, scope)).toEqual([])
+    }
+    expect((await loadTaskRows(payload, as(memberB) as User)).mineOnly).toBe(true)
+    expect((await loadTaskRows(payload, as(adminA) as User)).mineOnly).toBe(false)
+
+    await payload.delete({ collection: 'tasks', id: mine.id, overrideAccess: true })
+    await payload.delete({ collection: 'tasks', id: nobody.id, overrideAccess: true })
   })
 
   it('computes task and project progress (incl. task without checklist)', async () => {

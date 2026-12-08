@@ -8,7 +8,7 @@ import { toAsciiDigits } from '@/lib/i18n/digits'
 import { useI18n } from '@/providers/I18n'
 import { AuthRequestError, useAuth } from '@/providers/Auth'
 import { cn } from '@/utilities/cn'
-import { Check, Loader2 } from 'lucide-react'
+import { Check, Copy, Loader2 } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getSafeRedirect } from 'payload/shared'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
@@ -29,7 +29,8 @@ const nationalDigits = (value: string) => {
 export const LoginForm: React.FC = () => {
   const { requestOtp, verifyOtp } = useAuth()
   const { digits, dir, t } = useI18n()
-  const errorText = (error: unknown) => (error instanceof AuthRequestError ? error.message : t('login.error'))
+  const errorText = (error: unknown) =>
+    error instanceof AuthRequestError ? error.message : t('login.error')
   const router = useRouter()
   const searchParams = useSearchParams()
   const redirectTo = useMemo(
@@ -47,6 +48,18 @@ export const LoginForm: React.FC = () => {
   const [code, setCode] = useState('')
   const [status, setStatus] = useState<'error' | 'idle' | 'success'>('idle')
   const [devCode, setDevCode] = useState<string>()
+  const [copied, setCopied] = useState(false)
+  // Dev only: puts the printed one-time code on the clipboard (ASCII digits, ready to paste).
+  const copyDevCode = async () => {
+    if (!devCode) return
+    try {
+      await navigator.clipboard.writeText(toAsciiDigits(devCode))
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // No clipboard (insecure context): the code is still on screen.
+    }
+  }
   const [channel, setChannel] = useState<'bale' | 'sms'>()
   const [error, setError] = useState<null | string>(null)
   const [pending, setPending] = useState(false)
@@ -74,7 +87,8 @@ export const LoginForm: React.FC = () => {
       setChannel(result.channel)
     } catch (err) {
       setError(errorText(err))
-      if (err instanceof AuthRequestError && err.retryAfterSeconds) setResendIn(err.retryAfterSeconds)
+      if (err instanceof AuthRequestError && err.retryAfterSeconds)
+        setResendIn(err.retryAfterSeconds)
     } finally {
       setPending(false)
     }
@@ -147,7 +161,10 @@ export const LoginForm: React.FC = () => {
             className="flex h-13 items-stretch overflow-hidden rounded-2xl border border-input bg-background shadow-xs transition-shadow"
             dir="ltr"
           >
-            <span aria-hidden className="flex items-center border-e px-3.5 text-sm text-muted-foreground tabular-nums">
+            <span
+              aria-hidden
+              className="flex items-center border-e px-3.5 text-sm text-muted-foreground tabular-nums"
+            >
               {digits('+98')}
             </span>
             <Input
@@ -167,7 +184,12 @@ export const LoginForm: React.FC = () => {
             />
           </div>
           <p className="text-sm text-muted-foreground">{t('login.mobileHint')}</p>
-          <Button className="mt-1 h-13 rounded-2xl text-base font-semibold shadow-lg shadow-primary/25" disabled={!mobileValid || pending} size="lg" type="submit">
+          <Button
+            className="mt-1 h-13 rounded-2xl text-base font-semibold shadow-lg shadow-primary/25"
+            disabled={!mobileValid || pending}
+            size="lg"
+            type="submit"
+          >
             {pending ? (
               <>
                 <Loader2 aria-hidden className="size-4 animate-spin" />
@@ -251,12 +273,24 @@ export const LoginForm: React.FC = () => {
           </p>
 
           {devCode && (
-            <p
-              className="rounded-xl border border-dashed px-3 py-2 text-sm text-muted-foreground"
-              data-testid="dev-otp"
-            >
-              {t('login.devCode')} <bdi dir="ltr">{digits(devCode)}</bdi>
-            </p>
+            <div className="flex items-center gap-2 rounded-xl border border-dashed py-1 ps-3 pe-1 text-sm text-muted-foreground">
+              <p className="flex-1" data-testid="dev-otp">
+                {t('login.devCode')} <bdi dir="ltr">{digits(devCode)}</bdi>
+              </p>
+              <button
+                aria-label={t(copied ? 'login.devCopied' : 'login.devCopy')}
+                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg transition-colors hover:bg-muted hover:text-foreground"
+                onClick={() => void copyDevCode()}
+                title={t(copied ? 'login.devCopied' : 'login.devCopy')}
+                type="button"
+              >
+                {copied ? (
+                  <Check aria-hidden className="size-4 text-emerald-600" />
+                ) : (
+                  <Copy aria-hidden className="size-4" />
+                )}
+              </button>
+            </div>
           )}
 
           <div className="flex items-center justify-between gap-3 pt-1 text-sm">

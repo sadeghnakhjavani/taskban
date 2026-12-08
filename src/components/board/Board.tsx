@@ -17,6 +17,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Tag,
 } from 'lucide-react'
 import {
   closestCorners,
@@ -71,7 +72,7 @@ import { useShowDone, useShowProgress } from './boardPrefs'
 import { type BoardLabel, type BoardMember, CardDialog } from './CardDialog'
 import { dueLabel } from './DuePicker'
 import { type Priority, PRIORITY_LABEL } from './priority'
-import { PriorityBadge } from './PriorityBadge'
+import { PriorityFlag } from './PriorityBadge'
 
 export type BoardTask = {
   assignees: number[]
@@ -310,19 +311,6 @@ const CardFace: React.FC<{
         task.completed && !overlay && 'opacity-70',
       )}
     >
-      {labels.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {labels.map((l) => (
-            <span
-              key={l.id}
-              className="rounded-full px-2 py-0.5 text-[0.65rem] font-bold text-white"
-              style={{ background: l.color }}
-            >
-              {l.name}
-            </span>
-          ))}
-        </div>
-      )}
       <p className="flex items-start gap-2 text-sm font-medium leading-6">
         <button
           aria-label={t(task.completed ? 'card.markOpen' : 'card.markDone')}
@@ -363,6 +351,11 @@ const CardFace: React.FC<{
             </>
           )}
         </button>
+        {/* Every card has a priority: a coloured flag before the title. */}
+        <PriorityFlag
+          label={`${t('ptasks.priority')}: ${t(PRIORITY_LABEL[task.priority])}`}
+          priority={task.priority}
+        />
         <span
           className={cn(
             'min-w-0 [overflow-wrap:anywhere]',
@@ -371,51 +364,8 @@ const CardFace: React.FC<{
         >
           {task.title}
         </span>
-      </p>
-      {/* Always shown: every card has a priority. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ps-6 text-xs text-muted-foreground">
-        <PriorityBadge
-          label={t(PRIORITY_LABEL[task.priority])}
-          priority={task.priority}
-          title={t('ptasks.priority')}
-        />
-        {dueText && (
-          <span
-            className={cn(
-              'flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium',
-              overdue ? 'bg-destructive/10 text-destructive' : 'bg-muted',
-            )}
-          >
-            <CalendarClock aria-hidden className="size-3.5" />
-            <time dateTime={task.dueDate!}>{dueText}</time>
-          </span>
-        )}
-        {task.checklist.total > 0 && (
-          <span
-            className={cn(
-              'flex items-center gap-1 font-medium tabular-nums',
-              task.checklist.done === task.checklist.total &&
-                'text-emerald-600 dark:text-emerald-400',
-            )}
-          >
-            <ListChecks aria-hidden className="size-3.5" />
-            <span dir="ltr">
-              {formatNumber(task.checklist.done, locale)}/
-              {formatNumber(task.checklist.total, locale)}
-            </span>
-          </span>
-        )}
-        {task.attachments > 0 && (
-          <span
-            className="flex items-center gap-1 font-medium tabular-nums"
-            title={t('card.attachments')}
-          >
-            <Paperclip aria-hidden className="size-3.5" />
-            <span dir="ltr">{formatNumber(task.attachments, locale)}</span>
-          </span>
-        )}
         {people.length > 0 && (
-          <span className="ms-auto flex -space-x-1.5 rtl:space-x-reverse">
+          <span className="ms-auto flex shrink-0 -space-x-1.5 pt-0.5 rtl:space-x-reverse">
             {people.slice(0, 3).map((m) => (
               <Avatar
                 key={m.id}
@@ -427,7 +377,60 @@ const CardFace: React.FC<{
             ))}
           </span>
         )}
-      </div>
+      </p>
+      {(dueText || task.checklist.total > 0 || task.attachments > 0) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ps-6 text-xs text-muted-foreground">
+          {dueText && (
+            <span
+              className={cn(
+                'flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium',
+                overdue ? 'bg-destructive/10 text-destructive' : 'bg-muted',
+              )}
+            >
+              <CalendarClock aria-hidden className="size-3.5" />
+              <time dateTime={task.dueDate!}>{dueText}</time>
+            </span>
+          )}
+          {task.checklist.total > 0 && (
+            <span
+              className={cn(
+                'flex items-center gap-1 font-medium tabular-nums',
+                task.checklist.done === task.checklist.total &&
+                  'text-emerald-600 dark:text-emerald-400',
+              )}
+            >
+              <ListChecks aria-hidden className="size-3.5" />
+              <span dir="ltr">
+                {formatNumber(task.checklist.done, locale)}/
+                {formatNumber(task.checklist.total, locale)}
+              </span>
+            </span>
+          )}
+          {task.attachments > 0 && (
+            <span
+              className="flex items-center gap-1 font-medium tabular-nums"
+              title={t('card.attachments')}
+            >
+              <Paperclip aria-hidden className="size-3.5" />
+              <span dir="ltr">{formatNumber(task.attachments, locale)}</span>
+            </span>
+          )}
+        </div>
+      )}
+      {labels.length > 0 && (
+        <div className="flex flex-wrap gap-1 ps-6">
+          {labels.map((l) => (
+            <span
+              key={l.id}
+              className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-bold text-white"
+              style={{ background: l.color }}
+            >
+              <Tag aria-hidden className="size-3 shrink-0" />
+              {l.name}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -1004,7 +1007,6 @@ export const Board: React.FC<{
               ? canManageLists || (canAddCards && card.task.assignees.includes(meId))
               : canAddCards
           }
-          canManageLabels={canManageLists}
           canTick={Boolean(card.task?.assignees.includes(meId))}
           labels={labels}
           list={{ color: listColor(card.list.color), id: card.list.id, title: card.list.title }}

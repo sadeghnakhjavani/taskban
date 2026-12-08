@@ -38,6 +38,7 @@ import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import { dueLabel } from './DuePicker'
+import { LabelIcon, ListIcon, ProjectIcon } from './entityIcons'
 import { PriorityBadge } from './PriorityBadge'
 import { PRIORITY_LABEL } from './priority'
 
@@ -45,7 +46,11 @@ const colorOf = (color?: null | string) =>
   color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : 'var(--primary)'
 
 /** A label, list or project as a small coloured pill; struck through when deleted since. */
-const Pill: React.FC<{ item: HistoryRef | null; removed?: boolean }> = ({ item, removed }) => {
+const Pill: React.FC<{
+  icon?: typeof ListIcon
+  item: HistoryRef | null
+  removed?: boolean
+}> = ({ icon: Icon, item, removed }) => {
   const { t } = useI18n()
   if (!item) return <span className="text-muted-foreground">—</span>
   return (
@@ -55,11 +60,15 @@ const Pill: React.FC<{ item: HistoryRef | null; removed?: boolean }> = ({ item, 
         removed && 'line-through decoration-foreground/40 opacity-70',
       )}
     >
-      <span
-        aria-hidden
-        className="size-2 shrink-0 rounded-full"
-        style={{ background: colorOf(item.color) }}
-      />
+      {Icon ? (
+        <Icon aria-hidden className="size-3.5 shrink-0" style={{ color: colorOf(item.color) }} />
+      ) : (
+        <span
+          aria-hidden
+          className="size-2 shrink-0 rounded-full"
+          style={{ background: colorOf(item.color) }}
+        />
+      )}
       <span className="truncate" dir="auto">
         {item.name ?? t('history.deleted')}
       </span>
@@ -200,7 +209,7 @@ const Change: React.FC<{ change: HistoryChange }> = ({ change }) => {
           <AddedRemoved
             added={change.added}
             removed={change.removed}
-            render={(l, removed) => <Pill item={l} removed={removed} />}
+            render={(l, removed) => <Pill icon={LabelIcon} item={l} removed={removed} />}
           />
         </Row>
       )
@@ -227,17 +236,17 @@ const Change: React.FC<{ change: HistoryChange }> = ({ change }) => {
     case 'list':
       return (
         <Row icon={ArrowLeftRight} label="history.list">
-          <Pill item={change.from} />
+          <Pill icon={ListIcon} item={change.from} />
           <Arrow />
-          <Pill item={change.to} />
+          <Pill icon={ListIcon} item={change.to} />
         </Row>
       )
     case 'project':
       return (
         <Row icon={FolderInput} label="history.project">
-          <Pill item={change.from} />
+          <Pill icon={ProjectIcon} item={change.from} />
           <Arrow />
-          <Pill item={change.to} />
+          <Pill icon={ProjectIcon} item={change.to} />
         </Row>
       )
     case 'completed':

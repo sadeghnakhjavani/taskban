@@ -22,6 +22,7 @@ import { toast } from 'sonner'
 import { copyProject, deleteProject } from '@/app/(app)/actions'
 import { useShowProgress } from '@/components/board/boardPrefs'
 import { COLORS, ColorPicker } from '@/components/shell/CreateDialogs'
+import { type AvatarValue, ProjectAvatarField } from '@/components/shell/ProjectAvatarField'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
@@ -39,6 +40,7 @@ import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 export type NavProject = {
+  avatarUrl: null | string
   color: null | string
   description: null | string
   id: number
@@ -48,8 +50,8 @@ export type NavProject = {
 const toolButton =
   'flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
 
-/** Name, description and colour; project admins only (the server checks too). */
-const SettingsDialog: React.FC<{
+/** Name, description, colour and picture; project admins only (the server checks too). */
+export const SettingsDialog: React.FC<{
   onOpenChange: (open: boolean) => void // eslint-disable-line no-unused-vars
   open: boolean
   project: NavProject
@@ -59,6 +61,8 @@ const SettingsDialog: React.FC<{
   const [name, setName] = useState(project.name)
   const [description, setDescription] = useState(project.description ?? '')
   const [color, setColor] = useState(project.color ?? COLORS[0]!)
+  const [avatar, setAvatar] = useState<AvatarValue>({ url: project.avatarUrl })
+  const [uploading, setUploading] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<null | string>(null)
 
@@ -67,17 +71,19 @@ const SettingsDialog: React.FC<{
     setName(project.name)
     setDescription(project.description ?? '')
     setColor(project.color ?? COLORS[0]!)
+    setAvatar({ url: project.avatarUrl })
     setError(null)
   }, [open, project])
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!name.trim() || pending) return
+    if (!name.trim() || pending || uploading) return
     setPending(true)
     setError(null)
     try {
       const res = await fetch(`/api/projects/${project.id}`, {
-        body: JSON.stringify({ color, description: description.trim(), name: name.trim() }),
+        // `avatar.id` stays undefined (left as it is) unless it was changed here.
+        body: JSON.stringify({ avatar: avatar.id, color, description: description.trim(), name: name.trim() }),
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         method: 'PATCH',
@@ -127,6 +133,7 @@ const SettingsDialog: React.FC<{
             <span className="text-sm font-medium text-foreground/80">{t('project.color')}</span>
             <ColorPicker onChange={setColor} value={color} />
           </div>
+          <ProjectAvatarField color={color} name={name} onChange={setAvatar} onUploading={setUploading} value={avatar} />
           {error && (
             <p
               className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
@@ -146,7 +153,7 @@ const SettingsDialog: React.FC<{
             </Button>
             <Button
               className="h-11 rounded-xl px-5"
-              disabled={!name.trim() || pending}
+              disabled={!name.trim() || pending || uploading}
               type="submit"
             >
               {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
@@ -159,8 +166,8 @@ const SettingsDialog: React.FC<{
   )
 }
 
-/** Asks before deleting the project and everything in it; then leaves for the project list. */
-const DeleteDialog: React.FC<{
+/** Asks before moving the project to the trash; then leaves for the project list. */
+export const DeleteDialog: React.FC<{
   onOpenChange: (open: boolean) => void // eslint-disable-line no-unused-vars
   open: boolean
   project: NavProject

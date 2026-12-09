@@ -1,0 +1,40 @@
+import React from 'react'
+
+import { cn } from '@/utilities/cn'
+
+/** First letter of the first two words; ZWNJ keeps Persian letters from joining into one shape. */
+const monogram = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0] ?? '')
+    .join('‌')
+
+export const projectColor = (color: null | string) =>
+  color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : 'var(--primary)'
+
+/** A project's picture, or its initials on its colour. Size and rounding come from `className`. */
+export const ProjectAvatar: React.FC<{
+  className?: string
+  color: null | string
+  name: string
+  src?: null | string
+}> = ({ className, color, name, src }) =>
+  src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img alt="" className={cn('size-9 shrink-0 rounded-xl object-cover', className)} src={src} />
+  ) : (
+    <span
+      aria-hidden
+      className={cn(
+        'grid size-9 shrink-0 place-items-center rounded-xl text-xs font-black text-white [text-shadow:0_1px_2px_rgb(0_0_0/.25)]',
+        className,
+      )}
+      style={{
+        background: `linear-gradient(135deg, color-mix(in oklch, ${projectColor(color)} 75%, white), ${projectColor(color)})`,
+      }}
+    >
+      {monogram(name)}
+    </span>
+  )

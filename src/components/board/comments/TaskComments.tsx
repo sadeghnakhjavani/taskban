@@ -14,6 +14,7 @@ import type { BoardMember } from '../CardDialog'
 import { FileBadge } from '../fileKind'
 import { type Attachment, uploadMedia } from '../mediaUpload'
 import { EmojiButton, withEmojis } from './emoji'
+import { threadComments } from './thread'
 
 /** What is being typed in the comment box (kept in the card's draft too). */
 export type CommentDraft = {
@@ -30,29 +31,39 @@ export const COMPOSER_ATTR = 'data-comment-composer'
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Comment text with `@Name` mentions highlighted and emojis drawn as images. */
+/**
+ * Comment text with emojis drawn as images and mentions set apart, as in Telegram: a person with a
+ * name shows as a badge of that name (no `@`); one known only by number stays highlighted text.
+ */
 const CommentBody: React.FC<{ members: BoardMember[]; mentions: number[]; text: string }> = ({
   members,
   mentions,
   text,
 }) => {
-  const names = members
+  const mentioned = members
     .filter((m) => mentions.includes(m.id))
-    .map((m) => m.display)
-    .sort((a, b) => b.length - a.length)
-  if (!names.length) return <>{withEmojis(text)}</>
-  const re = new RegExp(`(@(?:${names.map(escapeRe).join('|')}))`, 'g')
+    // Longest first, so "@Sara Ahmadi" is not read as "@Sara".
+    .sort((a, b) => b.display.length - a.display.length)
+  if (!mentioned.length) return <>{withEmojis(text)}</>
+  const re = new RegExp(`(@(?:${mentioned.map((m) => escapeRe(m.display)).join('|')}))`, 'g')
   return (
     <>
-      {text.split(re).map((part, i) =>
-        i % 2 ? (
-          <span key={i} className="font-semibold text-primary">
-            {part}
-          </span>
+      {text.split(re).map((part, i) => {
+        if (!(i % 2)) return <React.Fragment key={i}>{withEmojis(part, `p${i}`)}</React.Fragment>
+        const name = mentioned.find((m) => `@${m.display}` === part)?.name
+        return name ? (
+          <bdi
+            className="mx-0.5 inline-block rounded-md bg-accent px-1.5 text-[0.8125rem] leading-6 font-semibold text-accent-foreground"
+            key={i}
+          >
+            {name}
+          </bdi>
         ) : (
-          <React.Fragment key={i}>{withEmojis(part, `p${i}`)}</React.Fragment>
-        ),
-      )}
+          <bdi className="font-semibold text-primary" dir="ltr" key={i}>
+            {part}
+          </bdi>
+        )
+      })}
     </>
   )
 }
@@ -111,8 +122,8 @@ const mentionQuery = (text: string, caret: number) => {
 }
 
 /**
- * A card's comments, under its attachments in a box of their own. Flat and oldest first, like a
- * chat: a reply quotes the comment it answers (click the quote to jump to it). Typing `@` lists
+ * A card's comments, under its attachments in a box of their own. Oldest first, each reply
+ * indented under the comment it answers and quoting it (click the quote to jump to it). Typing `@` lists
  * the project's people to mention; Enter sends, Shift+Enter starts a new line. Files are added with
  * the paperclip, by dropping them on the box or by pasting.
  */
@@ -134,7 +145,6 @@ export const TaskComments: React.FC<{
   const [flash, setFlash] = useState<null | number>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  const listEnd = useRef<HTMLDivElement>(null)
   // The latest draft, for uploads that finish after more typing.
   const latest = useRef(draft)
   latest.current = draft
@@ -237,7 +247,10 @@ export const TaskComments: React.FC<{
     setComments((all) => [...(all ?? []), result.comment!])
     onDraftChange(EMPTY_COMMENT)
     setMention(null)
-    requestAnimationFrame(() => listEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+    const id = result.comment.id
+    requestAnimationFrame(() =>
+      document.getElementById(`comment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }),
+    )
   }
 
   const remove = async (c: CommentRow) => {
@@ -313,7 +326,7 @@ export const TaskComments: React.FC<{
         <p className="px-1 py-2 text-xs text-muted-foreground">{t('comments.none')}</p>
       ) : (
         <ol className="flex flex-col gap-2.5">
-          {comments.map((c) => {
+          {threadComments(comments).map(({ comment: c, depth }) => {
             const author = person(c.authorId)
             const parent = c.parentId !== null ? byId.get(c.parentId) : undefined
             const mine = c.authorId === meId
@@ -321,10 +334,14 @@ export const TaskComments: React.FC<{
               <li
                 key={c.id}
                 className={cn(
-                  'group flex gap-2.5 rounded-2xl px-1 py-1 transition-colors',
+                  'group flex gap-2.5 px-1 py-1 transition-colors',
+                  depth ? 'rounded-e-2xl' : 'rounded-2xl',
+                  depth > 0 && 'border-s-2 border-primary/25 ps-2.5',
                   flash === c.id && 'bg-primary/10',
                 )}
                 id={`comment-${c.id}`}
+                // A reply sits under what it answers, one step further in.
+                style={depth ? { marginInlineStart: `${depth * 1.5}rem` } : undefined}
               >
                 <Avatar className="mt-0.5 size-8" id={c.authorId ?? 0} name={author?.name ?? null} src={author?.avatarUrl} />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -358,7 +375,11 @@ export const TaskComments: React.FC<{
                         </span>
                         {parent && (
                           <span className="line-clamp-1 w-full text-muted-foreground" dir="auto">
-                            {parent.body ? withEmojis(parent.body) : t('comments.fileOnly')}
+                            {parent.body ? (
+                              <CommentBody members={members} mentions={parent.mentions} text={parent.body} />
+                            ) : (
+                              t('comments.fileOnly')
+                            )}
                           </span>
                         )}
                       </button>
@@ -398,8 +419,6 @@ export const TaskComments: React.FC<{
           })}
         </ol>
       )}
-      <div ref={listEnd} />
-
       {canComment && (
         <div
           className={cn(
@@ -438,7 +457,11 @@ export const TaskComments: React.FC<{
                   {t('comments.replyingTo', { name: nameOf(replyTo.authorId) })}
                 </span>
                 <span className="line-clamp-1 text-muted-foreground" dir="auto">
-                  {replyTo.body ? withEmojis(replyTo.body) : t('comments.fileOnly')}
+                  {replyTo.body ? (
+                    <CommentBody members={members} mentions={replyTo.mentions} text={replyTo.body} />
+                  ) : (
+                    t('comments.fileOnly')
+                  )}
                 </span>
               </div>
               <button

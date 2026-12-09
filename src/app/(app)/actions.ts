@@ -8,6 +8,7 @@ import { getPayload } from 'payload'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { LOCALE_COOKIE, isLocale } from '@/lib/i18n/messages'
 import { getI18n } from '@/lib/i18n/server'
+import { setLastSeen } from '@/lib/presence'
 import { workspaceRoleOf } from '@/lib/workspace'
 
 /** Switches the interface language (cookie for everyone; saved on the account when signed in). */
@@ -56,6 +57,12 @@ export async function saveName(
   })
   revalidatePath('/', 'layout')
   return { ok: true }
+}
+
+/** Heartbeat of an open, visible tab: keeps the user's "online" dot green. */
+export async function touchPresence() {
+  const user = await getCurrentUser()
+  if (user) await setLastSeen((await getPayload({ config: configPromise })), user.id, new Date())
 }
 
 /** Pins or unpins a project on the signed-in user's own list (only projects they can read). */

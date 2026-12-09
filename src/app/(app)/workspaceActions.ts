@@ -13,8 +13,13 @@ import { getMemberships } from '@/lib/workspace'
 
 type Result = { error?: string; id?: number; ok?: boolean }
 
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'image/gif']
-const MAX_IMAGE = 2 * 1024 * 1024
+/** `logo`: a media id (uploaded by the form), null to remove it, undefined to leave it. */
+type WorkspaceForm = { color?: string; logo?: null | number; name: string }
+
+const cleanName = (name: unknown) => String(name ?? '').trim().replace(/\s+/g, ' ')
+const cleanColor = (color: unknown) =>
+  /^#[0-9a-f]{6}$/i.test(String(color ?? '')) ? String(color).toLowerCase() : null
+const logoData = (logo: unknown) => (logo === null || Number.isInteger(logo) ? { logo: logo as null | number } : {})
 
 const failure = (err: unknown, t: (key: MessageKey) => string): Result => {
   const message = err instanceof Error ? err.message : ''
@@ -44,17 +49,17 @@ export async function switchWorkspace(workspaceId: number): Promise<Result> {
 }
 
 /** A new workspace owned by the user (free plan: `FREE_PLAN.workspaces`), made active. */
-export async function createWorkspace(name: string): Promise<Result> {
+export async function createWorkspace(form: WorkspaceForm): Promise<Result> {
   const user = await getCurrentUser()
   const { t } = await getI18n()
   if (!user) return { error: 'Unauthorized' }
-  const clean = name.trim().replace(/\s+/g, ' ')
+  const clean = cleanName(form.name)
   if (clean.length < 2 || clean.length > 80) return { error: t('workspace.nameInvalid') }
   const payload = await getPayload({ config: configPromise })
   try {
     const ws = await payload.create({
       collection: 'workspaces',
-      data: { members: [], name: clean, owner: user.id },
+      data: { color: cleanColor(form.color), members: [], name: clean, owner: user.id, ...logoData(form.logo) },
       overrideAccess: false,
       user,
     })
@@ -73,55 +78,26 @@ export async function createWorkspace(name: string): Promise<Result> {
   }
 }
 
-const uploadImage = async (file: FormDataEntryValue | null, alt: string, user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>) => {
-  if (!(file instanceof File) || !file.size) return undefined
-  if (!IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE) throw new Error('image')
-  const payload = await getPayload({ config: configPromise })
-  const media = await payload.create({
-    collection: 'media',
-    data: { alt },
-    file: { data: Buffer.from(await file.arrayBuffer()), mimetype: file.type, name: file.name, size: file.size },
-    overrideAccess: false,
-    user,
-  })
-  return media.id
-}
-
-/**
- * Name, colour, logo and avatar of a workspace (its owner/admins: collection access decides).
- * Form: `id`, `name`, `color`, files `logo` / `avatar`, and `clearLogo` / `clearAvatar`.
- */
-export async function updateWorkspace(_: unknown, form: FormData): Promise<Result> {
+/** Name, colour and logo of a workspace (its owner: collection access decides). */
+export async function updateWorkspace(id: number, form: WorkspaceForm): Promise<Result> {
   const user = await getCurrentUser()
   const { t } = await getI18n()
   if (!user) return { error: 'Unauthorized' }
-  const id = Number(form.get('id'))
-  const name = String(form.get('name') ?? '').trim().replace(/\s+/g, ' ')
   if (!Number.isInteger(id)) return { error: t('common.error') }
+  const name = cleanName(form.name)
   if (name.length < 2 || name.length > 80) return { error: t('workspace.nameInvalid') }
-  const color = String(form.get('color') ?? '').trim()
 
   const payload = await getPayload({ config: configPromise })
   try {
-    const [logo, avatar] = await Promise.all([
-      uploadImage(form.get('logo'), name, user),
-      uploadImage(form.get('avatar'), name, user),
-    ])
     await payload.update({
       collection: 'workspaces',
       id,
-      data: {
-        color: /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : null,
-        name,
-        ...(logo !== undefined ? { logo } : form.get('clearLogo') ? { logo: null } : {}),
-        ...(avatar !== undefined ? { avatar } : form.get('clearAvatar') ? { avatar: null } : {}),
-      },
+      data: { color: cleanColor(form.color), name, ...logoData(form.logo) },
       overrideAccess: false,
       user,
     })
     return done()
   } catch (err) {
-    if (err instanceof Error && err.message === 'image') return { error: t('workspace.imageInvalid') }
     return failure(err, t)
   }
 }

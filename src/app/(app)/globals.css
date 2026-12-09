@@ -87,6 +87,7 @@
 }
 
 :root {
+  color-scheme: light;
   /* TaskBan — "Indigo dusk": cool neutrals, an indigo brand, emerald for done. */
   --background: oklch(98.4% 0.004 275deg);
   --foreground: oklch(22% 0.03 275deg);
@@ -112,6 +113,8 @@
   --chart-3: oklch(75% 0.15 75deg);
   --chart-4: oklch(62% 0.2 330deg);
   --chart-5: oklch(64% 0.17 230deg);
+  --series-created: #4f46e5;
+  --series-done: #00a888;
   --radius: 0.75rem;
   --sidebar: oklch(99.2% 0.003 275deg);
   --sidebar-foreground: oklch(30% 0.03 275deg);
@@ -127,6 +130,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   --background: oklch(15.5% 0.022 275deg);
   --foreground: oklch(95% 0.01 275deg);
   --card: oklch(19.5% 0.025 275deg);
@@ -151,6 +155,8 @@
   --chart-3: oklch(78% 0.14 75deg);
   --chart-4: oklch(68% 0.19 330deg);
   --chart-5: oklch(70% 0.14 230deg);
+  --series-created: #6d6af0;
+  --series-done: #00a888;
   --sidebar: oklch(13% 0.02 275deg);
   --sidebar-foreground: oklch(85% 0.015 275deg);
   --sidebar-primary: oklch(60% 0.2 277deg);
@@ -234,6 +240,17 @@ html[data-theme='light'] {
   --tw-ring-offset-width: 0px !important;
 }
 
+/* Scrollbars: only the thumb, no track or arrow buttons, in the colours of the theme. */
+* {
+  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 38%, transparent) transparent;
+}
+
+html,
+body,
+[class*='overflow-'] {
+  scrollbar-width: thin;
+}
+
 input,
 select,
 textarea {
@@ -264,6 +281,120 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tb-rise {
     animation: none;
+  }
+}
+
+/*
+ * App-wide motion. Entrances animate `opacity`, `translate` and `scale` (never `transform`, which
+ * drag and drop and popovers use) and fill backwards only, so nothing is left behind afterwards.
+ * Everything here is off for people who ask for reduced motion.
+ */
+@keyframes tb-fade {
+  from { opacity: 0; }
+}
+@keyframes tb-slide {
+  from { opacity: 0; translate: 0 10px; }
+}
+@keyframes tb-grow-x {
+  from { scale: 0 1; }
+}
+@keyframes tb-grow-y {
+  from { scale: 1 0; }
+}
+@keyframes tb-draw {
+  from { stroke-dasharray: 0 100; }
+}
+@keyframes tb-pop {
+  0% { scale: 0.6; }
+  60% { scale: 1.18; }
+  100% { scale: 1; }
+}
+@keyframes tb-float {
+  50% { translate: 0 -5px; }
+}
+@keyframes tb-ping {
+  70%, 100% { box-shadow: 0 0 0 6px rgb(16 185 129 / 0); }
+  0% { box-shadow: 0 0 0 0 rgb(16 185 129 / 0.6); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A new page fades in. */
+  .tb-page {
+    animation: tb-fade 260ms ease-out backwards;
+  }
+
+  /* Table rows, board cards and card grids arrive one after another. */
+  [data-slot='table-body'] > tr,
+  main tbody > tr,
+  .tb-card,
+  .tb-stagger > * {
+    animation: tb-slide 340ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  :is([data-slot='table-body'], main tbody, .tb-stagger, ul) > :nth-child(2) { animation-delay: 35ms; }
+  :is([data-slot='table-body'], main tbody, .tb-stagger, ul) > :nth-child(3) { animation-delay: 70ms; }
+  :is([data-slot='table-body'], main tbody, .tb-stagger, ul) > :nth-child(4) { animation-delay: 105ms; }
+  :is([data-slot='table-body'], main tbody, .tb-stagger, ul) > :nth-child(5) { animation-delay: 140ms; }
+  :is([data-slot='table-body'], main tbody, .tb-stagger, ul) > :nth-child(6) { animation-delay: 175ms; }
+  :is([data-slot='table-body'], main tbody, .tb-stagger, ul) > :nth-child(7) { animation-delay: 210ms; }
+  :is([data-slot='table-body'], main tbody, .tb-stagger, ul) > :nth-child(n + 8) { animation-delay: 245ms; }
+
+  /* Bars and rings fill from their start. */
+  [role='progressbar'] > :not(svg),
+  .tb-grow-x {
+    animation: tb-grow-x 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms backwards;
+    transform-origin: left;
+  }
+  [dir='rtl'] [role='progressbar'] > :not(svg),
+  [dir='rtl'] .tb-grow-x {
+    transform-origin: right;
+  }
+  .tb-grow-y {
+    animation: tb-grow-y 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms backwards;
+    transform-origin: bottom;
+  }
+  [role='progressbar'] circle[stroke-dasharray],
+  .tb-draw {
+    animation: tb-draw 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 150ms backwards;
+  }
+
+  /* Cards you can open lift towards the pointer. */
+  main :is(a, article).rounded-3xl,
+  main article,
+  .tb-lift {
+    transition:
+      translate 200ms ease,
+      box-shadow 200ms ease,
+      border-color 200ms ease;
+  }
+  main a.rounded-3xl:hover,
+  main article:hover,
+  .tb-lift:hover {
+    translate: 0 -3px;
+    box-shadow: 0 14px 28px -16px rgb(30 27 75 / 0.28);
+  }
+
+  /* Presses, ticks and icons answer back. */
+  :where(button, [role='button']):not(:disabled):active {
+    scale: 0.96;
+  }
+  [aria-pressed='true'] > svg,
+  nav a[aria-current='page'] svg {
+    animation: tb-pop 320ms ease-out;
+  }
+  aside nav a svg {
+    transition:
+      scale 180ms ease,
+      rotate 180ms ease;
+  }
+  aside nav a:hover svg {
+    scale: 1.18;
+    rotate: -6deg;
+  }
+  .tb-float {
+    animation: tb-float 3.2s ease-in-out infinite;
+  }
+  .tb-online {
+    animation: tb-ping 2.4s ease-out infinite;
   }
 }
 

@@ -51,7 +51,7 @@ export default async function TrashPage() {
 
   return (
     <>
-      <PageHeader subtitle={t('trash.subtitle', { days: TRASH_DAYS })} title={t('trash.title')} />
+      <PageHeader back={{ href: '/projects', label: t('board.back') }} subtitle={t('trash.subtitle', { days: TRASH_DAYS })} title={t('trash.title')} />
       {projects.length ? <TrashList projects={projects} /> : <EmptyState icon={Trash2} text={t('trash.empty')} />}
     </>
   )

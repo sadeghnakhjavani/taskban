@@ -11,7 +11,6 @@ import {
   PenTool,
   Plus,
   Radar,
-  Trash2,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -19,9 +18,11 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
 
+import { touchPresence } from '@/app/(app)/actions'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import type { MessageKey } from '@/lib/i18n/messages'
 import type { Workspace } from '@/lib/workspace'
+import { HEARTBEAT_MS } from '@/lib/presenceTimes'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
@@ -127,9 +128,6 @@ const SidebarContent: React.FC<{
       tone: 'text-violet-500 bg-violet-500/10',
     },
     { href: '/whiteboard', icon: PenTool, label: 'nav.whiteboard', tone: 'text-teal-500 bg-teal-500/10' },
-    ...(workspace.active.role === 'owner'
-      ? [{ href: '/trash', icon: Trash2, label: 'nav.trash' as const, tone: 'text-slate-500 bg-slate-500/10' }]
-      : []),
   ]
   // Personal: belongs to the user, not to any workspace (shareable with colleagues).
   const personalNav: NavItem[] = [
@@ -313,6 +311,20 @@ export const AppShell: React.FC<{
   const [invite, setInvite] = useState(false)
 
   useEffect(() => setDrawer(false), [pathname])
+
+  // "Online" for teammates: a heartbeat while this tab is visible.
+  useEffect(() => {
+    const beat = () => {
+      if (document.visibilityState === 'visible') void touchPresence()
+    }
+    beat()
+    const timer = window.setInterval(beat, HEARTBEAT_MS)
+    document.addEventListener('visibilitychange', beat)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', beat)
+    }
+  }, [])
 
   const openInvite = () => {
     setDrawer(false)

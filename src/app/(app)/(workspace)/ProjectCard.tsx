@@ -4,6 +4,7 @@ import React from 'react'
 
 import { Avatar } from '@/components/shell/Avatar'
 import { percentOf as pct } from '@/components/shell/ProgressBar'
+import { ProjectAvatar, projectColor } from '@/components/shell/ProjectAvatar'
 import { formatNumber } from '@/lib/i18n/messages'
 import { timeAgo } from '@/lib/i18n/relative'
 import { getI18n } from '@/lib/i18n/server'
@@ -14,15 +15,6 @@ import { PinButton } from './PinButton'
 
 const EMPTY: ProjectStats = { done: 0, lastDoneAt: null, mine: { done: 0, total: 0 }, total: 0 }
 const MAX_FACES = 4
-
-/** First letter of the first two words; ZWNJ keeps Persian letters from joining into one shape. */
-const monogram = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? '')
-    .join('‌')
 
 /** Ring chart for the project's progress, with the percentage in the middle. */
 const Ring: React.FC<{ color: string; label: string; text: string; value: number }> = ({ color, label, text, value }) => (
@@ -66,7 +58,7 @@ export const ProjectCard: React.FC<{ people: Teammate[]; project: WorkspaceProje
   stats = EMPTY,
 }) => {
   const { locale, t } = await getI18n()
-  const color = /^#[0-9a-f]{3,8}$/i.test(project.color ?? '') ? project.color! : 'var(--primary)'
+  const color = projectColor(project.color)
   const progress = pct(project.progressDone, project.progressTotal)
   const complete = stats.total > 0 && stats.done === stats.total
   const myOpen = stats.mine.total - stats.mine.done
@@ -88,13 +80,7 @@ export const ProjectCard: React.FC<{ people: Teammate[]; project: WorkspaceProje
       />
 
       <div className="flex items-center gap-3">
-        <span
-          aria-hidden
-          className="grid size-12 shrink-0 place-items-center rounded-2xl text-base font-black text-white shadow-sm [text-shadow:0_1px_2px_rgb(0_0_0/.25)]"
-          style={{ background: `linear-gradient(135deg, color-mix(in oklch, ${color} 75%, white), ${color})` }}
-        >
-          {monogram(project.name)}
-        </span>
+        <ProjectAvatar className="size-12 rounded-2xl text-base shadow-sm" color={project.color} name={project.name} src={project.avatarUrl} />
         <span className="flex-1" />
         <PinButton pinned={project.pinned} projectId={project.id} />
       </div>
@@ -166,7 +152,17 @@ export const ProjectCard: React.FC<{ people: Teammate[]; project: WorkspaceProje
           ) : (
             stats.mine.total > 0 && <Check aria-hidden className="size-4 shrink-0" />
           )}
-          {myOpen > 0 ? t('card.myOpen', { n: myOpen }) : t(stats.mine.total ? 'card.myDone' : 'card.noneMine')}
+          {myOpen > 0 ? (
+            // Above the card's own link, which covers everything.
+            <Link
+              className="relative z-10 after:absolute after:-inset-2 hover:text-primary hover:underline"
+              href={`/projects/${project.id}/tasks?assignee=me`}
+            >
+              {t('card.myOpen', { n: myOpen })}
+            </Link>
+          ) : (
+            t(stats.mine.total ? 'card.myDone' : 'card.noneMine')
+          )}
         </p>
       )}
 

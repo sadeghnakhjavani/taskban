@@ -1,6 +1,7 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 
 import { systemReq } from '@/lib/auth/systemReq'
+import { setLastSeen } from '@/lib/presence'
 import { expiredSessionCookie, revokeUserSession, rotateAppSession } from '@/lib/auth/userSession'
 import { clientIpFromHeaders } from '@/lib/http/clientIp'
 import { normalizeIranMobile } from '@/lib/mobile/normalize'
@@ -143,8 +144,11 @@ export const authEndpoints: Endpoint[] = [
     handler: async (req) => {
       const user = req.user as
         ({ _sid?: string; collection?: string; id: number } & Record<string, unknown>) | null
-      if (user?.collection === 'users' && user._sid)
+      if (user?.collection === 'users' && user._sid) {
         await revokeUserSession(await systemReq(req), user.id, user._sid)
+        // Signing out turns the green dot off at once (another open tab turns it on again).
+        await setLastSeen(req.payload, user.id, null)
+      }
       return json({ ok: true }, 200, { 'Set-Cookie': expiredSessionCookie() })
     },
   },

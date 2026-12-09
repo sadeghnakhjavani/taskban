@@ -37,7 +37,7 @@ export const loadTaskRows = async (
     depth: 0,
     pagination: false,
     sort: 'name',
-    select: { color: true, members: true, name: true, workspace: true },
+    select: { avatar: true, color: true, members: true, name: true, workspace: true },
     where:
       projectId === undefined
         ? { workspace: { equals: (await getActiveWorkspace(user)).id } }
@@ -45,6 +45,11 @@ export const loadTaskRows = async (
     ...asUser,
   })
   const projectIds = projects.docs.map((p) => p.id)
+  const avatarIds = projects.docs.map((p) => relId(p.avatar)).filter((id) => id !== null)
+  const avatarDocs = avatarIds.length
+    ? (await payload.find({ collection: 'media', depth: 0, pagination: false, where: { id: { in: avatarIds } }, ...asUser })).docs
+    : []
+  const avatars = new Map(avatarDocs.flatMap((m) => (m.url ? [[String(m.id), m.url] as const] : [])))
   const inScope: Where = { project: { in: projectIds.length ? projectIds : [0] } }
   const [tasks, labels] = await Promise.all([
     payload.find({
@@ -52,7 +57,12 @@ export const loadTaskRows = async (
       depth: 0,
       pagination: false,
       select: {
+        approvals: true,
+        approved: true,
+        approvers: true,
         assignees: true,
+        completedAt: true,
+        completedBy: true,
         attachments: true,
         checklists: true,
         completed: true,
@@ -110,14 +120,24 @@ export const loadTaskRows = async (
     })),
     meId: user.id,
     members,
-    projects: projects.docs.map((p) => ({ color: p.color ?? null, id: p.id, name: p.name })),
+    projects: projects.docs.map((p) => ({
+      avatarUrl: avatars.get(String(relId(p.avatar))) ?? null,
+      color: p.color ?? null,
+      id: p.id,
+      name: p.name,
+    })),
     tasks: tasks.docs.map((task) => {
       const items = (task.checklists ?? []).flatMap((c) => c.items ?? [])
       return {
+        approvals: ids(task.approvals),
+        approved: Boolean(task.approved),
+        approvers: ids(task.approvers),
         assignees: ids(task.assignees),
         attachments: (task.attachments ?? []).length,
         checklist: { done: items.filter((i) => i.done).length, total: items.length },
         completed: Boolean(task.completed),
+        completedAt: task.completedAt ?? null,
+        completedBy: relId(task.completedBy) as null | number,
         createdAt: task.createdAt,
         createdBy: relId(task.createdBy) as null | number,
         dueDate: task.dueDate ?? null,

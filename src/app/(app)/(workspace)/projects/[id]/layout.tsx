@@ -33,6 +33,7 @@ export default async function ProjectLayout({
         </Link>
         <ProjectSwitcher
           current={{
+            avatarUrl: workspace.projects.find((p) => p.id === project.id)?.avatarUrl ?? null,
             color: project.color ?? null,
             description: project.description ?? null,
             id: project.id,
@@ -47,7 +48,8 @@ export default async function ProjectLayout({
         canDelete={canDelete}
         canEdit={role === 'admin'}
         project={{
-          color: project.color ?? null,
+          avatarUrl: workspace.projects.find((p) => p.id === project.id)?.avatarUrl ?? null,
+            color: project.color ?? null,
           description: project.description ?? null,
           id: project.id,
           name: project.name,

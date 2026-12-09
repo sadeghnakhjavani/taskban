@@ -9,8 +9,10 @@ import { formatNumber, type MessageKey } from '@/lib/i18n/messages'
 import { localizeDigits } from '@/lib/i18n/digits'
 
 import { NameForm } from './NameForm'
+import { tasksHref } from '@/lib/taskFilters'
 import { getProjectStats } from '@/lib/workspace'
 
+import { PinnedFirst } from './PinnedFirst'
 import { ProjectCard } from './ProjectCard'
 import { pageContext } from './session'
 
@@ -45,7 +47,8 @@ export default async function Dashboard() {
       value: workspace.counts.projects,
     },
     {
-      href: '/tasks',
+      // The count is of my open tasks, so the list opens on those.
+      href: tasksHref({ assignee: ['me'] }),
       icon: ListChecks,
       label: t('dash.stat.tasks'),
       tone: 'from-emerald-500/15 text-emerald-600 dark:text-emerald-400',
@@ -174,11 +177,14 @@ export default async function Dashboard() {
           </Link>
         </div>
         {workspace.projects.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {recent.map((project) => (
-              <ProjectCard key={project.id} people={workspace.teammates} project={project} stats={projectStats.get(project.id)} />
-            ))}
-          </div>
+          <PinnedFirst
+            className="tb-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            items={recent.map((project) => ({
+              id: project.id,
+              node: <ProjectCard people={workspace.teammates} project={project} stats={projectStats.get(project.id)} />,
+              pinned: project.pinned,
+            }))}
+          />
         ) : (
           <EmptyState icon={FolderKanban} text={t('dash.noProjects')} />
         )}

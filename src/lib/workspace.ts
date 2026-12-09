@@ -13,6 +13,7 @@ import { coMemberIds, colleagueIds } from '@/access/taskban/projectAccess'
 import { isWorkspaceOwner, relId, type WorkspaceRole } from '@/access/taskban/roles'
 import { roleInWorkspace } from '@/access/taskban/workspaceAccess'
 import { userReq } from '@/lib/auth/userReq'
+import { onlineIds } from '@/lib/presence'
 import type { Media, Project, User, Workspace as WorkspaceDoc } from '@/payload-types'
 
 export type Teammate = {
@@ -21,12 +22,13 @@ export type Teammate = {
   lastLoginAt: null | string
   mobile: string
   name: null | string
+  /** Has the app open now (`lib/presence`). */
+  online: boolean
   role: null | WorkspaceRole
   you: boolean
 }
 
 export type WorkspaceSummary = {
-  avatarUrl: null | string
   color: null | string
   id: number
   logoUrl: null | string
@@ -35,7 +37,9 @@ export type WorkspaceSummary = {
 }
 
 export type WorkspaceProject = {
+  avatarUrl: null | string
   color: null | string
+  description: null | string
   id: number
   pinned: boolean
   members: number
@@ -45,8 +49,10 @@ export type WorkspaceProject = {
   progressTotal: number
 }
 
-const toProject = (p: Project, pinned: Set<string>): WorkspaceProject => ({
+const toProject = (p: Project, pinned: Set<string>, avatars: Map<string, string>): WorkspaceProject => ({
+  avatarUrl: avatars.get(String(relId(p.avatar))) ?? null,
   color: p.color ?? null,
+  description: p.description ?? null,
   id: p.id,
   pinned: pinned.has(String(p.id)),
   members: p.members?.length ?? 0,
@@ -60,7 +66,6 @@ const mediaUrl = (value: unknown) =>
   typeof value === 'object' && value ? ((value as Media).url ?? null) : null
 
 const toSummary = (ws: WorkspaceDoc, role: WorkspaceRole): WorkspaceSummary => ({
-  avatarUrl: mediaUrl(ws.avatar),
   color: ws.color ?? null,
   id: ws.id,
   logoUrl: mediaUrl(ws.logo),
@@ -153,6 +158,13 @@ export const getWorkspace = cache(async (user: User) => {
   })
   const projectIds = projects.docs.map((p) => p.id)
 
+  // Pictures looked up on their own: a deeper project read would also pull in every member.
+  const avatarIds = projects.docs.map((p) => relId(p.avatar)).filter((id) => id !== null)
+  const avatarDocs = avatarIds.length
+    ? (await payload.find({ collection: 'media', ...asUser, depth: 0, pagination: false, where: { id: { in: avatarIds } } })).docs
+    : []
+  const avatars = new Map(avatarDocs.flatMap((m) => (m.url ? [[String(m.id), m.url] as const] : [])))
+
   const wsDoc = await payload.findByID({
     collection: 'workspaces',
     id: active.id,
@@ -207,6 +219,8 @@ export const getWorkspace = cache(async (user: User) => {
           .map((p) => p.id),
   )
 
+  const online = await onlineIds(payload, people.docs.map((p) => p.id))
+
   const teammates: Teammate[] = people.docs
     .map((person) => ({
       avatarUrl: mediaUrl(person.avatar),
@@ -214,6 +228,7 @@ export const getWorkspace = cache(async (user: User) => {
       lastLoginAt: person.lastLoginAt ?? null,
       mobile: person.mobile,
       name: person.name ?? null,
+      online: person.id === user.id || online.has(person.id),
       role: roleInWorkspace(wsDoc, person.id),
       you: person.id === user.id,
     }))
@@ -238,7 +253,7 @@ export const getWorkspace = cache(async (user: User) => {
     plan: free ? { limits: FREE_PLAN, usage } : null,
     // Pinned first, then the most recently updated.
     projects: projects.docs
-      .map((p) => toProject(p, pinned))
+      .map((p) => toProject(p, pinned, avatars))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned)),
     /** owner/admin of the active workspace: runs all of its projects and its people. */
     runsWorkspace: runsIt,

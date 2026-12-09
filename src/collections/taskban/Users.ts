@@ -225,6 +225,19 @@ export const Users: CollectionConfig = {
       admin: { position: 'sidebar', readOnly: true },
     },
     {
+      // Heartbeat of an open app tab (`lib/presence`): the green "online" dot. Others only ever
+      // get the yes/no, never the time.
+      name: 'lastSeenAt',
+      type: 'date',
+      index: true,
+      access: {
+        create: () => false,
+        read: ({ req }) => isPanelUser(req.user),
+        update: () => false,
+      },
+      admin: { position: 'sidebar', readOnly: true },
+    },
+    {
       name: 'sessions',
       type: 'array',
       access: {

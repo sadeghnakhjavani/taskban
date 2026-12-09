@@ -1,11 +1,12 @@
 'use client'
 
-import { Check, ChevronsUpDown, Loader2, Plus, Settings2 } from 'lucide-react'
+import { Check, ChevronsUpDown, Loader2, Lock, LogOut, Plus, Settings2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
+import { isWorkspaceOwner } from '@/access/taskban/roles'
 import { createWorkspace, switchWorkspace } from '@/app/(app)/workspaceActions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -23,21 +24,27 @@ import type { WorkspaceSummary } from '@/lib/workspace'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
+import { ColorPicker, COLORS } from './CreateDialogs'
+import { type LogoValue, WorkspaceLogoField } from './WorkspaceLogoField'
+
 const initials = (name: string) => {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (!parts.length) return '?'
   return parts.length === 1 ? parts[0]!.slice(0, 2) : `${parts[0]![0]}${parts[1]![0]}`
 }
 
-/** A workspace's avatar (or logo), else its initials on its colour. */
+/** A workspace's logo, else its initials on its colour. */
 export const WorkspaceMark: React.FC<{
   className?: string
-  workspace: Pick<WorkspaceSummary, 'avatarUrl' | 'color' | 'id' | 'logoUrl' | 'name'>
-}> = ({ className, workspace }) => {
-  const src = workspace.avatarUrl ?? workspace.logoUrl
-  return src ? (
+  workspace: Pick<WorkspaceSummary, 'color' | 'logoUrl' | 'name'>
+}> = ({ className, workspace }) =>
+  workspace.logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt="" className={cn('size-9 shrink-0 rounded-xl object-cover ring-1 ring-border', className)} src={src} />
+    <img
+      alt=""
+      className={cn('size-9 shrink-0 rounded-xl bg-white object-contain p-0.5 ring-1 ring-border', className)}
+      src={workspace.logoUrl}
+    />
   ) : (
     <span
       aria-hidden
@@ -50,7 +57,6 @@ export const WorkspaceMark: React.FC<{
       {initials(workspace.name)}
     </span>
   )
-}
 
 const CreateWorkspaceDialog: React.FC<{ onOpenChange: (open: boolean) => void; open: boolean }> = ({
   onOpenChange,
@@ -59,16 +65,23 @@ const CreateWorkspaceDialog: React.FC<{ onOpenChange: (open: boolean) => void; o
   const { dir, t } = useI18n()
   const router = useRouter()
   const [name, setName] = useState('')
+  const [color, setColor] = useState(COLORS[0]!)
+  const [logo, setLogo] = useState<LogoValue>({ url: null })
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<null | string>(null)
   const [pending, start] = useTransition()
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
+    if (uploading) return
     start(async () => {
-      const result = await createWorkspace(name)
+      const result = await createWorkspace({ color, logo: logo.id, name })
       if (result.error) return setError(result.error)
       toast.success(t('workspace.created'))
       setName('')
+      setColor(COLORS[0]!)
+      setLogo({ url: null })
+      setError(null)
       onOpenChange(false)
       router.push('/')
       router.refresh()
@@ -94,12 +107,17 @@ const CreateWorkspaceDialog: React.FC<{ onOpenChange: (open: boolean) => void; o
               value={name}
             />
           </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-foreground/80">{t('workspace.color')}</span>
+            <ColorPicker onChange={setColor} value={color} />
+          </div>
+          <WorkspaceLogoField onChange={setLogo} onUploading={setUploading} value={logo} />
           {error && (
             <p className="text-sm text-destructive" role="alert">
               {error}
             </p>
           )}
-          <Button className="h-11" disabled={pending || name.trim().length < 2} type="submit">
+          <Button className="h-11" disabled={pending || uploading || name.trim().length < 2} type="submit">
             {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
             {t('workspace.create')}
           </Button>
@@ -108,6 +126,17 @@ const CreateWorkspaceDialog: React.FC<{ onOpenChange: (open: boolean) => void; o
     </Dialog>
   )
 }
+
+/** A menu entry the user may not use: greyed, with a lock and the reason under it. */
+const LockedItem: React.FC<{ hint: string; label: string }> = ({ hint, label }) => (
+  <DropdownMenuItem className="items-start gap-3 data-[disabled]:opacity-100" disabled>
+    <Lock aria-hidden className="mt-0.5 size-4" />
+    <span className="min-w-0 flex-1 text-muted-foreground">
+      <span className="block">{label}</span>
+      <span className="block text-xs leading-5 opacity-80">{hint}</span>
+    </span>
+  </DropdownMenuItem>
+)
 
 /** The workspace drawer under the TaskBan logo: shows the active workspace and switches it. */
 export const WorkspaceSwitcher: React.FC<{
@@ -167,21 +196,32 @@ export const WorkspaceSwitcher: React.FC<{
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild className="gap-3">
-            <Link href="/workspace" onClick={onNavigate}>
-              <Settings2 aria-hidden className="size-4" />
-              {t('workspace.settings')}
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className="gap-3"
-            disabled={!canCreate}
-            onSelect={() => setCreating(true)}
-            title={canCreate ? undefined : t('workspace.limit')}
-          >
-            <Plus aria-hidden className="size-4" />
-            {t('workspace.new')}
-          </DropdownMenuItem>
+          {isWorkspaceOwner(active.role) ? (
+            <DropdownMenuItem asChild className="gap-3">
+              <Link href="/workspace" onClick={onNavigate}>
+                <Settings2 aria-hidden className="size-4" />
+                {t('workspace.settings')}
+              </Link>
+            </DropdownMenuItem>
+          ) : (
+            <>
+              <LockedItem hint={t('workspace.settingsLocked')} label={t('workspace.settings')} />
+              <DropdownMenuItem asChild className="gap-3">
+                <Link href="/workspace" onClick={onNavigate}>
+                  <LogOut aria-hidden className="size-4 rtl:-scale-x-100" />
+                  {t('workspace.leave.title')}
+                </Link>
+              </DropdownMenuItem>
+            </>
+          )}
+          {canCreate ? (
+            <DropdownMenuItem className="gap-3" onSelect={() => setCreating(true)}>
+              <Plus aria-hidden className="size-4" />
+              {t('workspace.new')}
+            </DropdownMenuItem>
+          ) : (
+            <LockedItem hint={t('workspace.limit')} label={t('workspace.new')} />
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <CreateWorkspaceDialog onOpenChange={setCreating} open={creating} />

@@ -14,6 +14,8 @@ import type { MessageKey } from '@/lib/i18n/messages'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
+import { type AvatarValue, ProjectAvatarField } from './ProjectAvatarField'
+
 export const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#f43f5e', '#a855f7', '#14b8a6', '#64748b']
 
 const field = 'h-11 rounded-xl text-base'
@@ -79,20 +81,23 @@ export const CreateProject: React.FC<{ allowed: boolean }> = ({ allowed }) => {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [color, setColor] = useState(COLORS[0]!)
+  const [avatar, setAvatar] = useState<AvatarValue>({ url: null })
+  const [uploading, setUploading] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<null | string>(null)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!name.trim() || pending) return
+    if (!name.trim() || pending || uploading) return
     setPending(true)
     setError(null)
     try {
-      await create('projects', { color, description: description.trim() || undefined, name: name.trim() }, t('common.error'))
+      await create('projects', { avatar: avatar.id ?? undefined, color, description: description.trim() || undefined, name: name.trim() }, t('common.error'))
       toast.success(t('project.created'))
       setOpen(false)
       setName('')
       setDescription('')
+      setAvatar({ url: null })
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'))
@@ -139,6 +144,7 @@ export const CreateProject: React.FC<{ allowed: boolean }> = ({ allowed }) => {
               <span className="text-sm font-medium text-foreground/80">{t('project.color')}</span>
               <ColorPicker onChange={setColor} value={color} />
             </div>
+            <ProjectAvatarField color={color} name={name} onChange={setAvatar} onUploading={setUploading} value={avatar} />
             {error && (
               <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
                 {error}
@@ -148,7 +154,7 @@ export const CreateProject: React.FC<{ allowed: boolean }> = ({ allowed }) => {
               <Button className="h-11 rounded-xl" onClick={() => setOpen(false)} type="button" variant="ghost">
                 {t('common.cancel')}
               </Button>
-              <Button className="h-11 rounded-xl px-5" disabled={!name.trim() || pending} type="submit">
+              <Button className="h-11 rounded-xl px-5" disabled={!name.trim() || pending || uploading} type="submit">
                 {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
                 {pending ? t('project.creating') : t('project.create')}
               </Button>

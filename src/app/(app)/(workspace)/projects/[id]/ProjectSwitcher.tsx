@@ -14,37 +14,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { percentOf } from '@/components/shell/ProgressBar'
+import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { formatNumber } from '@/lib/i18n/messages'
 import type { WorkspaceProject } from '@/lib/workspace'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
-
-const colorOf = (color: null | string) =>
-  color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : 'var(--primary)'
-
-const Mark: React.FC<{ className?: string; color: null | string; name: string }> = ({
-  className,
-  color,
-  name,
-}) => {
-  const c = colorOf(color)
-  return (
-    <span
-      aria-hidden
-      className={cn('grid shrink-0 place-items-center font-black text-white shadow-sm', className)}
-      style={{ background: `linear-gradient(135deg, color-mix(in oklch, ${c} 80%, white), ${c})` }}
-    >
-      {name.trim().slice(0, 1)}
-    </span>
-  )
-}
 
 /**
  * The project's mark, name and description as one button: it opens the list of the user's
  * projects to jump to another one, staying on the same tab (board, tasks, calendar, files).
  */
 export const ProjectSwitcher: React.FC<{
-  current: { color: null | string; description: null | string; id: number; name: string }
+  current: { avatarUrl: null | string; color: null | string; description: null | string; id: number; name: string }
   projects: WorkspaceProject[]
 }> = ({ current, projects }) => {
   const { dir, locale, t } = useI18n()
@@ -68,7 +49,7 @@ export const ProjectSwitcher: React.FC<{
         className="group -mx-2 flex max-w-full min-w-0 cursor-pointer items-center gap-3 rounded-2xl px-2 py-1.5 text-start transition-colors hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none data-[state=open]:bg-muted/70"
         title={t('project.switch')}
       >
-        <Mark className="size-10 rounded-2xl text-base" color={current.color} name={current.name} />
+        <ProjectAvatar className="size-10 rounded-2xl text-base" color={current.color} name={current.name} src={current.avatarUrl} />
         <span className="flex min-w-0 flex-col">
           <span className="flex items-center gap-1.5">
             <span className="text-xl font-extrabold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
@@ -116,7 +97,7 @@ export const ProjectSwitcher: React.FC<{
                 className={cn('gap-2.5 rounded-xl py-2', here && 'bg-primary/5')}
                 onSelect={() => !here && router.push(`/projects/${p.id}${tab}`)}
               >
-                <Mark className="size-8 rounded-xl text-xs" color={p.color} name={p.name} />
+                <ProjectAvatar className="size-8 rounded-xl" color={p.color} name={p.name} src={p.avatarUrl} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className={cn('truncate font-semibold', here && 'text-primary')} dir="auto">
                     {p.name}

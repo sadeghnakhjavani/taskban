@@ -243,13 +243,7 @@ export const Workspaces: CollectionConfig = {
   },
   fields: [
     { name: 'name', type: 'text', required: true, maxLength: 80 },
-    {
-      type: 'row',
-      fields: [
-        { name: 'logo', type: 'upload', relationTo: 'media' },
-        { name: 'avatar', type: 'upload', relationTo: 'media' },
-      ],
-    },
+    { name: 'logo', type: 'upload', relationTo: 'media' },
     { name: 'color', type: 'text', admin: { description: 'Hex, e.g. #6366f1' } },
     {
       name: 'owner',

@@ -1,15 +1,28 @@
-import { Lock, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Lock, type LucideIcon } from 'lucide-react'
+import Link from 'next/link'
 import React from 'react'
 
 import { cn } from '@/utilities/cn'
 
-export const PageHeader: React.FC<{ actions?: React.ReactNode; subtitle?: string; title: string }> = ({
+export const PageHeader: React.FC<{
+  actions?: React.ReactNode
+  back?: { href: string; label: string }
+  subtitle?: string
+  title: string
+}> = ({
   actions,
+  back,
   subtitle,
   title,
 }) => (
   <header className="tb-rise mb-8 flex flex-wrap items-end justify-between gap-4">
     <div>
+      {back && (
+        <Link className="mb-1 flex min-h-8 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary" href={back.href}>
+          <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
+          {back.label}
+        </Link>
+      )}
       <h1 className="text-2xl font-extrabold tracking-tight sm:text-[1.75rem]">{title}</h1>
       {subtitle && <p className="mt-1.5 text-muted-foreground">{subtitle}</p>}
     </div>
@@ -29,7 +42,7 @@ export const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className
 
 export const EmptyState: React.FC<{ icon: LucideIcon; text: string; title?: string }> = ({ icon: Icon, text, title }) => (
   <Card className="tb-rise flex flex-col items-center gap-3 px-6 py-14 text-center">
-    <span className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-primary/15 to-violet-500/10 text-primary">
+    <span className="tb-float grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-primary/15 to-violet-500/10 text-primary">
       <Icon aria-hidden className="size-6" />
     </span>
     {title && <p className="font-semibold">{title}</p>}

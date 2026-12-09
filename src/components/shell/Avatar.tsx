@@ -25,8 +25,10 @@ export const Avatar: React.FC<{
   id: number | string
   name: null | string
   online?: boolean
+  /** Ring around the online dot: the colour of what the avatar sits on. */
+  onlineRing?: string
   src?: null | string
-}> = ({ className, id, name, online, src }) => (
+}> = ({ className, id, name, online, onlineRing = 'ring-sidebar', src }) => (
   <span className={cn('relative inline-flex size-9 shrink-0', className)}>
     {src ? (
       // eslint-disable-next-line @next/next/no-img-element
@@ -43,7 +45,12 @@ export const Avatar: React.FC<{
       </span>
     )}
     {online && (
-      <span className="absolute -end-0.5 -bottom-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-sidebar" />
+      <span
+        className={cn(
+          'tb-online absolute -end-0.5 -bottom-0.5 size-3 rounded-full bg-emerald-500 shadow-[0_0_6px_1px_rgb(16_185_129/0.7)] ring-2',
+          onlineRing,
+        )}
+      />
     )}
   </span>
 )

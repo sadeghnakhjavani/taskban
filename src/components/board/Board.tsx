@@ -308,7 +308,7 @@ const CardFace: React.FC<{
             <span
               className={cn(
                 'flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium',
-                overdue ? 'bg-destructive/10 text-destructive' : 'bg-muted',
+                overdue ? 'bg-destructive/10 text-destructive-foreground' : 'bg-muted',
               )}
             >
               <CalendarClock aria-hidden className="size-3.5" />
@@ -376,7 +376,7 @@ const SortableCard: React.FC<{
     <li
       ref={setNodeRef}
       className={cn(
-        'cursor-pointer touch-manipulation outline-none',
+        'tb-card cursor-pointer touch-manipulation outline-none',
         canDrag && 'active:cursor-grabbing',
         isDragging && 'opacity-40',
       )}

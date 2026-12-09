@@ -171,7 +171,7 @@ export const Comments: CollectionConfig = {
       admin: { readOnly: true, description: 'Copied from task for access filtering' },
     },
     { name: 'author', type: 'relationship', relationTo: 'users', admin: { readOnly: true } },
-    // The comment this one replies to (same task; replies are shown flat, quoting their parent).
+    // The comment this one replies to (same task; replies are shown indented under their parent).
     { name: 'parent', type: 'relationship', relationTo: 'comments', index: true },
     { name: 'body', type: 'textarea' },
     { name: 'mentions', type: 'relationship', relationTo: 'users', hasMany: true },

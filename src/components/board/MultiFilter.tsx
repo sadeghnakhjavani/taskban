@@ -27,6 +27,8 @@ type Props = {
   /** Shown when nothing is ticked (no filter), and as the first option that clears it. */
   allIcon?: React.ReactNode
   allLabel: string
+  /** Classes for the closed control. */
+  className?: string
   label: string
   onChange: (value: string[]) => void
   options: FilterOption[]
@@ -41,6 +43,7 @@ type Props = {
 export const MultiFilter: React.FC<Props> = ({
   allIcon,
   allLabel,
+  className,
   label,
   onChange,
   options,
@@ -57,7 +60,8 @@ export const MultiFilter: React.FC<Props> = ({
         aria-label={label}
         className={cn(
           'flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-sm transition-colors',
-          chosen.length > 0 && 'border-primary/40 bg-primary/5 text-primary',
+          className,
+          chosen.length > 0 && 'border-primary/40 bg-primary/10 text-primary',
         )}
         title={label}
       >

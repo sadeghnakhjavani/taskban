@@ -24,6 +24,7 @@ export default async function TeamPage() {
           invitations={invitations}
           manage={manage}
           people={workspace.teammates}
+          projects={workspace.projects}
           workspaceId={workspace.active.id}
         />
       ) : (

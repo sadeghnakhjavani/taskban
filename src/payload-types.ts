@@ -957,6 +957,7 @@ export interface User {
    */
   active?: boolean | null;
   lastLoginAt?: string | null;
+  lastSeenAt?: string | null;
   sessions?:
     | {
         id: string;
@@ -1024,7 +1025,6 @@ export interface Workspace {
   id: number;
   name: string;
   logo?: (number | null) | Media;
-  avatar?: (number | null) | Media;
   /**
    * Hex, e.g. #6366f1
    */
@@ -1958,6 +1958,7 @@ export interface UsersSelect<T extends boolean = true> {
   kind?: T;
   active?: T;
   lastLoginAt?: T;
+  lastSeenAt?: T;
   sessions?:
     | T
     | {
@@ -1981,7 +1982,6 @@ export interface UsersSelect<T extends boolean = true> {
 export interface WorkspacesSelect<T extends boolean = true> {
   name?: T;
   logo?: T;
-  avatar?: T;
   color?: T;
   owner?: T;
   members?:

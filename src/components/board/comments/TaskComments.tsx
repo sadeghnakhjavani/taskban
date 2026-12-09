@@ -1,0 +1,563 @@
+'use client'
+
+import { CornerUpLeft, Loader2, MessagesSquare, Paperclip, SendHorizontal, Trash2, X } from 'lucide-react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
+
+import { addComment, type CommentRow, deleteComment, listComments } from '@/app/(app)/commentActions'
+import { Avatar } from '@/components/shell/Avatar'
+import { timeAgo } from '@/lib/i18n/relative'
+import { useI18n } from '@/providers/I18n'
+import { cn } from '@/utilities/cn'
+
+import type { BoardMember } from '../CardDialog'
+import { FileBadge } from '../fileKind'
+import { type Attachment, uploadMedia } from '../mediaUpload'
+import { EmojiButton, withEmojis } from './emoji'
+
+/** What is being typed in the comment box (kept in the card's draft too). */
+export type CommentDraft = {
+  body: string
+  files: Attachment[]
+  mentions: number[]
+  parentId: null | number
+}
+export const EMPTY_COMMENT: CommentDraft = { body: '', files: [], mentions: [], parentId: null }
+export const commentDraftEmpty = (d: CommentDraft) => !d.body.trim() && !d.files.length
+
+/** Marks the composer: the card's own drop/paste handlers leave files dropped here to it. */
+export const COMPOSER_ATTR = 'data-comment-composer'
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Comment text with `@Name` mentions highlighted and emojis drawn as images. */
+const CommentBody: React.FC<{ members: BoardMember[]; mentions: number[]; text: string }> = ({
+  members,
+  mentions,
+  text,
+}) => {
+  const names = members
+    .filter((m) => mentions.includes(m.id))
+    .map((m) => m.display)
+    .sort((a, b) => b.length - a.length)
+  if (!names.length) return <>{withEmojis(text)}</>
+  const re = new RegExp(`(@(?:${names.map(escapeRe).join('|')}))`, 'g')
+  return (
+    <>
+      {text.split(re).map((part, i) =>
+        i % 2 ? (
+          <span key={i} className="font-semibold text-primary">
+            {part}
+          </span>
+        ) : (
+          <React.Fragment key={i}>{withEmojis(part, `p${i}`)}</React.Fragment>
+        ),
+      )}
+    </>
+  )
+}
+
+const FileTiles: React.FC<{
+  files: Attachment[]
+  onRemove?: (id: number) => void // eslint-disable-line no-unused-vars
+  small?: boolean
+}> = ({ files, onRemove, small }) => {
+  const { t } = useI18n()
+  return (
+    <ul
+      className={cn(
+        'grid gap-1.5',
+        small
+          ? 'grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))]'
+          : 'grid-cols-[repeat(auto-fill,minmax(7rem,1fr))]',
+      )}
+    >
+      {files.map((f) => (
+        <li key={f.id} className="group relative overflow-hidden rounded-lg bg-background/70">
+          <a className="block" download={f.file} href={f.url ?? '#'} rel="noreferrer" target="_blank" title={f.name}>
+            <div className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-muted">
+              {f.mimeType?.startsWith('image/') && f.url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img alt={f.name} className="absolute inset-0 size-full object-cover" src={f.url} />
+              ) : (
+                <FileBadge file={f.file} mimeType={f.mimeType} />
+              )}
+            </div>
+            <p className="truncate px-1.5 py-1 text-[0.7rem] font-medium" dir="auto">
+              {f.name}
+            </p>
+          </a>
+          {onRemove && (
+            <button
+              aria-label={t('card.attach.remove')}
+              className="absolute end-1 top-1 grid size-6 cursor-pointer place-items-center rounded-full bg-background/90 text-muted-foreground shadow hover:text-destructive"
+              onClick={() => onRemove(f.id)}
+              type="button"
+            >
+              <X aria-hidden className="size-3.5" />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The `@query` being typed right before the caret, if any (start of text or after a space). */
+const mentionQuery = (text: string, caret: number) => {
+  const before = text.slice(0, caret)
+  const match = /(^|\s)@([^\s@]{0,30})$/.exec(before)
+  return match ? { query: match[2]!, start: caret - match[2]!.length - 1 } : null
+}
+
+/**
+ * A card's comments, under its attachments in a box of their own. Flat and oldest first, like a
+ * chat: a reply quotes the comment it answers (click the quote to jump to it). Typing `@` lists
+ * the project's people to mention; Enter sends, Shift+Enter starts a new line. Files are added with
+ * the paperclip, by dropping them on the box or by pasting.
+ */
+export const TaskComments: React.FC<{
+  canComment: boolean
+  draft: CommentDraft
+  isAdmin: boolean
+  meId: number
+  members: BoardMember[]
+  onDraftChange: (draft: CommentDraft) => void // eslint-disable-line no-unused-vars
+  taskId: number
+}> = ({ canComment, draft, isAdmin, meId, members, onDraftChange, taskId }) => {
+  const { dir, locale, t } = useI18n()
+  const [comments, setComments] = useState<CommentRow[] | null>(null)
+  const [sending, setSending] = useState(false)
+  const [uploading, setUploading] = useState(0)
+  const [dropping, setDropping] = useState(false)
+  const [mention, setMention] = useState<null | { index: number; query: string; start: number }>(null)
+  const [flash, setFlash] = useState<null | number>(null)
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const listEnd = useRef<HTMLDivElement>(null)
+  // The latest draft, for uploads that finish after more typing.
+  const latest = useRef(draft)
+  latest.current = draft
+  const update = (patch: Partial<CommentDraft>) => onDraftChange({ ...latest.current, ...patch })
+
+  useEffect(() => {
+    let live = true
+    listComments(taskId)
+      .then((rows) => live && setComments(rows ?? []))
+      .catch(() => live && setComments([]))
+    return () => {
+      live = false
+    }
+  }, [taskId])
+
+  const byId = useMemo(() => new Map((comments ?? []).map((c) => [c.id, c])), [comments])
+  const person = (id: null | number) => members.find((m) => m.id === id)
+  const nameOf = (id: null | number) => person(id)?.display ?? t('comments.formerMember')
+  const replyTo = draft.parentId !== null ? byId.get(draft.parentId) : undefined
+
+  const candidates = useMemo(() => {
+    if (!mention) return []
+    const q = mention.query.toLocaleLowerCase()
+    return members
+      .filter((m) => m.id !== meId)
+      .filter((m) => !q || m.display.toLocaleLowerCase().includes(q) || (m.name ?? '').toLocaleLowerCase().includes(q))
+      .slice(0, 8)
+  }, [mention, members, meId])
+
+  const syncMention = (text: string, caret: number) => {
+    const found = mentionQuery(text, caret)
+    setMention(found ? { index: 0, ...found } : null)
+  }
+
+  const pickMention = (m: BoardMember) => {
+    if (!mention) return
+    const el = textarea.current
+    const caret = el?.selectionStart ?? draft.body.length
+    const insert = `@${m.display} `
+    const body = draft.body.slice(0, mention.start) + insert + draft.body.slice(caret)
+    update({ body, mentions: draft.mentions.includes(m.id) ? draft.mentions : [...draft.mentions, m.id] })
+    setMention(null)
+    requestAnimationFrame(() => {
+      el?.focus()
+      const at = mention.start + insert.length
+      el?.setSelectionRange(at, at)
+    })
+  }
+
+  const insertText = (text: string) => {
+    const el = textarea.current
+    const start = el?.selectionStart ?? draft.body.length
+    const end = el?.selectionEnd ?? start
+    update({ body: draft.body.slice(0, start) + text + draft.body.slice(end) })
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(start + text.length, start + text.length)
+    })
+  }
+
+  const upload = async (picked: File[]) => {
+    if (!canComment) return
+    for (const file of picked) {
+      setUploading((n) => n + 1)
+      try {
+        const { attachment } = await uploadMedia(file, t('card.attach.pasted'), (name) =>
+          t('card.attach.failed', { name }),
+        )
+        update({ files: [...latest.current.files, attachment] })
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : t('common.error'))
+      } finally {
+        setUploading((n) => n - 1)
+      }
+    }
+  }
+
+  const send = async () => {
+    const body = draft.body.trim()
+    if (sending || uploading || (!body && !draft.files.length)) return
+    setSending(true)
+    // Only people whose `@Name` is still in the text count as mentioned.
+    const mentions = draft.mentions.filter((id) => {
+      const m = person(id)
+      return m && body.includes(`@${m.display}`)
+    })
+    const result = await addComment({
+      attachmentNames: Object.fromEntries(draft.files.map((f) => [String(f.id), f.name])),
+      attachments: draft.files.map((f) => f.id),
+      body,
+      mentions,
+      parentId: draft.parentId,
+      taskId,
+    })
+    setSending(false)
+    if (result.error || !result.comment) {
+      toast.error(result.error ?? t('comments.failed'))
+      return
+    }
+    setComments((all) => [...(all ?? []), result.comment!])
+    onDraftChange(EMPTY_COMMENT)
+    setMention(null)
+    requestAnimationFrame(() => listEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+  }
+
+  const remove = async (c: CommentRow) => {
+    const result = await deleteComment(c.id)
+    if (result.error) {
+      toast.error(result.error)
+      return
+    }
+    setComments((all) => (all ?? []).filter((x) => x.id !== c.id))
+    if (draft.parentId === c.id) update({ parentId: null })
+  }
+
+  const jumpTo = (id: number) => {
+    document.getElementById(`comment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setFlash(id)
+    window.setTimeout(() => setFlash((f) => (f === id ? null : f)), 1400)
+  }
+
+  const reply = (c: CommentRow) => {
+    update({ parentId: c.id })
+    requestAnimationFrame(() => textarea.current?.focus())
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Persian/IME input composes characters with Enter: never send mid-composition.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    if (mention && candidates.length) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const step = e.key === 'ArrowDown' ? 1 : -1
+        setMention({ ...mention, index: (mention.index + step + candidates.length) % candidates.length })
+        return
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault()
+        pickMention(candidates[mention.index] ?? candidates[0]!)
+        return
+      }
+    }
+    if (e.key === 'Escape') {
+      // Close the mention list or the reply first; never the whole card from here.
+      if (mention || draft.parentId !== null) {
+        e.preventDefault()
+        e.stopPropagation()
+        if (mention) setMention(null)
+        else update({ parentId: null })
+      }
+      return
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      void send()
+    }
+  }
+
+  return (
+    <section
+      aria-label={t('comments.title')}
+      className="-mx-2 flex flex-col gap-3 rounded-3xl border bg-muted/30 p-3 sm:-mx-3 sm:p-4"
+    >
+      <h3 className="flex items-center gap-2 px-1 text-xs font-bold text-muted-foreground">
+        <MessagesSquare aria-hidden className="size-4" />
+        <span className="flex-1">{t('comments.title')}</span>
+        {comments && comments.length > 0 && <span className="tabular-nums">{comments.length.toLocaleString(locale)}</span>}
+      </h3>
+
+      {comments === null ? (
+        <p className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+          <Loader2 aria-hidden className="size-4 animate-spin" />
+          {t('comments.loading')}
+        </p>
+      ) : comments.length === 0 ? (
+        <p className="px-1 py-2 text-xs text-muted-foreground">{t('comments.none')}</p>
+      ) : (
+        <ol className="flex flex-col gap-2.5">
+          {comments.map((c) => {
+            const author = person(c.authorId)
+            const parent = c.parentId !== null ? byId.get(c.parentId) : undefined
+            const mine = c.authorId === meId
+            return (
+              <li
+                key={c.id}
+                className={cn(
+                  'group flex gap-2.5 rounded-2xl px-1 py-1 transition-colors',
+                  flash === c.id && 'bg-primary/10',
+                )}
+                id={`comment-${c.id}`}
+              >
+                <Avatar className="mt-0.5 size-8" id={c.authorId ?? 0} name={author?.name ?? null} src={author?.avatarUrl} />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div
+                    className={cn(
+                      'flex flex-col gap-1.5 rounded-2xl rounded-ss-md px-3 py-2 shadow-xs',
+                      mine ? 'bg-primary/10' : 'bg-background',
+                    )}
+                  >
+                    <span className="flex items-baseline gap-2">
+                      <span className="truncate text-xs font-bold" dir="auto">
+                        {nameOf(c.authorId)}
+                      </span>
+                      <time
+                        className="shrink-0 text-[0.65rem] text-muted-foreground"
+                        dateTime={c.createdAt}
+                        title={new Date(c.createdAt).toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')}
+                      >
+                        {timeAgo(c.createdAt, locale)}
+                      </time>
+                    </span>
+                    {c.parentId !== null && (
+                      <button
+                        className="flex min-w-0 cursor-pointer flex-col items-start rounded-lg border-s-2 border-primary bg-primary/5 px-2 py-1 text-start text-xs disabled:cursor-default"
+                        disabled={!parent}
+                        onClick={() => parent && jumpTo(parent.id)}
+                        type="button"
+                      >
+                        <span className="font-semibold text-primary" dir="auto">
+                          {parent ? nameOf(parent.authorId) : t('comments.deleted')}
+                        </span>
+                        {parent && (
+                          <span className="line-clamp-1 w-full text-muted-foreground" dir="auto">
+                            {parent.body ? withEmojis(parent.body) : t('comments.fileOnly')}
+                          </span>
+                        )}
+                      </button>
+                    )}
+                    {c.body && (
+                      <p className="text-sm leading-7 break-words whitespace-pre-wrap [overflow-wrap:anywhere]" dir="auto">
+                        <CommentBody members={members} mentions={c.mentions} text={c.body} />
+                      </p>
+                    )}
+                    {c.files.length > 0 && <FileTiles files={c.files} />}
+                  </div>
+                  <span className="flex gap-1 ps-1 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                    {canComment && (
+                      <button
+                        className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-background hover:text-primary"
+                        onClick={() => reply(c)}
+                        type="button"
+                      >
+                        <CornerUpLeft aria-hidden className="size-3.5 rtl:-scale-x-100" />
+                        {t('comments.reply')}
+                      </button>
+                    )}
+                    {(mine || isAdmin) && (
+                      <button
+                        className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => void remove(c)}
+                        type="button"
+                      >
+                        <Trash2 aria-hidden className="size-3.5" />
+                        {t('comments.delete')}
+                      </button>
+                    )}
+                  </span>
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      <div ref={listEnd} />
+
+      {canComment && (
+        <div
+          className={cn(
+            'relative flex flex-col gap-2 rounded-2xl border bg-background p-2 transition-colors',
+            dropping && 'border-dashed border-primary bg-primary/5',
+          )}
+          {...{ [COMPOSER_ATTR]: '' }}
+          // While a mention list or a reply is open, Escape closes that rather than the card.
+          data-busy={mention || draft.parentId !== null ? '' : undefined}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false)
+          }}
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes('Files')) return
+            e.preventDefault()
+            setDropping(true)
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.files.length) return
+            e.preventDefault()
+            setDropping(false)
+            void upload([...e.dataTransfer.files])
+          }}
+          onPaste={(e) => {
+            const pasted = [...e.clipboardData.files]
+            if (!pasted.length || e.clipboardData.types.includes('text/plain')) return
+            e.preventDefault()
+            void upload(pasted)
+          }}
+        >
+          {replyTo && (
+            <div className="flex items-center gap-2 rounded-xl bg-primary/5 px-2 py-1.5">
+              <CornerUpLeft aria-hidden className="size-4 shrink-0 text-primary rtl:-scale-x-100" />
+              <div className="flex min-w-0 flex-1 flex-col border-s-2 border-primary ps-2 text-xs">
+                <span className="font-semibold text-primary" dir="auto">
+                  {t('comments.replyingTo', { name: nameOf(replyTo.authorId) })}
+                </span>
+                <span className="line-clamp-1 text-muted-foreground" dir="auto">
+                  {replyTo.body ? withEmojis(replyTo.body) : t('comments.fileOnly')}
+                </span>
+              </div>
+              <button
+                aria-label={t('comments.cancelReply')}
+                className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground"
+                onClick={() => update({ parentId: null })}
+                type="button"
+              >
+                <X aria-hidden className="size-4" />
+              </button>
+            </div>
+          )}
+
+          {(draft.files.length > 0 || uploading > 0) && (
+            <div className="flex flex-col gap-1.5 px-1">
+              <FileTiles
+                files={draft.files}
+                onRemove={(id) => update({ files: latest.current.files.filter((f) => f.id !== id) })}
+                small
+              />
+              {uploading > 0 && (
+                <span className="flex items-center gap-1.5 text-[0.7rem] text-muted-foreground">
+                  <Loader2 aria-hidden className="size-3.5 animate-spin" />
+                  {t('card.attach.uploading')}
+                </span>
+              )}
+            </div>
+          )}
+
+          {mention && candidates.length > 0 && (
+            <ul
+              className="absolute inset-x-2 bottom-full z-30 mb-1 flex max-h-64 flex-col overflow-y-auto rounded-2xl border bg-popover p-1 shadow-xl"
+              dir={dir}
+              role="listbox"
+            >
+              {candidates.map((m, i) => (
+                <li key={m.id}>
+                  <button
+                    aria-selected={i === mention.index}
+                    className={cn(
+                      'flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-start text-sm',
+                      i === mention.index ? 'bg-primary/10' : 'hover:bg-muted',
+                    )}
+                    onMouseDown={(e) => {
+                      // Keep the caret in the text box.
+                      e.preventDefault()
+                      pickMention(m)
+                    }}
+                    onMouseEnter={() => setMention({ ...mention, index: i })}
+                    role="option"
+                    type="button"
+                  >
+                    <Avatar className="size-7" id={m.id} name={m.name} src={m.avatarUrl} />
+                    <span className="truncate font-medium" dir="auto">
+                      {m.display}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex items-end gap-1">
+            <button
+              aria-label={t('comments.attach')}
+              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
+              onClick={() => fileInput.current?.click()}
+              title={t('comments.attach')}
+              type="button"
+            >
+              <Paperclip aria-hidden className="size-5" />
+            </button>
+            <input
+              ref={fileInput}
+              className="hidden"
+              multiple
+              onChange={(e) => {
+                void upload([...(e.target.files ?? [])])
+                e.target.value = ''
+              }}
+              type="file"
+            />
+            <textarea
+              ref={textarea}
+              aria-label={t('comments.placeholder')}
+              className="field-sizing-content max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-start text-sm leading-6 outline-none placeholder:text-muted-foreground/60"
+              // `auto` follows the typed text; while empty, the placeholder follows the panel's language.
+              dir={draft.body ? 'auto' : dir}
+              maxLength={5000}
+              onBlur={() => setMention(null)}
+              onChange={(e) => {
+                update({ body: e.target.value })
+                syncMention(e.target.value, e.target.selectionStart)
+              }}
+              onClick={(e) => syncMention(e.currentTarget.value, e.currentTarget.selectionStart)}
+              onKeyDown={onKeyDown}
+              placeholder={t('comments.placeholder')}
+              rows={1}
+              value={draft.body}
+            />
+            <EmojiButton onPick={insertText} />
+            <button
+              aria-label={t('comments.send')}
+              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:cursor-default disabled:opacity-30"
+              disabled={sending || uploading > 0 || commentDraftEmpty(draft)}
+              onClick={() => void send()}
+              title={t('comments.send')}
+              type="button"
+            >
+              {sending ? (
+                <Loader2 aria-hidden className="size-4 animate-spin" />
+              ) : (
+                <SendHorizontal aria-hidden className="size-4 rtl:-scale-x-100" />
+              )}
+            </button>
+          </div>
+          <p className="px-2 text-[0.65rem] text-muted-foreground/80">{t('comments.hint')}</p>
+        </div>
+      )}
+    </section>
+  )
+}

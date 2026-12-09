@@ -5,7 +5,6 @@ import {
   type CollectionBeforeChangeHook,
   type CollectionBeforeValidateHook,
   type CollectionConfig,
-  type PayloadRequest,
   type Where,
 } from 'payload'
 
@@ -26,6 +25,7 @@ import {
 } from '@/hooks/taskban/computeTaskProgress'
 import { immutable, setCreatedBy } from '@/hooks/taskban/setCreatedBy'
 import { logActivityAfterChange, logActivityAfterDelete } from '@/hooks/taskban/logActivity'
+import { dropUnusedMedia } from '@/hooks/taskban/dropUnusedMedia'
 import { orderAfterLast } from '@/lib/order'
 
 /** New cards go to the end of their status column unless an order is given. */
@@ -94,42 +94,6 @@ const cleanAttachmentNames: CollectionBeforeChangeHook = ({ data }) => {
   }
   data.attachmentNames = Object.keys(names).length ? names : null
   return data
-}
-
-/**
- * A deleted card takes its attachments with it: each file is removed from the media library
- * unless another card, a user or a project still uses it.
- */
-const dropUnusedMedia = async (req: PayloadRequest, ids: (number | string)[]) => {
-  for (const id of new Set(ids)) {
-    const used = await Promise.all([
-      req.payload.count({
-        collection: 'tasks',
-        overrideAccess: true,
-        req,
-        where: { attachments: { in: [id] } },
-      }),
-      req.payload.count({
-        collection: 'users',
-        overrideAccess: true,
-        req,
-        where: { avatar: { equals: id } },
-      }),
-      req.payload.count({
-        collection: 'projects',
-        overrideAccess: true,
-        req,
-        where: { avatar: { equals: id } },
-      }),
-    ])
-    if (used.some((r) => r.totalDocs > 0)) continue
-    try {
-      await req.payload.delete({ collection: 'media', id, overrideAccess: true, req })
-    } catch (err) {
-      // A missing file must not undo the card's deletion.
-      req.payload.logger.warn({ err, id, msg: 'Could not delete an unused attachment' })
-    }
-  }
 }
 
 const deleteAttachments: CollectionAfterDeleteHook = async ({ doc, req }) => {
@@ -204,6 +168,19 @@ export const Tasks: CollectionConfig = {
         return doc
       },
       logActivityAfterChange('task'),
+    ],
+    // A card's comments (and their files) go with it.
+    beforeDelete: [
+      async ({ context, id, req }) => {
+        if (context?.projectCascade) return
+        await req.payload.delete({
+          collection: 'comments',
+          context: { skipActivity: true },
+          overrideAccess: true,
+          req,
+          where: { task: { equals: id } },
+        })
+      },
     ],
     afterDelete: [projectProgressAfterDelete, deleteAttachments, logActivityAfterDelete('task')],
   },

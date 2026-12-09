@@ -13,6 +13,7 @@ import {
   Loader2,
   Paperclip,
   Pencil,
+  PencilLine,
   Plus,
   TextAlignStart,
   Trash2,
@@ -22,7 +23,7 @@ import {
   X,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { type CardDestination, cardDestinations, moveTask } from '@/app/(app)/cardActions'
@@ -45,9 +46,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { formatNumber } from '@/lib/i18n/messages'
+import { timeAgo } from '@/lib/i18n/relative'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
+import { type CardDraft, draftKey, readDraft, removeDraft, writeDraft } from './cardDrafts'
+import {
+  COMPOSER_ATTR,
+  type CommentDraft,
+  commentDraftEmpty,
+  EMPTY_COMMENT,
+  TaskComments,
+} from './comments/TaskComments'
 import { DuePicker } from './DuePicker'
 import { LabelIcon, ProjectIcon } from './entityIcons'
 import { LabelPicker } from './LabelPicker'
@@ -61,6 +71,7 @@ import {
   PRIORITY_LABEL,
 } from './priority'
 import { FileBadge } from './fileKind'
+import { type Attachment, baseName } from './mediaUpload'
 import { asStatus, STATUS_COLOR, STATUS_LABEL, STATUSES, type TaskStatus } from './status'
 
 export type BoardMember = {
@@ -72,18 +83,8 @@ export type BoardMember = {
 export type BoardLabel = { color: string; createdBy?: null | number; id: number; name: string }
 
 type Item = { done: boolean; id?: string; key: number; text: string }
-/** `name` is the card's display name for the file; `file` is the stored filename (for download). */
-type Attachment = {
-  file: string
-  id: number
-  mimeType: null | string
-  name: string
-  url: null | string
-}
 type Uploading = { key: number; name: string }
 
-/** "report.final.pdf" → "report.final"; names without an extension stay as they are. */
-const baseName = (filename: string) => filename.replace(/\.[^./\\]{1,8}$/, '') || filename
 
 /** The name under an attachment: text with a pencil, or an input while renaming. */
 const AttachmentName: React.FC<{
@@ -434,6 +435,14 @@ export const CardDialog: React.FC<{
   const readOnly = !canEdit
   const [moving, setMoving] = useState(false)
   const [history, setHistory] = useState(false)
+  // The comment being typed (kept with the card's draft) and the close-without-saving prompt.
+  const [commentDraft, setCommentDraft] = useState<CommentDraft>(EMPTY_COMMENT)
+  const [confirmClose, setConfirmClose] = useState(false)
+  const confirmTitleId = useId()
+
+  /** Files dropped or pasted on the comment box belong to the comment, not the card. */
+  const inComposer = (target: EventTarget | null) =>
+    !!(target as HTMLElement | null)?.closest?.(`[${COMPOSER_ATTR}]`)
 
   // Opening a card: load everything the board does not carry.
   useEffect(() => {
@@ -648,7 +657,8 @@ export const CardDialog: React.FC<{
     try {
       await request(`tasks/${taskId}`, { method: 'DELETE' }, t('card.delete.failed'))
       toast.success(t('card.delete.done'))
-      onOpenChange(false)
+      removeDraft(draftId)
+      close()
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : t('card.delete.failed'))
@@ -698,12 +708,99 @@ export const CardDialog: React.FC<{
   // "saved" toast can put it back (Undo).
   const baseline = useRef<null | ReturnType<typeof buildData>>(null)
   const [baselineJson, setBaselineJson] = useState<null | string>(null)
+  // New cards too: their defaults are the baseline, so an untouched form closes without asking.
   useEffect(() => {
-    if (!editing || loading) return
+    if (loading) return
     baseline.current = buildData()
     setBaselineJson(JSON.stringify(baseline.current))
   }, [loading]) // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = !editing || baselineJson === null || JSON.stringify(buildData()) !== baselineJson
+
+  // Drafts: unsaved edits (and an unsent comment) survive closing the card by accident.
+  const draftId = draftKey(meId, editing ? { taskId } : { projectId })
+  const changed = !readOnly && baselineJson !== null && JSON.stringify(buildData()) !== baselineJson
+  const hasUnsaved = changed || !commentDraftEmpty(commentDraft)
+  // A draft kept earlier, offered once the card is loaded.
+  const [offer, setOffer] = useState<CardDraft | null>(null)
+  useEffect(() => setOffer(readDraft(draftId)), [draftId])
+  // Set once the user decided how the card closes (saved, deleted, draft kept or discarded).
+  const settled = useRef(false)
+
+  const snapshot = (): Omit<CardDraft, 'savedAt'> => ({
+    ...(changed
+      ? {
+          form: {
+            approvers,
+            assignees,
+            checklist,
+            description,
+            due,
+            files,
+            itemDraft: draft,
+            items: items.map(({ done, id, text }) => ({ done, id, text })),
+            labels,
+            priority,
+            status,
+            title,
+          },
+        }
+      : {}),
+    ...(commentDraftEmpty(commentDraft) ? {} : { comment: commentDraft }),
+  })
+
+  const applyDraft = (saved: CardDraft) => {
+    const f = saved.form
+    if (f && !readOnly) {
+      const isMember = (id: number) => members.some((m) => m.id === id)
+      setTitle(f.title)
+      setDescription(f.description)
+      setChecklist(f.checklist)
+      setItems(f.items.map((i) => ({ ...i, key: nextKey.current++ })))
+      setDraft(f.itemDraft)
+      setAssignees(f.assignees.filter(isMember))
+      if (canManageApprovers) setApprovers(f.approvers.filter(isMember))
+      setLabels(f.labels.filter((id) => allLabels.some((l) => l.id === id)))
+      setStatus(asStatus(f.status))
+      setDue(f.due)
+      setPriority(asPriority(f.priority))
+      setFiles(f.files)
+    }
+    if (saved.comment && editing) setCommentDraft(saved.comment)
+  }
+
+  const close = () => {
+    settled.current = true
+    onOpenChange(false)
+  }
+  /** Cancel, Escape: asks what to do with unsaved changes first. */
+  const requestClose = () => {
+    if (pending) return
+    if (hasUnsaved) setConfirmClose(true)
+    else close()
+  }
+  const keepDraft = () => {
+    if (writeDraft(draftId, snapshot())) toast.success(t('draft.saved'))
+    else toast.error(t('common.error'))
+    close()
+  }
+  const discardDraft = () => {
+    removeDraft(draftId)
+    close()
+  }
+
+  // Closed some other way (tab closed, page left, card archived): keep the changes as a draft.
+  const autosave = useRef<() => void>(() => undefined)
+  autosave.current = () => {
+    if (!settled.current && hasUnsaved) writeDraft(draftId, snapshot())
+  }
+  useEffect(() => {
+    const onHide = () => autosave.current()
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      window.removeEventListener('pagehide', onHide)
+      autosave.current()
+    }
+  }, [])
 
   const undo = async (data: ReturnType<typeof buildData>) => {
     try {
@@ -746,7 +843,10 @@ export const CardDialog: React.FC<{
         })
       else toast.success(t(editing ? 'card.edit.saved' : 'card.new.created'))
       setMoving(false)
-      onOpenChange(false)
+      // The card's fields are saved; an unsent comment stays waiting for the next visit.
+      if (commentDraftEmpty(commentDraft)) removeDraft(draftId)
+      else writeDraft(draftId, { comment: commentDraft })
+      close()
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'))
@@ -769,18 +869,32 @@ export const CardDialog: React.FC<{
         className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-2xl"
         dir={dir}
         // Escape works like Cancel; a stray outside click never loses what was typed.
-        onEscapeKeyDown={() => (confirmDelete ? setConfirmDelete(false) : onOpenChange(false))}
+        onEscapeKeyDown={(e) => {
+          // Escape in the comment box first closes its mention list or reply.
+          if ((e.target as HTMLElement | null)?.closest?.(`[${COMPOSER_ATTR}][data-busy]`)) {
+            e.preventDefault()
+            return
+          }
+          if (confirmClose) setConfirmClose(false)
+          else if (confirmDelete) setConfirmDelete(false)
+          else requestClose()
+        }}
         onInteractOutside={(e) => e.preventDefault()}
         showCloseButton={false}
         onDragLeave={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false)
         }}
         onDragOver={(e) => {
+          if (inComposer(e.target)) {
+            setDropping(false)
+            return
+          }
           if (readOnly || !e.dataTransfer.types.includes('Files')) return
           e.preventDefault()
           setDropping(true)
         }}
         onDrop={(e) => {
+          if (inComposer(e.target)) return
           if (readOnly || !e.dataTransfer.files.length) return
           e.preventDefault()
           setDropping(false)
@@ -789,7 +903,7 @@ export const CardDialog: React.FC<{
         onPaste={(e) => {
           // Text pastes into the fields as usual; only files become attachments.
           const pasted = [...e.clipboardData.files]
-          if (!pasted.length || readOnly) return
+          if (!pasted.length || readOnly || inComposer(e.target)) return
           // Copying from Word/Excel brings text and a picture of it: into a text box, keep the text.
           const target = e.target as HTMLElement
           if (
@@ -807,6 +921,39 @@ export const CardDialog: React.FC<{
               <UploadCloud aria-hidden className="size-8" />
               {t('card.attach.hint')}
             </span>
+          </div>
+        )}
+
+        {confirmClose && (
+          <div className="absolute inset-0 z-30 grid place-items-center bg-background/70 p-4 backdrop-blur-sm">
+            <div
+              aria-labelledby={confirmTitleId}
+              aria-modal
+              className="flex w-full max-w-sm flex-col gap-3 rounded-3xl border bg-popover p-5 shadow-2xl"
+              role="alertdialog"
+            >
+              <h2 className="flex items-center gap-2 text-base font-bold" id={confirmTitleId}>
+                <PencilLine aria-hidden className="size-5 text-primary" />
+                {t('draft.title')}
+              </h2>
+              <p className="text-sm leading-6 text-muted-foreground">{t('draft.body')}</p>
+              <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button className="h-10 rounded-xl" onClick={() => setConfirmClose(false)} type="button" variant="ghost">
+                  {t('draft.back')}
+                </Button>
+                <Button
+                  className="h-10 rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={discardDraft}
+                  type="button"
+                  variant="ghost"
+                >
+                  {t('draft.discard')}
+                </Button>
+                <Button autoFocus className="h-10 rounded-xl px-5" onClick={keepDraft} type="button">
+                  {t('draft.keep')}
+                </Button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -1129,6 +1276,42 @@ export const CardDialog: React.FC<{
               </p>
             ) : (
               <>
+                {offer && !readOnly && (
+                  <div
+                    className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3 py-2"
+                    role="status"
+                  >
+                    <PencilLine aria-hidden className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span className="min-w-0 flex-1 text-xs font-medium">
+                      {t(editing ? 'draft.found' : 'draft.foundNew', {
+                        time: timeAgo(offer.savedAt, locale),
+                      })}
+                    </span>
+                    <Button
+                      className="h-8 rounded-lg"
+                      onClick={() => {
+                        applyDraft(offer)
+                        setOffer(null)
+                      }}
+                      size="sm"
+                      type="button"
+                    >
+                      {t('draft.restore')}
+                    </Button>
+                    <Button
+                      className="h-8 rounded-lg"
+                      onClick={() => {
+                        removeDraft(draftId)
+                        setOffer(null)
+                      }}
+                      size="sm"
+                      type="button"
+                      variant="ghost"
+                    >
+                      {t('draft.discard')}
+                    </Button>
+                  </div>
+                )}
                 {readOnly && (
                   <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
                     {t('card.edit.readOnly')}
@@ -1344,6 +1527,18 @@ export const CardDialog: React.FC<{
                     {t('card.attach.hint')}
                   </button>
                 )}
+
+                {editing && (
+                  <TaskComments
+                    canComment={canEdit}
+                    draft={commentDraft}
+                    isAdmin={isAdmin}
+                    meId={meId}
+                    members={members}
+                    onDraftChange={setCommentDraft}
+                    taskId={taskId}
+                  />
+                )}
               </>
             )}
           </div>
@@ -1435,7 +1630,7 @@ export const CardDialog: React.FC<{
               ))}
             <Button
               className="h-11 rounded-xl"
-              onClick={() => onOpenChange(false)}
+              onClick={requestClose}
               type="button"
               variant="ghost"
             >

@@ -9,6 +9,7 @@ import {
   Circle,
   ListChecks,
   Paperclip,
+  PencilLine,
   EllipsisVertical,
   Eye,
   EyeOff,
@@ -60,6 +61,7 @@ import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import { useShowArchived, useShowProgress } from './boardPrefs'
+import { useCardDrafts } from './cardDrafts'
 import { type BoardLabel, type BoardMember, CardDialog } from './CardDialog'
 import { dueLabel } from './DuePicker'
 import { type Priority, PRIORITY_LABEL } from './priority'
@@ -161,7 +163,12 @@ const keyBetween = (prev: null | string, next: null | string) => {
   }
 }
 
-type Lookup = { labels: Map<number, BoardLabel>; members: Map<number, BoardMember> }
+type Lookup = {
+  /** Cards with an unsaved draft in this browser. */
+  drafts: Set<number>
+  labels: Map<number, BoardLabel>
+  members: Map<number, BoardMember>
+}
 
 /** The card face, shared by the column and the floating copy while dragging. */
 const CardFace: React.FC<{
@@ -244,6 +251,12 @@ const CardFace: React.FC<{
           )}
         >
           {task.title}
+          {lookup.drafts.has(task.id) && (
+            <span className="ms-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 align-[0.1em] text-[0.65rem] font-bold text-amber-700 dark:text-amber-300">
+              <PencilLine aria-hidden className="size-3" />
+              {t('draft.badge')}
+            </span>
+          )}
         </span>
         {people.length > 0 && (
           <span className="ms-auto flex shrink-0 -space-x-1.5 pt-0.5 rtl:space-x-reverse">
@@ -391,6 +404,7 @@ const progressOf = (tasks: BoardTask[]) =>
 const StatusColumn: React.FC<{
   canAddCards: boolean
   lookup: Lookup
+  hasNewDraft?: boolean
   onAddCard: () => void
   onOpen: (task: BoardTask) => void // eslint-disable-line no-unused-vars
   onSort: (sort: Sort) => void // eslint-disable-line no-unused-vars
@@ -400,7 +414,7 @@ const StatusColumn: React.FC<{
   sort: Sort
   status: TaskStatus
   tasks: BoardTask[]
-}> = ({ canAddCards, lookup, onAddCard, onOpen, onSort, onToggle, projectId, showProgress, sort, status, tasks: all }) => {
+}> = ({ canAddCards, hasNewDraft, lookup, onAddCard, onOpen, onSort, onToggle, projectId, showProgress, sort, status, tasks: all }) => {
   const { dir, locale, t } = useI18n()
   const [showArchived, setShowArchived] = useShowArchived(projectId, status)
   const { setNodeRef, isOver } = useDroppable({ id: columnKey(status) })
@@ -525,6 +539,11 @@ const StatusColumn: React.FC<{
         >
           <Plus aria-hidden className="size-4" />
           {t('board.card.add')}
+          {hasNewDraft && (
+            <span className="rounded-full bg-amber-500/15 px-1.5 text-[0.65rem] font-bold text-amber-700 dark:text-amber-300">
+              {t('draft.badge')}
+            </span>
+          )}
         </button>
       )}
     </section>
@@ -584,12 +603,14 @@ export const Board: React.FC<{
   )
   const sortOf = (status: TaskStatus): Sort => sorts[status] ?? 'manual'
 
+  const drafts = useCardDrafts(meId, projectId)
   const lookup = useMemo<Lookup>(
     () => ({
+      drafts: drafts.tasks,
       labels: new Map(labels.map((l) => [l.id, l])),
       members: new Map(members.map((m) => [m.id, m])),
     }),
-    [labels, members],
+    [drafts.tasks, labels, members],
   )
 
   const sensors = useSensors(
@@ -740,6 +761,7 @@ export const Board: React.FC<{
               key={status}
               canAddCards={canAddCards}
               lookup={lookup}
+              hasNewDraft={drafts.hasNew}
               onAddCard={() => setCard({ status })}
               onOpen={(task) => {
                 if (Date.now() - lastDragEnd.current > 250) setCard({ status: task.status, task })

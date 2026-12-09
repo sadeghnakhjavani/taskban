@@ -1333,8 +1333,19 @@ export interface Comment {
    */
   project?: (number | null) | Project;
   author?: (number | null) | User;
-  body: string;
+  parent?: (number | null) | Comment;
+  body?: string | null;
   mentions?: (number | User)[] | null;
+  attachments?: (number | Media)[] | null;
+  attachmentNames?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2106,8 +2117,11 @@ export interface CommentsSelect<T extends boolean = true> {
   task?: T;
   project?: T;
   author?: T;
+  parent?: T;
   body?: T;
   mentions?: T;
+  attachments?: T;
+  attachmentNames?: T;
   updatedAt?: T;
   createdAt?: T;
 }

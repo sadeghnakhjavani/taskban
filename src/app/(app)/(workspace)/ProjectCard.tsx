@@ -87,7 +87,7 @@ export const ProjectCard: React.FC<{ people: Teammate[]; project: WorkspaceProje
         style={{ background: color }}
       />
 
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <span
           aria-hidden
           className="grid size-12 shrink-0 place-items-center rounded-2xl text-base font-black text-white shadow-sm [text-shadow:0_1px_2px_rgb(0_0_0/.25)]"
@@ -95,35 +95,37 @@ export const ProjectCard: React.FC<{ people: Teammate[]; project: WorkspaceProje
         >
           {monogram(project.name)}
         </span>
-        <div className="min-w-0 flex-1">
-          {/* The whole card opens the project; the pin button sits above this link. */}
-          <Link
-            className="line-clamp-2 font-bold leading-6 [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:rounded-3xl"
-            href={`/projects/${project.id}`}
-            title={project.name}
-          >
-            {project.name}
-          </Link>
-          <div className="mt-1.5 flex items-center gap-2">
-            {faces.length > 0 && (
-              <span aria-hidden className="flex [&>*+*]:-ms-1">
-                {faces.map((p) => (
-                  <Avatar className="size-6 rounded-full ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} />
-                ))}
-              </span>
-            )}
-            <span className="text-xs text-muted-foreground">
-              {faces.length > 0 && more > 0 ? (
-                <span className="font-semibold tabular-nums" dir="ltr">
-                  +{formatNumber(more, locale)}
-                </span>
-              ) : (
-                t('projects.members', { n: project.members })
-              )}
-            </span>
-          </div>
-        </div>
+        <span className="flex-1" />
         <PinButton pinned={project.pinned} projectId={project.id} />
+      </div>
+
+      <div>
+        {/* The whole card opens the project; the pin button sits above this link. */}
+        <Link
+          className="line-clamp-2 font-bold leading-6 [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:rounded-3xl"
+          href={`/projects/${project.id}`}
+          title={project.name}
+        >
+          {project.name}
+        </Link>
+        <div className="mt-2 flex items-center gap-2">
+          {faces.length > 0 && (
+            <span aria-hidden className="flex [&>*+*]:-ms-1">
+              {faces.map((p) => (
+                <Avatar className="size-6 rounded-full ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} />
+              ))}
+            </span>
+          )}
+          <span className="text-xs text-muted-foreground">
+            {faces.length > 0 && more > 0 ? (
+              <span className="font-semibold tabular-nums" dir="ltr">
+                +{formatNumber(more, locale)}
+              </span>
+            ) : (
+              t('projects.members', { n: project.members })
+            )}
+          </span>
+        </div>
       </div>
 
       {stats.total ? (

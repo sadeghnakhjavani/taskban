@@ -75,6 +75,8 @@ export type ProjectTask = {
   project: number
   /** Description and checklist items as plain text, for search. */
   searchText: string
+  /** When work starts (the card's creation unless someone picked another day). */
+  startDate: string
   status: TaskStatus
   title: string
   updatedAt: string

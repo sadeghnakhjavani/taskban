@@ -2,6 +2,7 @@
 
 import {
   ArrowRight,
+  CalendarArrowDown,
   CalendarClock,
   CalendarDays,
   ChevronDown,
@@ -67,7 +68,7 @@ const minutesOf = (date: Date) => date.getHours() * 60 + date.getMinutes()
 const snap = (minutes: number) => Math.min(Math.round(minutes / 5) * 5, 23 * 60 + 55)
 
 /** Saturday (Persian) or Sunday (English) of the week `date` is in. */
-const weekStart = (date: Date, locale: Locale) => {
+export const weekStart = (date: Date, locale: Locale) => {
   const d = startOfDay(date)
   d.setDate(d.getDate() - (locale === 'fa' ? (d.getDay() + 1) % 7 : d.getDay()))
   return d
@@ -315,13 +316,18 @@ const TimeButton: React.FC<{
  * Due date and time. The chip opens quick choices — today, tomorrow, the day after, each with its
  * own time button — and a last row that opens a calendar (Jalali in Persian, Gregorian in English)
  * with a time wheel. Choosing sets the chip's caption; only a choice, "Done" or "Cancel" closes it.
+ * `kind="start"` picks a card's start instead: its own captions, and no "clear" (the server puts
+ * the card's creation time back on an empty start).
  */
 export const DuePicker: React.FC<{
   disabled?: boolean
+  kind?: 'due' | 'start'
   onChange: (value: null | string) => void // eslint-disable-line no-unused-vars
   value: null | string
-}> = ({ disabled, onChange, value }) => {
+}> = ({ disabled, kind = 'due', onChange, value }) => {
   const { dir, locale, t } = useI18n()
+  const isStart = kind === 'start'
+  const ChipIcon = isStart ? CalendarArrowDown : CalendarClock
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<'custom' | 'quick'>('quick')
   const current = value ? new Date(value) : null
@@ -381,8 +387,8 @@ export const DuePicker: React.FC<{
         )}
         disabled={disabled}
       >
-        <CalendarClock aria-hidden className="size-4" />
-        {current ? dueLabel(current, locale) : t('card.new.due')}
+        <ChipIcon aria-hidden className="size-4" />
+        {current ? dueLabel(current, locale) : t(isStart ? 'card.new.start' : 'card.new.due')}
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -403,7 +409,7 @@ export const DuePicker: React.FC<{
             </button>
           )}
           <h3 className="flex-1 text-sm font-bold">
-            {view === 'custom' ? t('card.due.custom') : t('card.due.title')}
+            {view === 'custom' ? t('card.due.custom') : t(isStart ? 'card.start.title' : 'card.due.title')}
           </h3>
           {view === 'custom' && (
             <button
@@ -480,7 +486,7 @@ export const DuePicker: React.FC<{
             </button>
 
             <div className="mt-1 flex items-center justify-between gap-2">
-              {current ? (
+              {current && !isStart ? (
                 <button
                   className={cn(
                     footButton,

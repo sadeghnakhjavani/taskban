@@ -1275,6 +1275,7 @@ export interface Task {
     | number
     | boolean
     | null;
+  startDate?: string | null;
   dueDate?: string | null;
   priority?: ('urgent' | 'high' | 'medium' | 'low') | null;
   assignees?: (number | User)[] | null;
@@ -2064,6 +2065,7 @@ export interface TasksSelect<T extends boolean = true> {
   labels?: T;
   attachments?: T;
   attachmentNames?: T;
+  startDate?: T;
   dueDate?: T;
   priority?: T;
   assignees?: T;

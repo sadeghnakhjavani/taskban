@@ -284,6 +284,23 @@ body {
   }
 }
 
+/* Overdue Gantt bars: a slow red halo that swells and fades; still when motion is reduced. */
+@keyframes tb-overdue {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgb(239 68 68 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tb-overdue {
+    animation: tb-overdue 2.4s ease-in-out infinite;
+  }
+}
+
 /*
  * App-wide motion. Entrances animate `opacity`, `translate` and `scale` (never `transform`, which
  * drag and drop and popovers use) and fill backwards only, so nothing is left behind afterwards.

@@ -20,6 +20,8 @@ export type CardFormDraft = {
   items: { done: boolean; id?: string; text: string }[]
   labels: number[]
   priority: string
+  /** Absent in drafts kept before cards had a start date. */
+  start?: null | string
   status: string
   title: string
 }

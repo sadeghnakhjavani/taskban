@@ -420,6 +420,8 @@ export const CardDialog: React.FC<{
   const [allLabels, setAllLabels] = useState<BoardLabel[]>(projectLabels)
   useEffect(() => setAllLabels(projectLabels), [projectLabels])
   const [due, setDue] = useState<null | string>(null)
+  // Empty on a new card: the server sets it to the moment the card is made.
+  const [start, setStart] = useState<null | string>(null)
   const [priority, setPriority] = useState<Priority>('medium')
   const [files, setFiles] = useState<Attachment[]>([])
   const [uploading, setUploading] = useState<Uploading[]>([])
@@ -479,6 +481,7 @@ export const CardDialog: React.FC<{
         setArchived(Boolean(doc.archived))
         setLabels(relIds(doc.labels))
         setDue((doc.dueDate as null | string) ?? null)
+        setStart((doc.startDate as null | string) ?? null)
         setPriority(asPriority(doc.priority))
         const creator = doc.createdBy as { id?: number } | null | number | undefined
         setCreatorId(typeof creator === 'object' ? (creator?.id ?? null) : (creator ?? null))
@@ -698,6 +701,7 @@ export const CardDialog: React.FC<{
       description: description.trim() ? toRichText(description.trim()) : null,
       dueDate: due,
       labels,
+      startDate: start,
       priority,
       status,
       title: title.trim(),
@@ -736,6 +740,7 @@ export const CardDialog: React.FC<{
             description,
             due,
             files,
+            start,
             itemDraft: draft,
             items: items.map(({ done, id, text }) => ({ done, id, text })),
             labels,
@@ -762,6 +767,7 @@ export const CardDialog: React.FC<{
       setLabels(f.labels.filter((id) => allLabels.some((l) => l.id === id)))
       setStatus(asStatus(f.status))
       setDue(f.due)
+      if (f.start !== undefined) setStart(f.start)
       setPriority(asPriority(f.priority))
       setFiles(f.files)
     }
@@ -1196,6 +1202,10 @@ export const CardDialog: React.FC<{
                     ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
+              </Field>
+
+              <Field label={t('ptasks.start')}>
+                <DuePicker disabled={readOnly || loading} kind="start" onChange={setStart} value={start} />
               </Field>
 
               <Field label={t('ptasks.due')}>

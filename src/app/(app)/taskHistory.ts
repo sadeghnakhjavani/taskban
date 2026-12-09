@@ -19,6 +19,7 @@ export type HistoryChange =
   | { to: null | string; type: 'description' }
   | { from: Priority; to: Priority; type: 'priority' }
   | { from: null | string; to: null | string; type: 'due' }
+  | { from: null | string; to: null | string; type: 'start' }
   | { added: HistoryPerson[]; removed: HistoryPerson[]; type: 'assignees' }
   | { added: HistoryPerson[]; removed: HistoryPerson[]; type: 'approvers' }
   | { added: HistoryPerson[]; removed: HistoryPerson[]; type: 'approvals' }
@@ -246,6 +247,8 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
       })
     if (diff.dueDate && str(diff.dueDate.from) !== str(diff.dueDate.to))
       changes.push({ from: str(diff.dueDate.from), to: str(diff.dueDate.to), type: 'due' })
+    if (diff.startDate && str(diff.startDate.from) !== str(diff.startDate.to))
+      changes.push({ from: str(diff.startDate.from), to: str(diff.startDate.to), type: 'start' })
     if (diff.project && idOf(diff.project.from) !== idOf(diff.project.to))
       changes.push({
         from: projectRef(idOf(diff.project.from)),

@@ -2,6 +2,7 @@ import * as migration_20261209_125519_initial from './20261209_125519_initial';
 import * as migration_20261209_151613_comments_replies_files from './20261209_151613_comments_replies_files';
 import * as migration_20261209_200738_user_last_seen from './20261209_200738_user_last_seen';
 import * as migration_20261209_211254_workspace_drop_avatar from './20261209_211254_workspace_drop_avatar';
+import * as migration_20261209_221017_task_start_date from './20261209_221017_task_start_date';
 
 export const migrations = [
   {
@@ -23,5 +24,10 @@ export const migrations = [
     up: migration_20261209_211254_workspace_drop_avatar.up,
     down: migration_20261209_211254_workspace_drop_avatar.down,
     name: '20261209_211254_workspace_drop_avatar',
+  },
+  {
+    up: migration_20261209_221017_task_start_date.up,
+    down: migration_20261209_221017_task_start_date.down,
+    name: '20261209_221017_task_start_date'
   },
 ];

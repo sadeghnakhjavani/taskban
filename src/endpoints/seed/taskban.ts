@@ -299,6 +299,9 @@ export const seedTaskban = async (payload: Payload): Promise<void> => {
       const status = pick(['todo', 'todo', 'doing', 'doing', 'done'] as const)
       const assignees = sample(team, int(status === 'done' ? 1 : 0, 3))
       const steps = random() < 0.45 ? sample(CHECKLIST, int(2, 5)) : []
+      // Most cards get a due day; work starts a few days to two weeks before it.
+      const dueIn = random() < 0.75 ? int(-10, 25) : null
+      const startIn = (dueIn ?? int(-3, 5)) - int(2, 14)
 
       const task = await payload.create({
         collection: 'tasks',
@@ -308,7 +311,8 @@ export const seedTaskban = async (payload: Payload): Promise<void> => {
           status,
           description: richText(`${title} برای «${spec.name}». جزئیات و معیار پذیرش در چک‌لیست و گفتگوها.`),
           priority: pick(['urgent', 'high', 'medium', 'medium', 'low'] as const),
-          dueDate: random() < 0.75 ? day(int(-10, 25)) : null,
+          dueDate: dueIn === null ? null : day(dueIn),
+          startDate: day(startIn),
           labels: sample(labels, int(0, 2)),
           assignees: assignees.map((p) => p.id),
           checklists: steps.length

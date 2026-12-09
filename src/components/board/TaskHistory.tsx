@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   ArrowLeftRight,
   BadgeCheck,
+  CalendarArrowDown,
   CalendarClock,
   CircleCheck,
   CircleDot,
@@ -202,6 +203,14 @@ const Change: React.FC<{ change: HistoryChange }> = ({ change }) => {
     case 'due':
       return (
         <Row icon={CalendarClock} label="history.due">
+          {due(change.from)}
+          <Arrow />
+          {due(change.to)}
+        </Row>
+      )
+    case 'start':
+      return (
+        <Row icon={CalendarArrowDown} label="history.start">
           {due(change.from)}
           <Arrow />
           {due(change.to)}

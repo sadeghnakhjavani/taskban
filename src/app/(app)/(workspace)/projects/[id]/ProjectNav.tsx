@@ -2,6 +2,7 @@
 
 import {
   CalendarDays,
+  ChartGantt,
   ChartPie,
   Copy,
   EllipsisVertical,
@@ -241,7 +242,7 @@ export const DeleteDialog: React.FC<{
 }
 
 /**
- * The project's tab bar: Board, Tasks, Calendar, Files and (admins) Labels tabs, then the list progress-bar toggle
+ * The project's tab bar: Board, Tasks, Calendar, Gantt, Files and (admins) Labels tabs, then the list progress-bar toggle
  * (board only) and the project menu (settings, copy, delete).
  */
 export const ProjectNav: React.FC<{
@@ -263,6 +264,7 @@ export const ProjectNav: React.FC<{
     { href: base, icon: SquareKanban, label: 'project.tab.board' },
     { href: `${base}/tasks`, icon: ListTodo, label: 'project.tab.tasks' },
     { href: `${base}/calendar`, icon: CalendarDays, label: 'project.tab.calendar' },
+    { href: `${base}/gantt`, icon: ChartGantt, label: 'project.tab.gantt' },
     { href: `${base}/files`, icon: Files, label: 'project.tab.files' },
     // Label management: project admins only (the page and the server check too).
     ...(canEdit

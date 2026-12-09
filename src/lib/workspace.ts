@@ -39,6 +39,7 @@ export type WorkspaceProject = {
   id: number
   pinned: boolean
   members: number
+  memberIds: number[]
   name: string
   progressDone: number
   progressTotal: number
@@ -49,6 +50,7 @@ const toProject = (p: Project, pinned: Set<string>): WorkspaceProject => ({
   id: p.id,
   pinned: pinned.has(String(p.id)),
   members: p.members?.length ?? 0,
+  memberIds: (p.members ?? []).map((m) => Number(relId(m.user))),
   name: p.name,
   progressDone: p.progressDone ?? 0,
   progressTotal: p.progressTotal ?? 0,

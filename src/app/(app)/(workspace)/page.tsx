@@ -176,7 +176,7 @@ export default async function Dashboard() {
         {workspace.projects.length ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {recent.map((project) => (
-              <ProjectCard key={project.id} project={project} stats={projectStats.get(project.id)} />
+              <ProjectCard key={project.id} people={workspace.teammates} project={project} stats={projectStats.get(project.id)} />
             ))}
           </div>
         ) : (

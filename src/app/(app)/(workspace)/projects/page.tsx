@@ -25,7 +25,7 @@ export default async function ProjectsPage() {
       {workspace.projects.length ? (
         <div className="tb-rise grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {workspace.projects.map((project) => (
-            <ProjectCard key={project.id} project={project} stats={stats.get(project.id)} />
+            <ProjectCard key={project.id} people={workspace.teammates} project={project} stats={stats.get(project.id)} />
           ))}
         </div>
       ) : (

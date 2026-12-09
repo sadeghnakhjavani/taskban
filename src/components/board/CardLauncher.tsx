@@ -10,9 +10,6 @@ import { useI18n } from '@/providers/I18n'
 
 import { CardDialog } from './CardDialog'
 
-const listColor = (color: null | string) =>
-  color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : 'var(--primary)'
-
 /**
  * Opens a card's form right where the user is (a task list, not the board): loads the card's
  * project context first, then shows the same form the board uses.
@@ -61,13 +58,13 @@ export const CardLauncher: React.FC<{ onClose: () => void; taskId: number }> = (
   return (
     <CardDialog
       canEdit={ctx.canEdit}
-      canTick={ctx.canTick}
+      isAdmin={ctx.isAdmin}
       labels={ctx.labels}
-      list={{ color: listColor(ctx.list.color), id: ctx.list.id, title: ctx.list.title }}
       meId={ctx.meId}
       members={ctx.members}
       onOpenChange={(open) => !open && onClose()}
       projectId={ctx.projectId}
+      status={ctx.status}
       taskId={ctx.taskId}
     />
   )

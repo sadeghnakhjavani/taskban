@@ -2,10 +2,9 @@ import type { Metadata } from 'next'
 import React from 'react'
 
 import { relId } from '@/access/taskban/roles'
-import { Board, type BoardList, type BoardMember } from '@/components/board/Board'
+import { Board, type BoardMember, type BoardTask } from '@/components/board/Board'
 import { asPriority } from '@/components/board/priority'
-import { DEFAULT_LIST_TITLE } from '@/collections/taskban/Projects'
-import { byOrder } from '@/lib/order'
+import { asStatus } from '@/components/board/status'
 
 import { loadProject } from './project'
 
@@ -13,28 +12,8 @@ export const metadata: Metadata = { title: 'Board' }
 
 export default async function BoardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: rawId } = await params
-  const { id, locale, payload, project, role, user } = await loadProject(rawId)
+  const { id, payload, project, role, user } = await loadProject(rawId)
   const asUser = { overrideAccess: false, user } as const
-
-  const findLists = () =>
-    payload.find({
-      collection: 'lists',
-      depth: 0,
-      pagination: false,
-      where: { project: { equals: id } },
-      ...asUser,
-    })
-  let lists = await findLists()
-  // Boards made before lists could be archived (or by a script) may have no active list yet.
-  if (!lists.docs.some((l) => !l.archived)) {
-    await payload.create({
-      collection: 'lists',
-      data: { project: id, title: DEFAULT_LIST_TITLE[locale], order: 'a0' },
-      overrideAccess: true,
-      user,
-    })
-    lists = await findLists()
-  }
 
   const memberIds = (project.members ?? [])
     .map((m) => relId(m.user))
@@ -45,20 +24,26 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
       depth: 0,
       pagination: false,
       select: {
+        approvals: true,
+        approved: true,
+        approvers: true,
+        archived: true,
         assignees: true,
         attachments: true,
         checklists: true,
         completed: true,
         createdAt: true,
+        createdBy: true,
         dueDate: true,
         labels: true,
-        list: true,
         order: true,
         priority: true,
+        status: true,
         title: true,
         updatedAt: true,
       },
-      where: { and: [{ project: { equals: id } }, { archived: { not_equals: true } }] },
+      // Archived cards come too: each column can show them on request.
+      where: { project: { equals: id } },
       ...asUser,
     }),
     payload.find({
@@ -84,31 +69,29 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
   const ids = (value: unknown) =>
     ((value ?? []) as unknown[]).map(relId).filter((x): x is number => typeof x === 'number')
 
-  const board: BoardList[] = lists.docs.sort(byOrder).map((list) => ({
-    archived: Boolean(list.archived),
-    color: list.color ?? null,
-    id: list.id,
-    tasks: tasks.docs
-      .filter((task) => String(relId(task.list)) === String(list.id))
-      .map((task) => {
-        const items = (task.checklists ?? []).flatMap((c) => c.items ?? [])
-        return {
-          assignees: ids(task.assignees),
-          attachments: (task.attachments ?? []).length,
-          checklist: { done: items.filter((i) => i.done).length, total: items.length },
-          completed: Boolean(task.completed),
-          createdAt: task.createdAt,
-          dueDate: task.dueDate ?? null,
-          id: task.id,
-          labels: ids(task.labels),
-          order: task.order,
-          priority: asPriority(task.priority),
-          title: task.title,
-          updatedAt: task.updatedAt,
-        }
-      }),
-    title: list.title,
-  }))
+  const board: BoardTask[] = tasks.docs.map((task) => {
+    const items = (task.checklists ?? []).flatMap((c) => c.items ?? [])
+    return {
+      approvals: ids(task.approvals),
+      approved: Boolean(task.approved),
+      approvers: ids(task.approvers),
+      archived: Boolean(task.archived),
+      assignees: ids(task.assignees),
+      attachments: (task.attachments ?? []).length,
+      checklist: { done: items.filter((i) => i.done).length, total: items.length },
+      completed: task.status === 'done',
+      createdAt: task.createdAt,
+      createdBy: relId(task.createdBy) as null | number,
+      dueDate: task.dueDate ?? null,
+      id: task.id,
+      labels: ids(task.labels),
+      order: task.order,
+      priority: asPriority(task.priority),
+      status: asStatus(task.status),
+      title: task.title,
+      updatedAt: task.updatedAt,
+    }
+  })
 
   const members: BoardMember[] = people.docs.map((u) => ({
     avatarUrl: typeof u.avatar === 'object' && u.avatar ? (u.avatar.url ?? null) : null,
@@ -119,18 +102,18 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
 
   return (
     <Board
-      canAddCards={role === 'admin' || role === 'member'}
-      canManageLists={role === 'admin'}
+      canAddCards={role === 'admin' || role === 'project_member'}
+      isAdmin={role === 'admin'}
       labels={labels.docs.map((l) => ({
         color: l.color,
         createdBy: relId(l.createdBy) as null | number,
         id: l.id,
         name: l.name,
       }))}
-      lists={board}
       meId={user.id}
       members={members}
       projectId={id}
+      tasks={board}
     />
   )
 }

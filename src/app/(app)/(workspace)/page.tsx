@@ -84,7 +84,13 @@ export default async function Dashboard() {
           className="absolute -end-4 top-6 size-28 rounded-full border border-white/10"
         />
         <div className="relative">
-          <p className="text-sm text-indigo-200/90">{workspace.orgName}</p>
+          <p className="flex items-center gap-2 text-sm text-indigo-200/90">
+            {workspace.active.logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img alt="" className="h-7 max-w-28 rounded-md bg-white/90 object-contain p-0.5" src={workspace.active.logoUrl} />
+            )}
+            {workspace.active.name}
+          </p>
           <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">
             {t(greetingKey())}
             {firstName ? `${locale === 'fa' ? '،' : ','} ${firstName}` : ''}

@@ -32,12 +32,16 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TYPE "public"."enum__pages_v_version_hero_type" AS ENUM('none', 'highImpact', 'mediumImpact', 'lowImpact');
   CREATE TYPE "public"."enum__pages_v_version_status" AS ENUM('draft', 'published');
   CREATE TYPE "public"."enum_users_locale" AS ENUM('fa', 'en');
-  CREATE TYPE "public"."enum_users_org_role" AS ENUM('owner', 'admin', 'member');
+  CREATE TYPE "public"."enum_users_plan" AS ENUM('free', 'pro');
   CREATE TYPE "public"."enum_users_kind" AS ENUM('human', 'bot');
+  CREATE TYPE "public"."enum_workspaces_members_role" AS ENUM('workspace_member');
   CREATE TYPE "public"."enum_otp_codes_purpose" AS ENUM('login');
-  CREATE TYPE "public"."enum_projects_members_role" AS ENUM('admin', 'member', 'viewer');
+  CREATE TYPE "public"."enum_projects_members_role" AS ENUM('admin', 'project_member');
+  CREATE TYPE "public"."enum_invitations_project_role" AS ENUM('admin', 'project_member');
+  CREATE TYPE "public"."enum_invitations_status" AS ENUM('pending_owner', 'pending_invitee', 'accepted', 'rejected', 'cancelled', 'expired');
+  CREATE TYPE "public"."enum_tasks_status" AS ENUM('todo', 'doing', 'done');
   CREATE TYPE "public"."enum_tasks_priority" AS ENUM('urgent', 'high', 'medium', 'low');
-  CREATE TYPE "public"."enum_activities_entity_type" AS ENUM('task', 'list', 'comment', 'project');
+  CREATE TYPE "public"."enum_activities_entity_type" AS ENUM('task', 'comment', 'project');
   CREATE TYPE "public"."enum_activities_action" AS ENUM('create', 'update', 'delete');
   CREATE TYPE "public"."enum_device_tokens_provider" AS ENUM('fcm');
   CREATE TYPE "public"."enum_device_tokens_platform" AS ENUM('android', 'ios', 'web');
@@ -68,7 +72,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TYPE "public"."enum_transactions_currency" AS ENUM('USD');
   CREATE TYPE "public"."enum_header_nav_items_link_type" AS ENUM('reference', 'custom');
   CREATE TYPE "public"."enum_footer_nav_items_link_type" AS ENUM('reference', 'custom');
-  CREATE TYPE "public"."enum_organization_default_locale" AS ENUM('fa', 'en');
+  CREATE TYPE "public"."enum_app_settings_default_locale" AS ENUM('fa', 'en');
   CREATE TABLE "admins_totp_pending" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
@@ -456,15 +460,43 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "users" (
   	"id" serial PRIMARY KEY NOT NULL,
   	"mobile" varchar NOT NULL,
-  	"name" varchar NOT NULL,
+  	"name" varchar,
   	"email" varchar,
   	"avatar_id" integer,
   	"birth_date" timestamp(3) with time zone,
   	"locale" "enum_users_locale" DEFAULT 'fa',
-  	"org_role" "enum_users_org_role" DEFAULT 'member' NOT NULL,
+  	"active_workspace_id" integer,
+  	"plan" "enum_users_plan" DEFAULT 'free',
   	"kind" "enum_users_kind" DEFAULT 'human' NOT NULL,
   	"active" boolean DEFAULT true,
   	"last_login_at" timestamp(3) with time zone,
+  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+  );
+  
+  CREATE TABLE "users_rels" (
+  	"id" serial PRIMARY KEY NOT NULL,
+  	"order" integer,
+  	"parent_id" integer NOT NULL,
+  	"path" varchar NOT NULL,
+  	"projects_id" integer
+  );
+  
+  CREATE TABLE "workspaces_members" (
+  	"_order" integer NOT NULL,
+  	"_parent_id" integer NOT NULL,
+  	"id" varchar PRIMARY KEY NOT NULL,
+  	"user_id" integer NOT NULL,
+  	"role" "enum_workspaces_members_role" DEFAULT 'workspace_member' NOT NULL
+  );
+  
+  CREATE TABLE "workspaces" (
+  	"id" serial PRIMARY KEY NOT NULL,
+  	"name" varchar NOT NULL,
+  	"logo_id" integer,
+  	"avatar_id" integer,
+  	"color" varchar,
+  	"owner_id" integer NOT NULL,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
@@ -487,29 +519,37 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"_parent_id" integer NOT NULL,
   	"id" varchar PRIMARY KEY NOT NULL,
   	"user_id" integer NOT NULL,
-  	"role" "enum_projects_members_role" DEFAULT 'member' NOT NULL
+  	"role" "enum_projects_members_role" DEFAULT 'project_member' NOT NULL
   );
   
   CREATE TABLE "projects" (
   	"id" serial PRIMARY KEY NOT NULL,
+  	"workspace_id" integer,
   	"name" varchar NOT NULL,
   	"avatar_id" integer,
   	"color" varchar,
   	"description" varchar,
+  	"created_by_id" integer,
   	"archived" boolean DEFAULT false,
+  	"trashed_at" timestamp(3) with time zone,
+  	"trashed_by_id" integer,
   	"progress_done" numeric DEFAULT 0,
   	"progress_total" numeric DEFAULT 0,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
   
-  CREATE TABLE "lists" (
+  CREATE TABLE "invitations" (
   	"id" serial PRIMARY KEY NOT NULL,
-  	"project_id" integer NOT NULL,
-  	"title" varchar NOT NULL,
-  	"color" varchar,
-  	"icon" varchar,
-  	"order" varchar NOT NULL,
+  	"workspace_id" integer NOT NULL,
+  	"project_id" integer,
+  	"user_id" integer NOT NULL,
+  	"mobile" varchar NOT NULL,
+  	"project_role" "enum_invitations_project_role",
+  	"invited_by_id" integer,
+  	"status" "enum_invitations_status" DEFAULT 'pending_invitee' NOT NULL,
+  	"expires_at" timestamp(3) with time zone,
+  	"responded_at" timestamp(3) with time zone,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
@@ -534,11 +574,13 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "tasks" (
   	"id" serial PRIMARY KEY NOT NULL,
   	"project_id" integer NOT NULL,
-  	"list_id" integer NOT NULL,
+  	"status" "enum_tasks_status" DEFAULT 'todo' NOT NULL,
   	"title" varchar NOT NULL,
   	"description" jsonb,
+  	"attachment_names" jsonb,
   	"due_date" timestamp(3) with time zone,
   	"priority" "enum_tasks_priority" DEFAULT 'medium',
+  	"approved" boolean DEFAULT false,
   	"completed" boolean DEFAULT false,
   	"completed_at" timestamp(3) with time zone,
   	"completed_by_id" integer,
@@ -565,7 +607,9 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"id" serial PRIMARY KEY NOT NULL,
   	"project_id" integer NOT NULL,
   	"name" varchar NOT NULL,
+  	"name_key" varchar,
   	"color" varchar DEFAULT '#64748b' NOT NULL,
+  	"created_by_id" integer,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
@@ -1233,9 +1277,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"categories_id" integer,
   	"media_id" integer,
   	"users_id" integer,
+  	"workspaces_id" integer,
   	"otp_codes_id" integer,
   	"projects_id" integer,
-  	"lists_id" integer,
+  	"invitations_id" integer,
   	"tasks_id" integer,
   	"labels_id" integer,
   	"comments_id" integer,
@@ -1330,11 +1375,9 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"pages_id" integer
   );
   
-  CREATE TABLE "organization" (
+  CREATE TABLE "app_settings" (
   	"id" serial PRIMARY KEY NOT NULL,
-  	"name" varchar DEFAULT 'TaskBan' NOT NULL,
-  	"logo_id" integer,
-  	"default_locale" "enum_organization_default_locale" DEFAULT 'fa',
+  	"default_locale" "enum_app_settings_default_locale" DEFAULT 'fa',
   	"bale_otp" boolean DEFAULT false,
   	"updated_at" timestamp(3) with time zone,
   	"created_at" timestamp(3) with time zone
@@ -1384,15 +1427,28 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "_pages_v_rels" ADD CONSTRAINT "_pages_v_rels_products_fk" FOREIGN KEY ("products_id") REFERENCES "public"."products"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "users_sessions" ADD CONSTRAINT "users_sessions_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "users" ADD CONSTRAINT "users_avatar_id_media_id_fk" FOREIGN KEY ("avatar_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "users" ADD CONSTRAINT "users_active_workspace_id_workspaces_id_fk" FOREIGN KEY ("active_workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "users_rels" ADD CONSTRAINT "users_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "users_rels" ADD CONSTRAINT "users_rels_projects_fk" FOREIGN KEY ("projects_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "workspaces_members" ADD CONSTRAINT "workspaces_members_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "workspaces_members" ADD CONSTRAINT "workspaces_members_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "workspaces" ADD CONSTRAINT "workspaces_logo_id_media_id_fk" FOREIGN KEY ("logo_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "workspaces" ADD CONSTRAINT "workspaces_avatar_id_media_id_fk" FOREIGN KEY ("avatar_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "workspaces" ADD CONSTRAINT "workspaces_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "projects_members" ADD CONSTRAINT "projects_members_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "projects_members" ADD CONSTRAINT "projects_members_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "projects" ADD CONSTRAINT "projects_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "projects" ADD CONSTRAINT "projects_avatar_id_media_id_fk" FOREIGN KEY ("avatar_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
-  ALTER TABLE "lists" ADD CONSTRAINT "lists_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "projects" ADD CONSTRAINT "projects_created_by_id_users_id_fk" FOREIGN KEY ("created_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "projects" ADD CONSTRAINT "projects_trashed_by_id_users_id_fk" FOREIGN KEY ("trashed_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "invitations" ADD CONSTRAINT "invitations_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "invitations" ADD CONSTRAINT "invitations_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "invitations" ADD CONSTRAINT "invitations_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "invitations" ADD CONSTRAINT "invitations_invited_by_id_users_id_fk" FOREIGN KEY ("invited_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "tasks_checklists_items" ADD CONSTRAINT "tasks_checklists_items_done_by_id_users_id_fk" FOREIGN KEY ("done_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "tasks_checklists_items" ADD CONSTRAINT "tasks_checklists_items_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."tasks_checklists"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "tasks_checklists" ADD CONSTRAINT "tasks_checklists_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."tasks"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "tasks" ADD CONSTRAINT "tasks_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE set null ON UPDATE no action;
-  ALTER TABLE "tasks" ADD CONSTRAINT "tasks_list_id_lists_id_fk" FOREIGN KEY ("list_id") REFERENCES "public"."lists"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "tasks" ADD CONSTRAINT "tasks_completed_by_id_users_id_fk" FOREIGN KEY ("completed_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "tasks" ADD CONSTRAINT "tasks_created_by_id_users_id_fk" FOREIGN KEY ("created_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "tasks_rels" ADD CONSTRAINT "tasks_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."tasks"("id") ON DELETE cascade ON UPDATE no action;
@@ -1400,6 +1456,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "tasks_rels" ADD CONSTRAINT "tasks_rels_media_fk" FOREIGN KEY ("media_id") REFERENCES "public"."media"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "tasks_rels" ADD CONSTRAINT "tasks_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "labels" ADD CONSTRAINT "labels_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "labels" ADD CONSTRAINT "labels_created_by_id_users_id_fk" FOREIGN KEY ("created_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "comments" ADD CONSTRAINT "comments_task_id_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."tasks"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "comments" ADD CONSTRAINT "comments_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "comments" ADD CONSTRAINT "comments_author_id_users_id_fk" FOREIGN KEY ("author_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
@@ -1496,9 +1553,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_categories_fk" FOREIGN KEY ("categories_id") REFERENCES "public"."categories"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_media_fk" FOREIGN KEY ("media_id") REFERENCES "public"."media"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_workspaces_fk" FOREIGN KEY ("workspaces_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_otp_codes_fk" FOREIGN KEY ("otp_codes_id") REFERENCES "public"."otp_codes"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_projects_fk" FOREIGN KEY ("projects_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;
-  ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_lists_fk" FOREIGN KEY ("lists_id") REFERENCES "public"."lists"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_invitations_fk" FOREIGN KEY ("invitations_id") REFERENCES "public"."invitations"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_tasks_fk" FOREIGN KEY ("tasks_id") REFERENCES "public"."tasks"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_labels_fk" FOREIGN KEY ("labels_id") REFERENCES "public"."labels"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_comments_fk" FOREIGN KEY ("comments_id") REFERENCES "public"."comments"("id") ON DELETE cascade ON UPDATE no action;
@@ -1527,7 +1585,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "footer_nav_items" ADD CONSTRAINT "footer_nav_items_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."footer"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "footer_rels" ADD CONSTRAINT "footer_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."footer"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "footer_rels" ADD CONSTRAINT "footer_rels_pages_fk" FOREIGN KEY ("pages_id") REFERENCES "public"."pages"("id") ON DELETE cascade ON UPDATE no action;
-  ALTER TABLE "organization" ADD CONSTRAINT "organization_logo_id_media_id_fk" FOREIGN KEY ("logo_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
   CREATE INDEX "admins_totp_pending_order_idx" ON "admins_totp_pending" USING btree ("_order");
   CREATE INDEX "admins_totp_pending_parent_id_idx" ON "admins_totp_pending" USING btree ("_parent_id");
   CREATE INDEX "admins_sessions_order_idx" ON "admins_sessions" USING btree ("_order");
@@ -1641,8 +1698,21 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "users_sessions_parent_id_idx" ON "users_sessions" USING btree ("_parent_id");
   CREATE UNIQUE INDEX "users_mobile_idx" ON "users" USING btree ("mobile");
   CREATE INDEX "users_avatar_idx" ON "users" USING btree ("avatar_id");
+  CREATE INDEX "users_active_workspace_idx" ON "users" USING btree ("active_workspace_id");
   CREATE INDEX "users_updated_at_idx" ON "users" USING btree ("updated_at");
   CREATE INDEX "users_created_at_idx" ON "users" USING btree ("created_at");
+  CREATE INDEX "users_rels_order_idx" ON "users_rels" USING btree ("order");
+  CREATE INDEX "users_rels_parent_idx" ON "users_rels" USING btree ("parent_id");
+  CREATE INDEX "users_rels_path_idx" ON "users_rels" USING btree ("path");
+  CREATE INDEX "users_rels_projects_id_idx" ON "users_rels" USING btree ("projects_id");
+  CREATE INDEX "workspaces_members_order_idx" ON "workspaces_members" USING btree ("_order");
+  CREATE INDEX "workspaces_members_parent_id_idx" ON "workspaces_members" USING btree ("_parent_id");
+  CREATE INDEX "workspaces_members_user_idx" ON "workspaces_members" USING btree ("user_id");
+  CREATE INDEX "workspaces_logo_idx" ON "workspaces" USING btree ("logo_id");
+  CREATE INDEX "workspaces_avatar_idx" ON "workspaces" USING btree ("avatar_id");
+  CREATE INDEX "workspaces_owner_idx" ON "workspaces" USING btree ("owner_id");
+  CREATE INDEX "workspaces_updated_at_idx" ON "workspaces" USING btree ("updated_at");
+  CREATE INDEX "workspaces_created_at_idx" ON "workspaces" USING btree ("created_at");
   CREATE INDEX "otp_codes_mobile_idx" ON "otp_codes" USING btree ("mobile");
   CREATE INDEX "otp_codes_expires_at_idx" ON "otp_codes" USING btree ("expires_at");
   CREATE INDEX "otp_codes_invalidated_idx" ON "otp_codes" USING btree ("invalidated");
@@ -1651,22 +1721,30 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "projects_members_order_idx" ON "projects_members" USING btree ("_order");
   CREATE INDEX "projects_members_parent_id_idx" ON "projects_members" USING btree ("_parent_id");
   CREATE INDEX "projects_members_user_idx" ON "projects_members" USING btree ("user_id");
+  CREATE INDEX "projects_workspace_idx" ON "projects" USING btree ("workspace_id");
   CREATE INDEX "projects_avatar_idx" ON "projects" USING btree ("avatar_id");
+  CREATE INDEX "projects_created_by_idx" ON "projects" USING btree ("created_by_id");
   CREATE INDEX "projects_archived_idx" ON "projects" USING btree ("archived");
+  CREATE INDEX "projects_trashed_at_idx" ON "projects" USING btree ("trashed_at");
+  CREATE INDEX "projects_trashed_by_idx" ON "projects" USING btree ("trashed_by_id");
   CREATE INDEX "projects_updated_at_idx" ON "projects" USING btree ("updated_at");
   CREATE INDEX "projects_created_at_idx" ON "projects" USING btree ("created_at");
-  CREATE INDEX "lists_project_idx" ON "lists" USING btree ("project_id");
-  CREATE INDEX "lists_order_idx" ON "lists" USING btree ("order");
-  CREATE INDEX "lists_updated_at_idx" ON "lists" USING btree ("updated_at");
-  CREATE INDEX "lists_created_at_idx" ON "lists" USING btree ("created_at");
+  CREATE INDEX "invitations_workspace_idx" ON "invitations" USING btree ("workspace_id");
+  CREATE INDEX "invitations_project_idx" ON "invitations" USING btree ("project_id");
+  CREATE INDEX "invitations_user_idx" ON "invitations" USING btree ("user_id");
+  CREATE INDEX "invitations_invited_by_idx" ON "invitations" USING btree ("invited_by_id");
+  CREATE INDEX "invitations_status_idx" ON "invitations" USING btree ("status");
+  CREATE INDEX "invitations_updated_at_idx" ON "invitations" USING btree ("updated_at");
+  CREATE INDEX "invitations_created_at_idx" ON "invitations" USING btree ("created_at");
   CREATE INDEX "tasks_checklists_items_order_idx" ON "tasks_checklists_items" USING btree ("_order");
   CREATE INDEX "tasks_checklists_items_parent_id_idx" ON "tasks_checklists_items" USING btree ("_parent_id");
   CREATE INDEX "tasks_checklists_items_done_by_idx" ON "tasks_checklists_items" USING btree ("done_by_id");
   CREATE INDEX "tasks_checklists_order_idx" ON "tasks_checklists" USING btree ("_order");
   CREATE INDEX "tasks_checklists_parent_id_idx" ON "tasks_checklists" USING btree ("_parent_id");
   CREATE INDEX "tasks_project_idx" ON "tasks" USING btree ("project_id");
-  CREATE INDEX "tasks_list_idx" ON "tasks" USING btree ("list_id");
+  CREATE INDEX "tasks_status_idx" ON "tasks" USING btree ("status");
   CREATE INDEX "tasks_due_date_idx" ON "tasks" USING btree ("due_date");
+  CREATE INDEX "tasks_approved_idx" ON "tasks" USING btree ("approved");
   CREATE INDEX "tasks_completed_idx" ON "tasks" USING btree ("completed");
   CREATE INDEX "tasks_completed_by_idx" ON "tasks" USING btree ("completed_by_id");
   CREATE INDEX "tasks_order_idx" ON "tasks" USING btree ("order");
@@ -1681,8 +1759,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "tasks_rels_media_id_idx" ON "tasks_rels" USING btree ("media_id");
   CREATE INDEX "tasks_rels_users_id_idx" ON "tasks_rels" USING btree ("users_id");
   CREATE INDEX "labels_project_idx" ON "labels" USING btree ("project_id");
+  CREATE INDEX "labels_created_by_idx" ON "labels" USING btree ("created_by_id");
   CREATE INDEX "labels_updated_at_idx" ON "labels" USING btree ("updated_at");
   CREATE INDEX "labels_created_at_idx" ON "labels" USING btree ("created_at");
+  CREATE UNIQUE INDEX "project_nameKey_idx" ON "labels" USING btree ("project_id","name_key");
   CREATE INDEX "comments_task_idx" ON "comments" USING btree ("task_id");
   CREATE INDEX "comments_project_idx" ON "comments" USING btree ("project_id");
   CREATE INDEX "comments_author_idx" ON "comments" USING btree ("author_id");
@@ -1909,9 +1989,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_locked_documents_rels_categories_id_idx" ON "payload_locked_documents_rels" USING btree ("categories_id");
   CREATE INDEX "payload_locked_documents_rels_media_id_idx" ON "payload_locked_documents_rels" USING btree ("media_id");
   CREATE INDEX "payload_locked_documents_rels_users_id_idx" ON "payload_locked_documents_rels" USING btree ("users_id");
+  CREATE INDEX "payload_locked_documents_rels_workspaces_id_idx" ON "payload_locked_documents_rels" USING btree ("workspaces_id");
   CREATE INDEX "payload_locked_documents_rels_otp_codes_id_idx" ON "payload_locked_documents_rels" USING btree ("otp_codes_id");
   CREATE INDEX "payload_locked_documents_rels_projects_id_idx" ON "payload_locked_documents_rels" USING btree ("projects_id");
-  CREATE INDEX "payload_locked_documents_rels_lists_id_idx" ON "payload_locked_documents_rels" USING btree ("lists_id");
+  CREATE INDEX "payload_locked_documents_rels_invitations_id_idx" ON "payload_locked_documents_rels" USING btree ("invitations_id");
   CREATE INDEX "payload_locked_documents_rels_tasks_id_idx" ON "payload_locked_documents_rels" USING btree ("tasks_id");
   CREATE INDEX "payload_locked_documents_rels_labels_id_idx" ON "payload_locked_documents_rels" USING btree ("labels_id");
   CREATE INDEX "payload_locked_documents_rels_comments_id_idx" ON "payload_locked_documents_rels" USING btree ("comments_id");
@@ -1952,8 +2033,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "footer_rels_order_idx" ON "footer_rels" USING btree ("order");
   CREATE INDEX "footer_rels_parent_idx" ON "footer_rels" USING btree ("parent_id");
   CREATE INDEX "footer_rels_path_idx" ON "footer_rels" USING btree ("path");
-  CREATE INDEX "footer_rels_pages_id_idx" ON "footer_rels" USING btree ("pages_id");
-  CREATE INDEX "organization_logo_idx" ON "organization" USING btree ("logo_id");`)
+  CREATE INDEX "footer_rels_pages_id_idx" ON "footer_rels" USING btree ("pages_id");`)
 }
 
 export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
@@ -1992,10 +2072,13 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TABLE "media" CASCADE;
   DROP TABLE "users_sessions" CASCADE;
   DROP TABLE "users" CASCADE;
+  DROP TABLE "users_rels" CASCADE;
+  DROP TABLE "workspaces_members" CASCADE;
+  DROP TABLE "workspaces" CASCADE;
   DROP TABLE "otp_codes" CASCADE;
   DROP TABLE "projects_members" CASCADE;
   DROP TABLE "projects" CASCADE;
-  DROP TABLE "lists" CASCADE;
+  DROP TABLE "invitations" CASCADE;
   DROP TABLE "tasks_checklists_items" CASCADE;
   DROP TABLE "tasks_checklists" CASCADE;
   DROP TABLE "tasks" CASCADE;
@@ -2068,7 +2151,7 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TABLE "footer_nav_items" CASCADE;
   DROP TABLE "footer" CASCADE;
   DROP TABLE "footer_rels" CASCADE;
-  DROP TABLE "organization" CASCADE;
+  DROP TABLE "app_settings" CASCADE;
   DROP TYPE "public"."enum_admins_role";
   DROP TYPE "public"."enum_pages_hero_links_link_type";
   DROP TYPE "public"."enum_pages_hero_links_link_appearance";
@@ -2099,10 +2182,14 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TYPE "public"."enum__pages_v_version_hero_type";
   DROP TYPE "public"."enum__pages_v_version_status";
   DROP TYPE "public"."enum_users_locale";
-  DROP TYPE "public"."enum_users_org_role";
+  DROP TYPE "public"."enum_users_plan";
   DROP TYPE "public"."enum_users_kind";
+  DROP TYPE "public"."enum_workspaces_members_role";
   DROP TYPE "public"."enum_otp_codes_purpose";
   DROP TYPE "public"."enum_projects_members_role";
+  DROP TYPE "public"."enum_invitations_project_role";
+  DROP TYPE "public"."enum_invitations_status";
+  DROP TYPE "public"."enum_tasks_status";
   DROP TYPE "public"."enum_tasks_priority";
   DROP TYPE "public"."enum_activities_entity_type";
   DROP TYPE "public"."enum_activities_action";
@@ -2135,5 +2222,5 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TYPE "public"."enum_transactions_currency";
   DROP TYPE "public"."enum_header_nav_items_link_type";
   DROP TYPE "public"."enum_footer_nav_items_link_type";
-  DROP TYPE "public"."enum_organization_default_locale";`)
+  DROP TYPE "public"."enum_app_settings_default_locale";`)
 }

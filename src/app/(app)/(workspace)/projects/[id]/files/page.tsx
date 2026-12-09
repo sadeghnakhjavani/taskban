@@ -4,10 +4,12 @@ import type { Metadata } from 'next'
 import React from 'react'
 
 import { FileBadge } from '@/components/board/fileKind'
+import { relId, sameId } from '@/access/taskban/roles'
 import { formatNumber } from '@/lib/i18n/messages'
 import type { Media } from '@/payload-types'
 
 import { loadProject } from '../project'
+import { FileActions } from './FileActions'
 
 export const metadata: Metadata = { title: 'Project files' }
 
@@ -23,30 +25,34 @@ const sizeOf = (bytes: number, locale: 'en' | 'fa') => {
 }
 
 /**
- * Every file attached to the project's cards, newest first, to look at and download. The task
- * query runs as the viewer, so only cards they can read contribute files.
+ * Every file attached to the project's cards, newest first, to look at and download. The card's
+ * creator, its assignees and project admins may also rename or delete a file.
  */
 export default async function ProjectFilesPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id, locale, payload, t, user } = await loadProject((await params).id)
+  const { id, locale, payload, role, t, user } = await loadProject((await params).id)
 
   const tasks = await payload.find({
     collection: 'tasks',
     depth: 1,
     overrideAccess: false,
     pagination: false,
-    select: { attachmentNames: true, attachments: true, title: true },
+    select: { assignees: true, attachmentNames: true, attachments: true, createdBy: true, title: true },
     user,
     where: { project: { equals: id } },
   })
 
   const seen = new Set<number>()
-  const files: { file: Media; name?: string; task: string; taskId: number }[] = []
+  const files: { file: Media; manage: boolean; name?: string; task: string; taskId: number }[] = []
   for (const task of tasks.docs) {
     const names = (task.attachmentNames ?? {}) as Record<string, string>
+    const manage =
+      role === 'admin' ||
+      sameId(task.createdBy, user.id) ||
+      (task.assignees ?? []).some((a) => String(relId(a)) === String(user.id))
     for (const file of task.attachments ?? []) {
       if (typeof file !== 'object' || !file?.url || seen.has(file.id)) continue
       seen.add(file.id)
-      files.push({ file, name: names[String(file.id)], task: task.title, taskId: task.id })
+      files.push({ file, manage, name: names[String(file.id)], task: task.title, taskId: task.id })
     }
   }
   files.sort((a, b) => Date.parse(b.file.createdAt) - Date.parse(a.file.createdAt))
@@ -70,7 +76,7 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
         {t('project.files.title')} · {formatNumber(files.length, locale)}
       </h2>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
-        {files.map(({ file, name: given, task, taskId }) => {
+        {files.map(({ file, manage, name: given, task, taskId }) => {
           const mime = file.mimeType ?? ''
           const name = given || (file.filename ?? file.alt)
           const preview = mime.startsWith('image/') ? (file.thumbnailURL ?? file.url) : null
@@ -114,6 +120,7 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
                     {t('project.files.openCard')}
                   </Link>
                 </div>
+                {manage && <FileActions className={action} fileId={file.id} name={name} taskId={taskId} />}
               </div>
             </li>
           )

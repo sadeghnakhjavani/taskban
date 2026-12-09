@@ -4,6 +4,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowLeftRight,
+  BadgeCheck,
   CalendarClock,
   CircleCheck,
   CircleDot,
@@ -18,6 +19,7 @@ import {
   Tag,
   TextAlignStart,
   UserRound,
+  UserRoundCheck,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -38,16 +40,28 @@ import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import { dueLabel } from './DuePicker'
-import { LabelIcon, ListIcon, ProjectIcon } from './entityIcons'
+import { LabelIcon, ProjectIcon } from './entityIcons'
 import { PriorityBadge } from './PriorityBadge'
 import { PRIORITY_LABEL } from './priority'
+import { STATUS_COLOR, STATUS_LABEL, type TaskStatus } from './status'
 
 const colorOf = (color?: null | string) =>
   color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : 'var(--primary)'
 
-/** A label, list or project as a small coloured pill; struck through when deleted since. */
+/** A board status as a small coloured pill. */
+const StatusPill: React.FC<{ status: TaskStatus }> = ({ status }) => {
+  const { t } = useI18n()
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold">
+      <CircleDot aria-hidden className="size-3.5 shrink-0" style={{ color: STATUS_COLOR[status] }} />
+      {t(STATUS_LABEL[status])}
+    </span>
+  )
+}
+
+/** A label or project as a small coloured pill; struck through when deleted since. */
 const Pill: React.FC<{
-  icon?: typeof ListIcon
+  icon?: typeof ProjectIcon
   item: HistoryRef | null
   removed?: boolean
 }> = ({ icon: Icon, item, removed }) => {
@@ -233,12 +247,41 @@ const Change: React.FC<{ change: HistoryChange }> = ({ change }) => {
           />
         </Row>
       )
-    case 'list':
+    case 'status':
       return (
-        <Row icon={ArrowLeftRight} label="history.list">
-          <Pill icon={ListIcon} item={change.from} />
+        <Row icon={ArrowLeftRight} label="history.stage">
+          <StatusPill status={change.from} />
           <Arrow />
-          <Pill icon={ListIcon} item={change.to} />
+          <StatusPill status={change.to} />
+        </Row>
+      )
+    case 'approvers':
+    case 'approvals':
+      return (
+        <Row
+          icon={change.type === 'approvers' ? UserRoundCheck : BadgeCheck}
+          label={change.type === 'approvers' ? 'history.approvers' : 'history.approvals'}
+        >
+          <AddedRemoved
+            added={change.added}
+            removed={change.removed}
+            render={(p, removed) => <Person person={p} removed={removed} />}
+          />
+        </Row>
+      )
+    case 'approved':
+      return (
+        <Row icon={BadgeCheck} label="history.status">
+          <span
+            className={cn(
+              'rounded-md px-1.5 py-0.5 text-xs font-semibold',
+              change.to
+                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                : 'bg-muted text-foreground/80',
+            )}
+          >
+            {t(change.to ? 'history.approved' : 'history.unapproved')}
+          </span>
         </Row>
       )
     case 'project':

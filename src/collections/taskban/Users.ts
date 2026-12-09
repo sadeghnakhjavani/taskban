@@ -1,70 +1,55 @@
-import { APIError, type CollectionConfig, type Endpoint, type FieldHook } from 'payload'
+import { APIError, type CollectionAfterChangeHook, type CollectionConfig, type FieldHook } from 'payload'
 
-import { coMemberIds } from '@/access/taskban/projectAccess'
-import { isOrgAdmin, isOrgMember, isOrgOwner, isPanelUser, isUser, userId } from '@/access/taskban/roles'
-import { firstUserIsOwner } from '@/hooks/taskban/firstUserIsOwner'
+import { colleagueIds } from '@/access/taskban/projectAccess'
+import { isPanelUser, isUser, relId, userId } from '@/access/taskban/roles'
+import { roleInWorkspace } from '@/access/taskban/workspaceAccess'
 import { userOtpStrategy } from '@/lib/auth/userSession'
 import { normalizeIranMobile } from '@/lib/mobile/normalize'
 
 const normalizeMobileHook: FieldHook = ({ value }) => (value ? (normalizeIranMobile(value) ?? value) : value)
 
-/** POST /api/users/transfer-ownership  { to: memberId } — only the current owner (or a panel admin). */
-const transferOwnership: Endpoint = {
-  path: '/transfer-ownership',
-  method: 'post',
-  handler: async (req) => {
-    if (!isOrgOwner(req.user)) throw new APIError('Forbidden', 403)
-    const body = req.json ? await req.json() : {}
-    const to = body?.to
-    if (!to) throw new APIError('`to` is required', 400)
+const WORKSPACE_NAME = { en: 'My workspace', fa: 'میز کار من' } as const
 
-    const target = await req.payload.findByID({
-      collection: 'users',
-      id: to,
-      overrideAccess: true,
-      req,
-    })
-    if (!target || target.active === false || target.kind === 'bot' || target.orgRole === 'guest') {
-      throw new APIError('Target must be an active human member', 400)
-    }
+/**
+ * Every person gets a workspace of their own on sign-up (free plan: one project in it), and it
+ * becomes their active workspace. Bots and seeded staff (`skipPersonalWorkspace`) don't.
+ */
+const personalWorkspace: CollectionAfterChangeHook = async ({ context, doc, operation, req }) => {
+  if (operation !== 'create' || doc.kind === 'bot' || context?.skipPersonalWorkspace) return doc
+  const ws = await req.payload.create({
+    collection: 'workspaces',
+    data: { members: [], name: WORKSPACE_NAME[doc.locale === 'en' ? 'en' : 'fa'], owner: doc.id },
+    overrideAccess: true,
+    context: { personalWorkspace: true },
+    req,
+  })
+  return req.payload.update({
+    collection: 'users',
+    id: doc.id,
+    data: { activeWorkspace: ws.id },
+    overrideAccess: true,
+    context: { skipActivity: true },
+    req,
+  })
+}
 
-    const { docs: owners } = await req.payload.find({
-      collection: 'users',
-      where: { orgRole: { equals: 'owner' } },
-      overrideAccess: true,
-      pagination: false,
-      depth: 0,
-      req,
-    })
-    const context = { ownershipTransfer: true }
-    for (const owner of owners) {
-      if (String(owner.id) === String(target.id)) continue
-      await req.payload.update({
-        collection: 'users',
-        id: owner.id,
-        data: { orgRole: 'admin' },
-        overrideAccess: true,
-        context,
-        req,
-      })
-    }
-    await req.payload.update({
-      collection: 'users',
-      id: target.id,
-      data: { orgRole: 'owner' },
-      overrideAccess: true,
-      context,
-      req,
-    })
-    return Response.json({ ok: true, owner: target.id })
-  },
+/** The active workspace must be one the person belongs to. */
+const activeWorkspaceIsOwn: FieldHook = async ({ originalDoc, req, value }) => {
+  const id = relId(value)
+  if (id === null || !req.user || isPanelUser(req.user)) return value
+  if (String(id) === String(relId(originalDoc?.activeWorkspace))) return value
+  const ws = await req.payload
+    .findByID({ collection: 'workspaces', id, depth: 0, overrideAccess: true, req, select: { members: true, owner: true } })
+    .catch(() => null)
+  if (!ws || !roleInWorkspace(ws, originalDoc?.id)) throw new APIError('Not a member of this workspace.', 403)
+  return value
 }
 
 /**
- * TaskBan users (the organization's people), as Shopedia's `users`: mobile + one-time code only
- * (`/api/auth/otp/*`, `userOtpStrategy`), no password, never the admin panel. Anyone may register
- * with a first code: they start as a free-plan `guest` and see only projects they are invited to
- * (`POST /api/projects/:id/invite`). Org owners/admins create staff accounts directly.
+ * TaskBan users, as Shopedia's `users`: mobile + one-time code only (`/api/auth/otp/*`,
+ * `userOtpStrategy`), no password, never the admin panel. Anyone may register with a first code:
+ * they start on the free plan with a workspace of their own, and join other workspaces by
+ * invitation (`POST /api/invitations/send`, accepted by the invitee).
  * Also the e-commerce plugin's customers collection (the template shop stays for now).
  */
 export const Users: CollectionConfig = {
@@ -72,7 +57,7 @@ export const Users: CollectionConfig = {
   admin: {
     group: 'TaskBan',
     useAsTitle: 'name',
-    defaultColumns: ['name', 'mobile', 'orgRole', 'kind', 'active', 'lastLoginAt'],
+    defaultColumns: ['name', 'mobile', 'plan', 'kind', 'active', 'lastLoginAt'],
   },
   auth: {
     disableLocalStrategy: true,
@@ -81,38 +66,62 @@ export const Users: CollectionConfig = {
   access: {
     // Users never use the admin panel (admin.user is `admins`).
     admin: () => false,
-    // Org owners/admins see everyone (to manage them). Staff see staff plus people they share a
-    // project with; a guest sees only the latter. Self-registered strangers stay invisible.
+    // People see the people they work with (`colleagueIds`): their workspaces' members and their
+    // project co-members. Strangers stay invisible; the panel sees everyone.
     read: async ({ req }) => {
-      if (isOrgAdmin(req.user)) return true
+      if (isPanelUser(req.user)) return true
       if (!isUser(req.user)) return false
-      const together = { id: { in: await coMemberIds(req) } }
-      return isOrgMember(req.user) ? { or: [{ orgRole: { not_equals: 'guest' } }, together] } : together
+      return { id: { in: await colleagueIds(req) } }
     },
-    create: ({ req: { user } }) => isOrgAdmin(user),
+    // Accounts come from a first sign-in code or an invitation (by mobile), or from the panel.
+    create: ({ req: { user } }) => isPanelUser(user),
     update: ({ req: { user } }) => {
-      if (isOrgAdmin(user)) return true
+      if (isPanelUser(user)) return true
       const id = userId(user)
       return id ? { id: { equals: id } } : false
     },
-    delete: ({ req: { user } }) => isOrgAdmin(user),
+    delete: ({ req: { user } }) => isPanelUser(user),
     unlock: ({ req: { user } }) => isPanelUser(user),
   },
-  endpoints: [transferOwnership],
   hooks: {
-    beforeChange: [firstUserIsOwner],
+    beforeChange: [
+      ({ context, data, operation }) => {
+        // Self-registered (and invited) people start on the free plan.
+        if (operation === 'create' && context?.selfRegistration) data.plan = 'free'
+        return data
+      },
+    ],
+    afterChange: [personalWorkspace],
+    // A workspace owner can't be deleted while their workspace has anyone or anything else in it;
+    // their empty workspaces go with them.
     beforeDelete: [
       async ({ id, req }) => {
-        const doc = await req.payload.findByID({
-          collection: 'users',
-          id,
+        const { docs } = await req.payload.find({
+          collection: 'workspaces',
+          where: { owner: { equals: id } },
           overrideAccess: true,
+          pagination: false,
           depth: 0,
+          select: { members: true },
           req,
         })
-        if (doc?.orgRole === 'owner') {
-          throw new APIError('Transfer ownership before deleting the owner.', 403)
+        for (const ws of docs) {
+          const { totalDocs } = await req.payload.count({
+            collection: 'projects',
+            where: { workspace: { equals: ws.id } },
+            overrideAccess: true,
+            req,
+          })
+          if (totalDocs || (ws.members ?? []).length)
+            throw new APIError('Transfer workspace ownership before deleting the owner.', 403)
         }
+        if (docs.length)
+          await req.payload.delete({
+            collection: 'workspaces',
+            where: { id: { in: docs.map((ws) => ws.id) } },
+            overrideAccess: true,
+            req,
+          })
       },
     ],
   },
@@ -128,8 +137,8 @@ export const Users: CollectionConfig = {
         (typeof value === 'string' && normalizeIranMobile(value) === value) ||
         'شماره موبایل معتبر نیست.',
       access: {
-        // The sign-in identity: only org admins change it.
-        update: ({ req: { user } }) => isOrgAdmin(user),
+        // The sign-in identity: only the panel changes it.
+        update: ({ req: { user } }) => isPanelUser(user),
       },
       admin: {
         description: { en: 'Canonical format: +989121234567', fa: 'فرمت استاندارد: +989121234567' },
@@ -163,19 +172,25 @@ export const Users: CollectionConfig = {
       ],
     },
     {
-      name: 'orgRole',
+      // The workspace the app shows (switcher under the logo). Falls back to the first one.
+      name: 'activeWorkspace',
+      type: 'relationship',
+      relationTo: 'workspaces',
+      hooks: { beforeValidate: [activeWorkspaceIsOwn] },
+      admin: { position: 'sidebar' },
+    },
+    {
+      name: 'plan',
       type: 'select',
-      required: true,
-      defaultValue: 'member',
+      defaultValue: 'free',
       options: [
-        { label: 'Owner', value: 'owner' },
-        { label: 'Admin', value: 'admin' },
-        { label: 'Member', value: 'member' },
-        { label: 'Guest (free plan)', value: 'guest' },
+        { label: 'Free', value: 'free' },
+        { label: 'Pro', value: 'pro' },
       ],
+      admin: { position: 'sidebar' },
       access: {
-        create: ({ req: { user } }) => isOrgAdmin(user),
-        update: ({ req: { user } }) => isOrgAdmin(user),
+        create: ({ req: { user } }) => isPanelUser(user),
+        update: ({ req: { user } }) => isPanelUser(user),
       },
     },
     {
@@ -189,8 +204,8 @@ export const Users: CollectionConfig = {
       ],
       admin: { description: 'Bots (MCP agents) never sign in with a code.' },
       access: {
-        create: ({ req: { user } }) => isOrgAdmin(user),
-        update: ({ req: { user } }) => isOrgAdmin(user),
+        create: ({ req: { user } }) => isPanelUser(user),
+        update: ({ req: { user } }) => isPanelUser(user),
       },
     },
     {
@@ -199,8 +214,8 @@ export const Users: CollectionConfig = {
       defaultValue: true,
       admin: { description: 'Off: no new code and every session stops working.' },
       access: {
-        create: ({ req: { user } }) => isOrgAdmin(user),
-        update: ({ req: { user } }) => isOrgAdmin(user),
+        create: ({ req: { user } }) => isPanelUser(user),
+        update: ({ req: { user } }) => isPanelUser(user),
       },
     },
     {

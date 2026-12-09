@@ -22,7 +22,7 @@ export const sharesField: Field = {
   ],
 }
 
-/** Private notes; visible to owner + shares. Monitoring shows counts only. */
+/** Private notes; visible to owner + shares. The radar shows counts only. */
 export const Notes: CollectionConfig = {
   slug: 'notes',
   admin: { group: 'TaskBan', useAsTitle: 'title', defaultColumns: ['title', 'owner', 'pinned', 'updatedAt'] },

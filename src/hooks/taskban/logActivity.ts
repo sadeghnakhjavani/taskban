@@ -57,7 +57,7 @@ const write = async (
   })
 }
 
-/** Activity log — the base of monitoring reports. */
+/** Activity log — the base of the radar. */
 export const logActivityAfterChange =
   (entityType: string): CollectionAfterChangeHook =>
   async ({ doc, previousDoc, operation, req, context }) => {

@@ -32,17 +32,17 @@ describe('auth: users (OTP) and admins (password + TOTP)', () => {
     payload = await getPayload({ config: await config })
     req = await createLocalReq({}, payload)
     for (const mobile of [MOBILE, INACTIVE, UNKNOWN]) {
-      await payload.delete({ collection: 'users', where: { mobile: { equals: mobile } }, overrideAccess: true, context: { ownershipTransfer: true } })
+      await payload.delete({ collection: 'users', where: { mobile: { equals: mobile } }, overrideAccess: true })
     }
     await payload.delete({ collection: 'admins', where: { email: { equals: ADMIN_EMAIL } }, overrideAccess: true })
     user = await payload.create({
       collection: 'users',
-      data: { mobile: '09350000001', name: 'OTP User', orgRole: 'member', kind: 'human' },
+      data: { mobile: '09350000001', name: 'OTP User', kind: 'human' },
       overrideAccess: true,
     })
     await payload.create({
       collection: 'users',
-      data: { mobile: INACTIVE, name: 'Inactive', orgRole: 'member', kind: 'human', active: false },
+      data: { mobile: INACTIVE, name: 'Inactive', kind: 'human', active: false },
       overrideAccess: true,
     })
   })
@@ -63,7 +63,7 @@ describe('auth: users (OTP) and admins (password + TOTP)', () => {
     expect(peekMockOtp(INACTIVE)).toBeUndefined()
   })
 
-  it('self-registration: a new number gets a code and its first sign-in creates a free-plan guest', async () => {
+  it('self-registration: a new number gets a code and its first sign-in creates a free-plan account', async () => {
     const res = await requestOtp(req, { ip: null, mobile: UNKNOWN })
     expect(res.ok && res.sent).toBe(true)
     // Requesting alone creates nothing.
@@ -73,7 +73,9 @@ describe('auth: users (OTP) and admins (password + TOTP)', () => {
     expect(verified.ok).toBe(true)
     const created = verified.ok ? verified.user : null
     expect(created?.mobile).toBe(UNKNOWN)
-    expect(created?.orgRole).toBe('guest')
+    // A free-plan account with a workspace of its own.
+    expect(created?.plan).toBe('free')
+    expect(created?.activeWorkspace).toBeTruthy()
     expect(created?.name ?? null).toBeNull()
 
     // Signing in again reuses the account.

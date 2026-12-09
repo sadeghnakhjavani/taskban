@@ -9,7 +9,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 import { adminOnly } from '@/access/adminOnly'
-import { canUseWorkspace } from '@/access/taskban/projectAccess'
+import { canUseApp } from '@/access/taskban/projectAccess'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -20,8 +20,8 @@ export const Media: CollectionConfig = {
   },
   slug: 'media',
   access: {
-    // TaskBan users upload attachments/avatars (free-plan guests only once in a project).
-    create: async (args) => Boolean(adminOnly(args)) || (await canUseWorkspace(args.req)),
+    // TaskBan users upload attachments/avatars (and workspace logos).
+    create: async (args) => Boolean(adminOnly(args)) || canUseApp(args.req),
     delete: adminOnly,
     read: () => true,
     update: adminOnly,

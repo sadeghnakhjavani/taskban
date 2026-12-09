@@ -1,6 +1,6 @@
 import type { Access, PayloadRequest, Where } from 'payload'
 
-import { canUseWorkspace } from './projectAccess'
+import { canUseApp } from './projectAccess'
 import { isPanelUser, userId, relId } from './roles'
 
 type SharedCollection = 'notes' | 'mindmaps'
@@ -62,5 +62,5 @@ export const ownerOnly: Access = ({ req }) => {
   return uid ? { owner: { equals: uid } } : false
 }
 
-/** Free-plan guests can't create until invited to a project (`canUseWorkspace`). */
-export const userCreate: Access = ({ req }) => canUseWorkspace(req)
+/** Notes and mind maps are personal: any active user has their own, in no workspace. */
+export const userCreate: Access = ({ req }) => canUseApp(req)

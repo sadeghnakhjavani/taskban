@@ -20,7 +20,7 @@ export const Activities: CollectionConfig = {
       name: 'entityType',
       type: 'select',
       required: true,
-      options: ['task', 'list', 'comment', 'project'].map((v) => ({ label: v, value: v })),
+      options: ['task', 'comment', 'project'].map((v) => ({ label: v, value: v })),
     },
     { name: 'entityId', type: 'text', required: true, index: true },
     {

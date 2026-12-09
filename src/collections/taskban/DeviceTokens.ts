@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { workspaceCreate } from '@/access/taskban/projectAccess'
+import { userCreate } from '@/access/taskban/projectAccess'
 import { isPanelUser, userId } from '@/access/taskban/roles'
 
 const ownOnly = ({ req }: { req: { user: Parameters<typeof userId>[0] } }) => {
@@ -14,7 +14,7 @@ export const DeviceTokens: CollectionConfig = {
   admin: { group: 'TaskBan', defaultColumns: ['user', 'provider', 'platform', 'updatedAt'] },
   access: {
     read: ownOnly,
-    create: workspaceCreate,
+    create: userCreate,
     update: ownOnly,
     delete: ownOnly,
   },

@@ -22,7 +22,7 @@ import { AdminTotpDevices } from '@/collections/AdminTotpDevices'
 import { taskbanCollections } from '@/collections/taskban'
 import { Footer } from '@/globals/Footer'
 import { Header } from '@/globals/Header'
-import { Organization } from '@/globals/Organization'
+import { AppSettings } from '@/globals/AppSettings'
 import { authEndpoints } from '@/endpoints/auth'
 import { plugins } from './plugins'
 
@@ -93,7 +93,7 @@ export default buildConfig({
   }),
   //email: nodemailerAdapter(),
   endpoints: authEndpoints,
-  globals: [Header, Footer, Organization],
+  globals: [Header, Footer, AppSettings],
   plugins,
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

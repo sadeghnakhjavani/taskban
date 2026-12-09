@@ -1,8 +1,15 @@
 import type { PayloadRequest } from 'payload'
 
-/** `guest` = free plan: registered alone, sees only projects they were invited to. */
-export type OrgRole = 'owner' | 'admin' | 'member' | 'guest'
-export type ProjectRole = 'admin' | 'member' | 'viewer'
+/**
+ * Role inside one workspace (محیط کار). The `owner` runs it (creates/deletes projects, invites,
+ * approves invitations, is admin of every project). A `workspace_member` is only a membership:
+ * they see the projects they were added to and nothing else.
+ */
+export type WorkspaceRole = 'owner' | 'workspace_member'
+/** Role inside one project: `admin` runs the project (not create/delete it); members do the work. */
+export type ProjectRole = 'admin' | 'project_member'
+
+export const PROJECT_ROLES: readonly ProjectRole[] = ['admin', 'project_member']
 
 type AnyUser = PayloadRequest['user']
 
@@ -16,24 +23,12 @@ export const isUser = (user: AnyUser): boolean =>
 export const userId = (user: AnyUser): number | string | null =>
   isUser(user) ? (user!.id as number | string) : null
 
-export const orgRole = (user: AnyUser): OrgRole | null =>
-  isUser(user) ? (((user as { orgRole?: OrgRole }).orgRole ?? 'member') as OrgRole) : null
+/** Free plan (self-registered people): limits in `FREE_PLAN`. */
+export const isFreePlan = (user: AnyUser): boolean =>
+  isUser(user) && ((user as { plan?: string }).plan ?? 'free') === 'free'
 
-/** Org owner/admin (users), or a panel admin. */
-export const isOrgAdmin = (user: AnyUser): boolean => {
-  if (isPanelUser(user)) return true
-  const role = orgRole(user)
-  return role === 'owner' || role === 'admin'
-}
-
-/** Org staff (owner/admin/member): not a free-plan `guest`. */
-export const isOrgMember = (user: AnyUser): boolean => {
-  const role = orgRole(user)
-  return role !== null && role !== 'guest'
-}
-
-export const isOrgOwner = (user: AnyUser): boolean =>
-  isPanelUser(user) || orgRole(user) === 'owner'
+/** Only the owner runs the whole workspace. */
+export const isWorkspaceOwner = (role: null | WorkspaceRole | undefined): boolean => role === 'owner'
 
 /** Extract an id from a relationship value (id or populated doc). */
 export const relId = (value: unknown): number | string | null => {

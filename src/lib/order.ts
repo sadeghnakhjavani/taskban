@@ -14,7 +14,7 @@ export const byOrder = <T extends { order?: null | string }>(a: T, b: T) => {
 /** A key after every existing one in `where` (append to the end). */
 export const orderAfterLast = async (
   req: PayloadRequest,
-  collection: Extract<CollectionSlug, 'lists' | 'tasks'>,
+  collection: Extract<CollectionSlug, 'tasks'>,
   where: Where,
 ) => {
   const { docs } = await req.payload.find({

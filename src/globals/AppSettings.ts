@@ -1,18 +1,18 @@
 import type { GlobalConfig } from 'payload'
 
-import { canUseWorkspace } from '@/access/taskban/projectAccess'
-import { isOrgOwner } from '@/access/taskban/roles'
+import { canUseApp } from '@/access/taskban/projectAccess'
+import { isPanelUser } from '@/access/taskban/roles'
 
-export const Organization: GlobalConfig = {
-  slug: 'organization',
+/** App-wide settings, managed from the panel. Names and logos belong to each workspace. */
+export const AppSettings: GlobalConfig = {
+  slug: 'app-settings',
+  label: { en: 'App settings', fa: 'تنظیمات برنامه' },
   admin: { group: 'TaskBan' },
   access: {
-    read: ({ req }) => canUseWorkspace(req),
-    update: ({ req }) => isOrgOwner(req.user),
+    read: ({ req }) => canUseApp(req),
+    update: ({ req }) => isPanelUser(req.user),
   },
   fields: [
-    { name: 'name', type: 'text', required: true, defaultValue: 'TaskBan' },
-    { name: 'logo', type: 'upload', relationTo: 'media' },
     {
       name: 'defaultLocale',
       type: 'select',

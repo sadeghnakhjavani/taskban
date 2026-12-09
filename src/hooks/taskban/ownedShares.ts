@@ -1,10 +1,10 @@
 import { APIError, type CollectionBeforeChangeHook } from 'payload'
 
-import { isOrgMember, isPanelUser, relId, userId, sameId } from '@/access/taskban/roles'
-import { coMemberIds, projectRole } from '@/access/taskban/projectAccess'
+import { isPanelUser, relId, userId, sameId } from '@/access/taskban/roles'
+import { colleagueIds, projectRole } from '@/access/taskban/projectAccess'
 
 /**
- * Notes / mindmaps: owner is the creator (immutable); only the owner changes `shares`;
+ * Notes / mindmaps (personal, outside any workspace): owner is the creator (immutable); only the owner changes `shares`;
  * an optional `project` must be one the owner belongs to.
  */
 export const ownedShares: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
@@ -19,11 +19,17 @@ export const ownedShares: CollectionBeforeChangeHook = async ({ data, operation,
       data.project = originalDoc.project
     }
   }
-  // Free-plan users share only with people they already work with (no reaching strangers by id).
-  if (uid && !isPanelUser(req.user) && !isOrgMember(req.user) && Array.isArray(data.shares) && data.shares.length) {
-    const allowed = new Set(await coMemberIds(req))
-    if (data.shares.some((share: { user?: unknown }) => !allowed.has(String(relId(share?.user)))))
-      throw new APIError('You can share only with people in your projects.', 403)
+  // Newly shared people must be ones you already work with (no reaching strangers by id).
+  const before = new Set(
+    ((originalDoc?.shares ?? []) as Array<{ user?: unknown }>).map((s) => String(relId(s.user))),
+  )
+  const added = Array.isArray(data.shares)
+    ? (data.shares as Array<{ user?: unknown }>).map((s) => String(relId(s?.user))).filter((id) => !before.has(id))
+    : []
+  if (uid && !isPanelUser(req.user) && added.length) {
+    const allowed = new Set(await colleagueIds(req))
+    if (added.some((id) => !allowed.has(id)))
+      throw new APIError('You can share only with people you work with.', 403)
   }
   if (data.project && uid && operation === 'create' && !(await projectRole(req, data.project))) {
     throw new APIError('You are not a member of this project.', 403)

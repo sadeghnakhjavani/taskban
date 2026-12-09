@@ -79,9 +79,10 @@ export interface Config {
     categories: Category;
     media: Media;
     users: User;
+    workspaces: Workspace;
     'otp-codes': OtpCode;
     projects: Project;
-    lists: List;
+    invitations: Invitation;
     tasks: Task;
     labels: Label;
     comments: Comment;
@@ -126,9 +127,10 @@ export interface Config {
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    workspaces: WorkspacesSelect<false> | WorkspacesSelect<true>;
     'otp-codes': OtpCodesSelect<false> | OtpCodesSelect<true>;
     projects: ProjectsSelect<false> | ProjectsSelect<true>;
-    lists: ListsSelect<false> | ListsSelect<true>;
+    invitations: InvitationsSelect<false> | InvitationsSelect<true>;
     tasks: TasksSelect<false> | TasksSelect<true>;
     labels: LabelsSelect<false> | LabelsSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
@@ -160,12 +162,12 @@ export interface Config {
   globals: {
     header: Header;
     footer: Footer;
-    organization: Organization;
+    'app-settings': AppSetting;
   };
   globalsSelect: {
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
-    organization: OrganizationSelect<false> | OrganizationSelect<true>;
+    'app-settings': AppSettingsSelect<false> | AppSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -944,7 +946,8 @@ export interface User {
   birthDate?: string | null;
   pinnedProjects?: (number | Project)[] | null;
   locale?: ('fa' | 'en') | null;
-  orgRole: 'owner' | 'admin' | 'member' | 'guest';
+  activeWorkspace?: (number | null) | Workspace;
+  plan?: ('free' | 'pro') | null;
   /**
    * Bots (MCP agents) never sign in with a code.
    */
@@ -989,6 +992,7 @@ export interface User {
  */
 export interface Project {
   id: number;
+  workspace?: (number | null) | Workspace;
   name: string;
   avatar?: (number | null) | Media;
   /**
@@ -1000,13 +1004,42 @@ export interface Project {
   members?:
     | {
         user: number | User;
-        role: 'admin' | 'member' | 'viewer';
+        role: 'admin' | 'project_member';
         id?: string | null;
       }[]
     | null;
   archived?: boolean | null;
+  trashedAt?: string | null;
+  trashedBy?: (number | null) | User;
   progressDone?: number | null;
   progressTotal?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workspaces".
+ */
+export interface Workspace {
+  id: number;
+  name: string;
+  logo?: (number | null) | Media;
+  avatar?: (number | null) | Media;
+  /**
+   * Hex, e.g. #6366f1
+   */
+  color?: string | null;
+  /**
+   * Changed only by transferring ownership.
+   */
+  owner: number | User;
+  members?:
+    | {
+        user: number | User;
+        role: 'workspace_member';
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1191,19 +1224,19 @@ export interface OtpCode {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "lists".
+ * via the `definition` "invitations".
  */
-export interface List {
+export interface Invitation {
   id: number;
-  project: number | Project;
-  title: string;
-  color?: string | null;
-  icon?: string | null;
-  /**
-   * Fractional index (sort in JS with plain < comparison, not DB collation)
-   */
-  order: string;
-  archived?: boolean | null;
+  workspace: number | Workspace;
+  project?: (number | null) | Project;
+  user: number | User;
+  mobile: string;
+  projectRole?: ('admin' | 'project_member') | null;
+  invitedBy?: (number | null) | User;
+  status: 'pending_owner' | 'pending_invitee' | 'accepted' | 'rejected' | 'cancelled' | 'expired';
+  expiresAt?: string | null;
+  respondedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1214,7 +1247,7 @@ export interface List {
 export interface Task {
   id: number;
   project: number | Project;
-  list: number | List;
+  status: 'todo' | 'doing' | 'done';
   title: string;
   description?: {
     root: {
@@ -1245,6 +1278,9 @@ export interface Task {
   dueDate?: string | null;
   priority?: ('urgent' | 'high' | 'medium' | 'low') | null;
   assignees?: (number | User)[] | null;
+  approvers?: (number | User)[] | null;
+  approvals?: (number | User)[] | null;
+  approved?: boolean | null;
   completed?: boolean | null;
   completedAt?: string | null;
   completedBy?: (number | null) | User;
@@ -1310,7 +1346,7 @@ export interface Activity {
   id: number;
   project: number | Project;
   actor?: (number | null) | User;
-  entityType: 'task' | 'list' | 'comment' | 'project';
+  entityType: 'task' | 'comment' | 'project';
   entityId: string;
   action: 'create' | 'update' | 'delete';
   diff?:
@@ -1500,6 +1536,10 @@ export interface PayloadLockedDocument {
         value: number | User;
       } | null)
     | ({
+        relationTo: 'workspaces';
+        value: number | Workspace;
+      } | null)
+    | ({
         relationTo: 'otp-codes';
         value: number | OtpCode;
       } | null)
@@ -1508,8 +1548,8 @@ export interface PayloadLockedDocument {
         value: number | Project;
       } | null)
     | ({
-        relationTo: 'lists';
-        value: number | List;
+        relationTo: 'invitations';
+        value: number | Invitation;
       } | null)
     | ({
         relationTo: 'tasks';
@@ -1902,7 +1942,8 @@ export interface UsersSelect<T extends boolean = true> {
   birthDate?: T;
   pinnedProjects?: T;
   locale?: T;
-  orgRole?: T;
+  activeWorkspace?: T;
+  plan?: T;
   kind?: T;
   active?: T;
   lastLoginAt?: T;
@@ -1919,6 +1960,26 @@ export interface UsersSelect<T extends boolean = true> {
   orders?: T;
   cart?: T;
   addresses?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workspaces_select".
+ */
+export interface WorkspacesSelect<T extends boolean = true> {
+  name?: T;
+  logo?: T;
+  avatar?: T;
+  color?: T;
+  owner?: T;
+  members?:
+    | T
+    | {
+        user?: T;
+        role?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1942,6 +2003,7 @@ export interface OtpCodesSelect<T extends boolean = true> {
  * via the `definition` "projects_select".
  */
 export interface ProjectsSelect<T extends boolean = true> {
+  workspace?: T;
   name?: T;
   avatar?: T;
   color?: T;
@@ -1955,6 +2017,8 @@ export interface ProjectsSelect<T extends boolean = true> {
         id?: T;
       };
   archived?: T;
+  trashedAt?: T;
+  trashedBy?: T;
   progressDone?: T;
   progressTotal?: T;
   updatedAt?: T;
@@ -1962,15 +2026,18 @@ export interface ProjectsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "lists_select".
+ * via the `definition` "invitations_select".
  */
-export interface ListsSelect<T extends boolean = true> {
+export interface InvitationsSelect<T extends boolean = true> {
+  workspace?: T;
   project?: T;
-  title?: T;
-  color?: T;
-  icon?: T;
-  order?: T;
-  archived?: T;
+  user?: T;
+  mobile?: T;
+  projectRole?: T;
+  invitedBy?: T;
+  status?: T;
+  expiresAt?: T;
+  respondedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1980,7 +2047,7 @@ export interface ListsSelect<T extends boolean = true> {
  */
 export interface TasksSelect<T extends boolean = true> {
   project?: T;
-  list?: T;
+  status?: T;
   title?: T;
   description?: T;
   labels?: T;
@@ -1989,6 +2056,9 @@ export interface TasksSelect<T extends boolean = true> {
   dueDate?: T;
   priority?: T;
   assignees?: T;
+  approvers?: T;
+  approvals?: T;
+  approved?: T;
   completed?: T;
   completedAt?: T;
   completedBy?: T;
@@ -2591,12 +2661,10 @@ export interface Footer {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "organization".
+ * via the `definition` "app-settings".
  */
-export interface Organization {
+export interface AppSetting {
   id: number;
-  name: string;
-  logo?: (number | null) | Media;
   defaultLocale?: ('fa' | 'en') | null;
   /**
    * Needs BALE_SAFIR_API_KEY and BALE_SAFIR_BOT_ID; numbers without a Bale account still get an SMS.
@@ -2653,11 +2721,9 @@ export interface FooterSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "organization_select".
+ * via the `definition` "app-settings_select".
  */
-export interface OrganizationSelect<T extends boolean = true> {
-  name?: T;
-  logo?: T;
+export interface AppSettingsSelect<T extends boolean = true> {
   defaultLocale?: T;
   baleOtp?: T;
   updatedAt?: T;

@@ -13,6 +13,7 @@ import {
   Circle,
   CircleCheck,
   CircleDashed,
+  CircleDot,
   FilterX,
   Flag,
   ListChecks,
@@ -47,10 +48,11 @@ import { CardLauncher } from './CardLauncher'
 import { TaskTick } from './TaskTick'
 import { dueLabel, startOfDay } from './DuePicker'
 import { type DueRange, DueRangePicker, rangeLabel } from './DueRangePicker'
-import { ListIcon, ProjectIcon } from './entityIcons'
+import { ProjectIcon } from './entityIcons'
 import { MultiFilter } from './MultiFilter'
 import { type Priority, PRIORITIES, PRIORITY_FLAG, PRIORITY_LABEL, PRIORITY_RANK } from './priority'
 import { PriorityFlag } from './PriorityBadge'
+import { STATUS_COLOR, STATUS_LABEL, STATUSES as BOARD_STATUSES, type TaskStatus } from './status'
 
 export type { Priority }
 
@@ -65,26 +67,22 @@ export type ProjectTask = {
   dueDate: null | string
   id: number
   labels: number[]
-  list: null | number
   priority: Priority
   project: number
   /** Description and checklist items as plain text, for search. */
   searchText: string
+  status: TaskStatus
   title: string
   updatedAt: string
 }
 
-export type ProjectTaskList = { color: null | string; id: number; title: string }
 export type ProjectTaskProject = { color: null | string; id: number; name: string }
 
 /** What the list needs, for one project or for all of them (see `loadTaskRows`). */
 export type ProjectTaskData = {
   labels: BoardLabel[]
-  lists: ProjectTaskList[]
   meId: number
   members: BoardMember[]
-  /** Only the viewer's own cards were loaded (they run none of these projects). */
-  mineOnly: boolean
   projects: ProjectTaskProject[]
   tasks: ProjectTask[]
 }
@@ -108,12 +106,13 @@ type Filters = {
   /** `range` = the `range` field below, picked with the calendar button. */
   due: (typeof DUES)[number] | 'range'
   label: string[]
-  list: string[]
   priority: string[]
   project: string[]
   range: DueRange | null
   q: string
   sort: (typeof SORTS)[number]
+  /** Board column (to do, doing, done). */
+  stage: string[]
   status: (typeof STATUSES)[number][]
 }
 
@@ -121,12 +120,12 @@ const INITIAL: Filters = {
   assignee: [],
   due: 'all',
   label: [],
-  list: [],
   priority: [],
   project: [],
   range: null,
   q: '',
   sort: 'due',
+  stage: [],
   // Open cards first: done ones are a click away.
   status: ['open'],
 }
@@ -169,7 +168,7 @@ const restore = (raw: null | string): Filters => {
       assignee: many(saved.assignee, INITIAL.assignee),
       due: range ? 'range' : pick(saved.due, DUES, INITIAL.due),
       label: many(saved.label, INITIAL.label),
-      list: many(saved.list, INITIAL.list),
+      stage: many(saved.stage, INITIAL.stage),
       priority: many(saved.priority, INITIAL.priority),
       project: many(saved.project, INITIAL.project),
       q: text(saved.q, INITIAL.q),
@@ -238,10 +237,8 @@ const FilterSelect: React.FC<{
  */
 export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project' }> = ({
   labels,
-  lists,
   meId,
   members,
-  mineOnly,
   projects,
   scope,
   tasks,
@@ -274,11 +271,10 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
   const lookup = useMemo(
     () => ({
       labels: new Map(labels.map((l) => [l.id, l])),
-      lists: new Map(lists.map((l) => [l.id, l])),
       members: new Map(members.map((m) => [m.id, m])),
       projects: new Map(projects.map((p) => [p.id, p])),
     }),
-    [labels, lists, members, projects],
+    [labels, members, projects],
   )
   // One filter option per label name (several projects may each have a "Bug").
   const labelOptions = useMemo(() => {
@@ -305,7 +301,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
         })
       )
         return false
-      if (filters.list.length && !filters.list.includes(String(task.list))) return false
+      if (filters.stage.length && !filters.stage.includes(task.status)) return false
       if (filters.project.length && !filters.project.includes(String(task.project))) return false
       if (
         filters.label.length &&
@@ -369,7 +365,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
           <ListChecks aria-hidden className="size-6" />
         </span>
         <p className="max-w-md text-sm leading-6 text-muted-foreground">
-          {t(mineOnly ? 'tasks.emptyMine' : across ? 'tasks.emptyAll' : 'ptasks.empty')}
+          {t(across ? 'tasks.emptyAll' : 'ptasks.empty')}
         </p>
       </section>
     )
@@ -444,7 +440,19 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
             ]}
             value={filters.assignee}
           />
-          {across ? (
+          <MultiFilter
+            allIcon={<CircleDot aria-hidden className="size-4 text-muted-foreground" />}
+            allLabel={t('ptasks.stage.all')}
+            label={t('ptasks.stage')}
+            onChange={(v) => set('stage', v)}
+            options={BOARD_STATUSES.map((s) => ({
+              icon: <CircleDot aria-hidden className="size-4" style={{ color: STATUS_COLOR[s] }} />,
+              label: t(STATUS_LABEL[s]),
+              value: s,
+            }))}
+            value={filters.stage}
+          />
+          {across && (
             <MultiFilter
               allIcon={<ProjectIcon aria-hidden className="size-4 text-muted-foreground" />}
               allLabel={t('ptasks.project.all')}
@@ -462,21 +470,6 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
                 value: String(p.id),
               }))}
               value={filters.project}
-            />
-          ) : (
-            <MultiFilter
-              allIcon={<ListIcon aria-hidden className="size-4 text-muted-foreground" />}
-              allLabel={t('ptasks.list.all')}
-              label={t('ptasks.list')}
-              onChange={(v) => set('list', v)}
-              options={lists.map((l) => ({
-                icon: (
-                  <ListIcon aria-hidden className="size-4" style={{ color: listColor(l.color) }} />
-                ),
-                label: l.title,
-                value: String(l.id),
-              }))}
-              value={filters.list}
             />
           )}
           <MultiFilter
@@ -600,7 +593,6 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
       {shown.length ? (
         <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
           {shown.map((task) => {
-            const list = task.list === null ? undefined : lookup.lists.get(task.list)
             const project = across ? lookup.projects.get(task.project) : undefined
             const taskLabels = task.labels
               .map((id) => lookup.labels.get(id))
@@ -613,7 +605,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
             return (
               <li key={task.id} className="flex items-start transition-colors hover:bg-muted/50">
                 <TaskTick
-                  canTick={task.assignees.includes(meId)}
+                  canTick={task.completed || task.assignees.length > 0}
                   className="ms-2 mt-2.5"
                   completed={task.completed}
                   onChange={(completed) => setTicks((all) => ({ ...all, [task.id]: completed }))}
@@ -673,21 +665,17 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
                         </span>
                       </span>
                     )}
-                    {list && (
-                      <span
-                        className="flex max-w-40 items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 font-medium"
-                        title={t('ptasks.list')}
-                      >
-                        <ListIcon
-                          aria-hidden
-                          className="size-3.5 shrink-0"
-                          style={{ color: listColor(list.color) }}
-                        />
-                        <span className="truncate" dir="auto">
-                          {list.title}
-                        </span>
-                      </span>
-                    )}
+                    <span
+                      className="flex items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 font-medium"
+                      title={t('ptasks.stage')}
+                    >
+                      <CircleDot
+                        aria-hidden
+                        className="size-3.5 shrink-0"
+                        style={{ color: STATUS_COLOR[task.status] }}
+                      />
+                      {t(STATUS_LABEL[task.status])}
+                    </span>
                     {due && (
                       <span
                         className={cn(

@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import React from 'react'
 
-import { isOrgAdmin, relId } from '@/access/taskban/roles'
+import { isWorkspaceOwner } from '@/access/taskban/roles'
 
 import { loadProject } from './project'
 import { ProjectNav } from './ProjectNav'
@@ -17,9 +17,9 @@ export default async function ProjectLayout({
   params: Promise<{ id: string }>
 }) {
   const { id: rawId } = await params
-  const { project, role, t, user, workspace } = await loadProject(rawId)
-  // Mirrors the collection's delete access: org owner/admin, or the project's creator.
-  const canDelete = isOrgAdmin(user) || String(relId(project.createdBy)) === String(user.id)
+  const { project, role, t, workspace, workspaceRole } = await loadProject(rawId)
+  // Only the workspace owner moves a project to the trash.
+  const canDelete = isWorkspaceOwner(workspaceRole)
 
   return (
     <div className="flex flex-col gap-4">

@@ -52,8 +52,9 @@ export const useBoolPref = (key: string, fallback: boolean) => {
   return [value, set] as const
 }
 
-/** Completion percentage in each list header, per project. Shown by default. */
+/** Completion percentage in each column header, per project. Shown by default. */
 export const useShowProgress = (projectId: number) => useBoolPref(`taskban:board-progress:${projectId}`, true)
 
-/** Done cards in one list, per list. Hidden by default, like Trello's "hide completed". */
-export const useShowDone = (listId: number) => useBoolPref(`taskban:list-show-done:${listId}`, false)
+/** Archived cards in one status column of one project. Hidden by default. */
+export const useShowArchived = (projectId: number, status: string) =>
+  useBoolPref(`taskban:column-show-archived:${projectId}:${status}`, false)

@@ -1,11 +1,14 @@
 import type { Access, PayloadRequest, Where } from 'payload'
 
-import { isOrgAdmin, isOrgMember, isPanelUser, isUser, relId, userId, type ProjectRole } from './roles'
+import { isPanelUser, isUser, relId, userId, type ProjectRole } from './roles'
+import { getUserWorkspaceRoles, roleInWorkspace, workspaceIdsWithRole } from './workspaceAccess'
 
 type RoleMap = Map<string, ProjectRole>
 
 /**
- * Map of projectId → the member's role in it. Cached per request on `req.context`.
+ * Map of projectId → the user's role in it: their `members` row, or `admin` in every project of a
+ * workspace they own. Projects in the trash (`trashedAt`) are left out: they are reached only
+ * through the owner's trash endpoints. Cached per request on `req.context`.
  * Array sub-field queries on Postgres don't bind to the same row, so we resolve in JS.
  */
 export const getUserProjectRoles = async (req: PayloadRequest): Promise<RoleMap> => {
@@ -15,19 +18,28 @@ export const getUserProjectRoles = async (req: PayloadRequest): Promise<RoleMap>
   const cached = req.context?.[cacheKey] as RoleMap | undefined
   if (cached) return cached
 
+  const adminWorkspaces = await workspaceIdsWithRole(req, ['owner'])
+  const mine: Where = adminWorkspaces.length
+    ? { or: [{ 'members.user': { equals: uid } }, { workspace: { in: adminWorkspaces } }] }
+    : { 'members.user': { equals: uid } }
   const { docs } = await req.payload.find({
     collection: 'projects',
-    where: { 'members.user': { equals: uid } },
+    where: { and: [mine, { trashedAt: { exists: false } }] },
     overrideAccess: true,
     pagination: false,
     depth: 0,
-    select: { members: true },
+    select: { members: true, workspace: true },
     req,
   })
+  const runs = new Set(adminWorkspaces)
   const map: RoleMap = new Map()
   for (const project of docs) {
+    if (runs.has(String(relId(project.workspace)))) {
+      map.set(String(project.id), 'admin')
+      continue
+    }
     const row = (project.members ?? []).find((m) => String(relId(m.user)) === String(uid))
-    if (row) map.set(String(project.id), (row.role ?? 'member') as ProjectRole)
+    if (row) map.set(String(project.id), row.role === 'admin' ? 'admin' : 'project_member')
   }
   if (req.context) req.context[cacheKey] = map
   return map
@@ -35,25 +47,25 @@ export const getUserProjectRoles = async (req: PayloadRequest): Promise<RoleMap>
 
 /**
  * Effective role of the current user in a project.
- * Panel users and org owner/admin act as project admin.
+ * Panel users, and the owner of the project's workspace, act as project admin.
  */
 export const projectRole = async (
   req: PayloadRequest,
   projectId: unknown,
 ): Promise<ProjectRole | null> => {
-  if (isOrgAdmin(req.user)) return 'admin'
+  if (isPanelUser(req.user)) return 'admin'
   const pid = relId(projectId)
   if (pid === null) return null
   const roles = await getUserProjectRoles(req)
   return roles.get(String(pid)) ?? null
 }
 
-export const canWriteInProject = (role: ProjectRole | null) => role === 'admin' || role === 'member'
+export const canWriteInProject = (role: ProjectRole | null) => role === 'admin' || role === 'project_member'
 
 /** Project ids where the member has one of the given roles. */
 export const projectIdsWithRole = async (
   req: PayloadRequest,
-  roles: ProjectRole[] = ['admin', 'member', 'viewer'],
+  roles: ProjectRole[] = ['admin', 'project_member'],
 ): Promise<string[]> => {
   const map = await getUserProjectRoles(req)
   return [...map.entries()].filter(([, r]) => roles.includes(r)).map(([id]) => id)
@@ -69,20 +81,20 @@ export const NONE: Where = { id: { exists: false } }
 export const inProjects = (ids: string[], field = 'project'): Where =>
   ids.length ? { [field]: { in: ids } } : NONE
 
-/** Read access: org admins/panel see all; members see docs of their projects. */
+/** Read access: panel sees all; users see docs of their projects (the workspace owner: all of it). */
 export const projectScopedRead =
   (field = 'project'): Access =>
   async ({ req }) => {
-    if (isOrgAdmin(req.user)) return true
+    if (isPanelUser(req.user)) return true
     if (!isUser(req.user)) return false
     return inProjects(await projectIdsWithRole(req), field)
   }
 
-/** Update/delete limited to project admins (org admins/panel: all). */
+/** Update/delete limited to project admins (panel: all). */
 export const projectAdminOnly =
   (field = 'project'): Access =>
   async ({ req }) => {
-    if (isOrgAdmin(req.user)) return true
+    if (isPanelUser(req.user)) return true
     if (!isUser(req.user)) return false
     return inProjects(await projectIdsWithRole(req, ['admin']), field)
   }
@@ -91,23 +103,16 @@ export const projectAdminOnly =
 export const projectAdminCreate =
   (field = 'project'): Access =>
   async ({ req, data }) => {
-    if (isOrgAdmin(req.user)) return true
+    if (isPanelUser(req.user)) return true
     if (!isUser(req.user)) return false
     if (!data) return (await projectIdsWithRole(req, ['admin'])).length > 0
     return (await projectRole(req, data[field])) === 'admin'
   }
 
-/**
- * Free plan rule: a `guest` may use the workspace (notes, uploads, push) only once invited to at
- * least one project. Org staff and panel admins always may.
- */
-export const canUseWorkspace = async (req: PayloadRequest): Promise<boolean> => {
-  if (isPanelUser(req.user) || isOrgMember(req.user)) return true
-  if (!isUser(req.user)) return false
-  return (await getUserProjectRoles(req)).size > 0
-}
+/** Any active TaskBan user (or panel admin) may use personal tools: notes, uploads, push. */
+export const canUseApp = (req: PayloadRequest): boolean => isPanelUser(req.user) || isUser(req.user)
 
-export const workspaceCreate: Access = ({ req }) => canUseWorkspace(req)
+export const userCreate: Access = ({ req }) => canUseApp(req)
 
 /** Ids of the people who share a project with the current user (themselves included). */
 export const coMemberIds = async (req: PayloadRequest): Promise<string[]> => {
@@ -130,5 +135,55 @@ export const coMemberIds = async (req: PayloadRequest): Promise<string[]> => {
       const id = relId(row.user)
       if (id !== null) ids.add(String(id))
     }
+  return [...ids]
+}
+
+/**
+ * The people the current user works with (themselves included): everyone in a workspace they
+ * own, plus people they share a project with. A `workspace_member` sees only their project
+ * co-members (and the workspace owner).
+ */
+export const colleagueIds = async (req: PayloadRequest): Promise<string[]> => {
+  const uid = userId(req.user)
+  if (!uid) return []
+  const ids = new Set(await coMemberIds(req))
+  const roles = [...(await getUserWorkspaceRoles(req)).entries()]
+  const ownerIn = roles.filter(([, role]) => role === 'owner').map(([id]) => id)
+  const memberIn = roles.filter(([, role]) => role === 'workspace_member').map(([id]) => id)
+  if (memberIn.length) {
+    const { docs } = await req.payload.find({
+      collection: 'workspaces',
+      where: { id: { in: memberIn } },
+      overrideAccess: true,
+      pagination: false,
+      depth: 0,
+      select: { owner: true },
+      req,
+    })
+    for (const ws of docs) {
+      const owner = relId(ws.owner)
+      if (owner !== null) ids.add(String(owner))
+    }
+  }
+  const staffIn = ownerIn
+  if (staffIn.length) {
+    const { docs } = await req.payload.find({
+      collection: 'workspaces',
+      where: { id: { in: staffIn } },
+      overrideAccess: true,
+      pagination: false,
+      depth: 0,
+      select: { members: true, owner: true },
+      req,
+    })
+    for (const ws of docs) {
+      const owner = relId(ws.owner)
+      if (owner !== null) ids.add(String(owner))
+      for (const row of ws.members ?? []) {
+        const id = relId(row.user)
+        if (id !== null && roleInWorkspace(ws, id)) ids.add(String(id))
+      }
+    }
+  }
   return [...ids]
 }

@@ -1,15 +1,18 @@
 'use client'
 
 import {
-  Activity,
-  ChevronLeft,
   FolderKanban,
   LayoutDashboard,
   ListChecks,
   LogOut,
   Menu,
+  Network,
   NotebookPen,
+  PenTool,
   Plus,
+  Radar,
+  Trash2,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -27,13 +30,14 @@ import { BrandMark } from './BrandMark'
 import { InviteDialog } from './InviteDialog'
 import { LanguageSwitch } from './LanguageSwitch'
 import { ThemeSwitch } from './ThemeSwitch'
+import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 
 export type ShellUser = {
   avatarUrl: null | string
   id: number
   mobile: string
   name: null | string
-  orgRole: 'admin' | 'guest' | 'member' | 'owner'
+  plan: 'free' | 'pro'
 }
 
 type NavItem = {
@@ -97,13 +101,9 @@ const SidebarContent: React.FC<{
   const pathname = usePathname()
   const { digits, t } = useI18n()
 
-  const nav: NavItem[] = [
-    {
-      href: '/',
-      icon: LayoutDashboard,
-      label: 'nav.dashboard',
-      tone: 'text-indigo-500 bg-indigo-500/10',
-    },
+  // The active workspace: its dashboard, projects, tasks, radar, people and whiteboard.
+  const workspaceNav: NavItem[] = [
+    { href: '/', icon: LayoutDashboard, label: 'nav.dashboard', tone: 'text-indigo-500 bg-indigo-500/10' },
     {
       badge: workspace.counts.projects,
       href: '/projects',
@@ -118,160 +118,103 @@ const SidebarContent: React.FC<{
       label: 'nav.tasks',
       tone: 'text-emerald-500 bg-emerald-500/10',
     },
+    { href: '/radar', icon: Radar, label: 'nav.radar', tone: 'text-rose-500 bg-rose-500/10' },
     {
-      href: '/notes',
-      icon: NotebookPen,
-      label: 'nav.notes',
-      tone: 'text-amber-500 bg-amber-500/10',
+      badge: workspace.counts.teammates,
+      href: '/team',
+      icon: Users,
+      label: 'nav.team',
+      tone: 'text-violet-500 bg-violet-500/10',
     },
-    {
-      href: '/monitoring',
-      icon: Activity,
-      label: 'nav.monitoring',
-      tone: 'text-rose-500 bg-rose-500/10',
-    },
+    { href: '/whiteboard', icon: PenTool, label: 'nav.whiteboard', tone: 'text-teal-500 bg-teal-500/10' },
+    ...(workspace.active.role === 'owner'
+      ? [{ href: '/trash', icon: Trash2, label: 'nav.trash' as const, tone: 'text-slate-500 bg-slate-500/10' }]
+      : []),
+  ]
+  // Personal: belongs to the user, not to any workspace (shareable with colleagues).
+  const personalNav: NavItem[] = [
+    { href: '/notes', icon: NotebookPen, label: 'nav.notes', tone: 'text-amber-500 bg-amber-500/10' },
+    { href: '/mindmaps', icon: Network, label: 'nav.mindmaps', tone: 'text-fuchsia-500 bg-fuchsia-500/10' },
   ]
 
-  const teammates = workspace.teammates.slice(0, 6)
-  const more = workspace.teammates.length - teammates.length
   const canInvite = workspace.adminProjects.length > 0
+
+  const renderNav = (items: NavItem[], label: string) => (
+    <nav aria-label={label}>
+      <ul className="flex flex-col gap-0.5">
+        {items.map(({ badge, href, icon: Icon, label: key, tone }) => {
+          const active = isActive(pathname, href)
+          return (
+            <li key={href}>
+              <Link
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'group relative flex min-h-11 items-center gap-3 rounded-xl px-2.5 text-[0.925rem] font-medium transition-colors duration-200',
+                  active
+                    ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_0_0_0_1px_var(--sidebar-border)]'
+                    : 'text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
+                )}
+                href={href}
+                onClick={onNavigate}
+              >
+                {active && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-y-2.5 -start-3 w-1 rounded-e-full bg-gradient-to-b from-indigo-400 to-violet-500"
+                  />
+                )}
+                <span
+                  className={cn(
+                    'grid size-8 shrink-0 place-items-center rounded-lg transition-transform duration-200 group-hover:scale-105',
+                    active
+                      ? 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/30'
+                      : tone,
+                  )}
+                >
+                  <Icon aria-hidden className="size-[1.1rem]" strokeWidth={2.1} />
+                </span>
+                <span className="flex-1 truncate">{t(key)}</span>
+                {badge ? (
+                  <span
+                    className={cn(
+                      'min-w-6 rounded-full px-1.5 py-0.5 text-center text-[0.7rem] font-bold tabular-nums',
+                      active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+                    )}
+                  >
+                    {digits(String(badge))}
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
 
   return (
     <div className="flex h-full flex-col">
-      {/* Organization */}
-      <div className="flex items-center gap-3 px-4 pt-5 pb-4">
-        <BrandMark />
-        <div className="min-w-0">
-          <p className="truncate font-extrabold tracking-tight text-sidebar-accent-foreground">
-            {t('appName')}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">{workspace.orgName}</p>
+      {/* TaskBan, then the workspace drawer */}
+      <div className="flex flex-col gap-3 px-4 pt-5 pb-3">
+        <div className="flex items-center gap-3">
+          <BrandMark />
+          <p className="truncate font-extrabold tracking-tight text-sidebar-accent-foreground">{t('appName')}</p>
         </div>
+        <WorkspaceSwitcher
+          active={workspace.active}
+          canCreate={workspace.canCreateWorkspace}
+          onNavigate={onNavigate}
+          workspaces={workspace.workspaces}
+        />
       </div>
 
       <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-4 [scrollbar-width:thin]">
-        <nav aria-label={t('nav.main')}>
-          <ul className="flex flex-col gap-0.5">
-            {nav.map(({ badge, href, icon: Icon, label, tone }) => {
-              const active = isActive(pathname, href)
-              return (
-                <li key={href}>
-                  <Link
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'group relative flex min-h-11 items-center gap-3 rounded-xl px-2.5 text-[0.925rem] font-medium transition-colors duration-200',
-                      active
-                        ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_0_0_0_1px_var(--sidebar-border)]'
-                        : 'text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
-                    )}
-                    href={href}
-                    onClick={onNavigate}
-                  >
-                    {active && (
-                      <span
-                        aria-hidden
-                        className="absolute inset-y-2.5 -start-3 w-1 rounded-e-full bg-gradient-to-b from-indigo-400 to-violet-500"
-                      />
-                    )}
-                    <span
-                      className={cn(
-                        'grid size-8 shrink-0 place-items-center rounded-lg transition-transform duration-200 group-hover:scale-105',
-                        active
-                          ? 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/30'
-                          : tone,
-                      )}
-                    >
-                      <Icon aria-hidden className="size-[1.1rem]" strokeWidth={2.1} />
-                    </span>
-                    <span className="flex-1 truncate">{t(label)}</span>
-                    {badge ? (
-                      <span
-                        className={cn(
-                          'min-w-6 rounded-full px-1.5 py-0.5 text-center text-[0.7rem] font-bold tabular-nums',
-                          active
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-muted text-muted-foreground',
-                        )}
-                      >
-                        {digits(String(badge))}
-                      </span>
-                    ) : null}
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        </nav>
-
-        {/* Teammates */}
-        <section aria-labelledby="sidebar-team">
-          <SectionLabel
-            action={
-              <Link
-                className="flex min-h-7 items-center gap-0.5 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                href="/team"
-                onClick={onNavigate}
-              >
-                {t('team.all')}
-                <ChevronLeft aria-hidden className="size-3.5 ltr:rotate-180" />
-              </Link>
-            }
-          >
-            <span id="sidebar-team">{t('nav.team')}</span>
+        {/* Segment 1: the active workspace */}
+        <section aria-labelledby="sidebar-workspace" className="rounded-2xl">
+          <SectionLabel>
+            <span id="sidebar-workspace">{t('nav.segment.workspace')}</span>
           </SectionLabel>
-
-          <ul className="flex flex-col gap-0.5">
-            {teammates.map((person) => (
-              <li key={person.id}>
-                <Link
-                  className={cn(
-                    'flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-1.5 transition-colors hover:bg-sidebar-accent/60',
-                    isActive(pathname, '/team') && 'text-sidebar-accent-foreground',
-                  )}
-                  href="/team"
-                  onClick={onNavigate}
-                >
-                  <Avatar
-                    className="size-8"
-                    id={person.id}
-                    name={person.name}
-                    online={person.you}
-                    src={person.avatarUrl}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-medium text-sidebar-accent-foreground">
-                        {person.name || t('team.noName')}
-                      </span>
-                      {person.you && (
-                        <span className="rounded-md bg-primary/10 px-1.5 text-[0.65rem] font-semibold text-primary">
-                          {t('team.you')}
-                        </span>
-                      )}
-                    </span>
-                    <bdi
-                      className="block truncate text-xs text-muted-foreground tabular-nums"
-                      dir="ltr"
-                    >
-                      {digits(person.mobile.replace(/^\+98/, '0'))}
-                    </bdi>
-                  </span>
-                </Link>
-              </li>
-            ))}
-            {more > 0 && (
-              <li>
-                <Link
-                  className="flex min-h-9 items-center rounded-xl px-2.5 text-xs text-muted-foreground hover:bg-sidebar-accent/60"
-                  href="/team"
-                  onClick={onNavigate}
-                >
-                  +{digits(String(more))}
-                </Link>
-              </li>
-            )}
-          </ul>
-
+          {renderNav(workspaceNav, t('nav.segment.workspace'))}
           {canInvite && (
             <button
               className="mt-2 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed border-sidebar-border px-2.5 text-sm font-medium text-primary transition-colors hover:border-primary/40 hover:bg-primary/5"
@@ -285,6 +228,14 @@ const SidebarContent: React.FC<{
             </button>
           )}
         </section>
+
+        {/* Segment 2: personal, outside any workspace */}
+        <section aria-labelledby="sidebar-personal" className="mt-2 border-t border-sidebar-border/70">
+          <SectionLabel>
+            <span id="sidebar-personal">{t('nav.segment.personal')}</span>
+          </SectionLabel>
+          {renderNav(personalNav, t('nav.segment.personal'))}
+        </section>
       </div>
 
       {/* Free plan usage */}
@@ -293,11 +244,14 @@ const SidebarContent: React.FC<{
           <p className="mb-2.5 text-xs font-bold text-amber-700 dark:text-amber-300">
             {t('plan.free')}
           </p>
-          <PlanMeter
-            label={t('nav.projects')}
-            limit={workspace.plan.limits.projects}
-            used={workspace.plan.usage.projects}
-          />
+          {/* The project limit applies to the free workspace you own. */}
+          {workspace.active.role === 'owner' && (
+            <PlanMeter
+              label={t('nav.projects')}
+              limit={workspace.plan.limits.projects}
+              used={workspace.plan.usage.projects}
+            />
+          )}
           <PlanMeter
             label={t('nav.notes')}
             limit={workspace.plan.limits.notes}
@@ -321,12 +275,12 @@ const SidebarContent: React.FC<{
             <p
               className={cn(
                 'truncate text-xs',
-                user.orgRole === 'guest'
+                user.plan === 'free'
                   ? 'font-medium text-amber-600 dark:text-amber-400'
                   : 'text-muted-foreground',
               )}
             >
-              {t(`role.${user.orgRole}`)}
+              {t(`plan.${user.plan}`)}
             </p>
           </div>
           <Link

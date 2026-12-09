@@ -46,15 +46,16 @@ type Props = {
   chipClassName: string
   disabled?: boolean
   labels: BoardLabel[]
-  onCreate: (name: string, color: string) => Promise<boolean>
+  /** Project admins only; without it the picker only ticks existing labels. */
+  onCreate?: (name: string, color: string) => Promise<boolean>
   onToggle: (id: number) => void
   selected: number[]
 }
 /* eslint-enable no-unused-vars */
 
 /**
- * A card's label menu: tick labels on and off, or create one (name and color). Renaming,
- * recoloring and deleting live in the project's Labels tab (project admins only).
+ * A card's label menu: tick labels on and off; project admins can also create one (name and
+ * color). Renaming, recoloring and deleting live in the project's Labels tab (admins only).
  */
 export const LabelPicker: React.FC<Props> = ({
   chipClassName,
@@ -73,7 +74,7 @@ export const LabelPicker: React.FC<Props> = ({
 
   const create = async () => {
     const name = draft.trim()
-    if (!name || busy) return
+    if (!name || busy || !onCreate) return
     setBusy(true)
     try {
       if (await onCreate(name, draftColor)) {
@@ -119,7 +120,11 @@ export const LabelPicker: React.FC<Props> = ({
           </ul>
         )}
 
-        {labels.length === 0 && !adding ? (
+        {!onCreate ? (
+          labels.length === 0 && (
+            <p className="px-1.5 text-sm text-muted-foreground">{t('label.none')}</p>
+          )
+        ) : labels.length === 0 && !adding ? (
           <>
             <p className="px-1.5 text-sm text-muted-foreground">{t('label.none')}</p>
             <button

@@ -5,11 +5,10 @@ import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { getPayload } from 'payload'
 
-import { relId } from '@/access/taskban/roles'
-import { DEFAULT_LIST_TITLE } from '@/collections/taskban/Projects'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { LOCALE_COOKIE, isLocale } from '@/lib/i18n/messages'
 import { getI18n } from '@/lib/i18n/server'
+import { workspaceRoleOf } from '@/lib/workspace'
 
 /** Switches the interface language (cookie for everyone; saved on the account when signed in). */
 export async function setLocale(locale: string) {
@@ -88,9 +87,9 @@ export async function setProjectPinned(projectId: number, pinned: boolean) {
 
 /**
  * Copies a project the user can read into a new project they run: name, description, colour,
- * its active lists and their open and done cards (as open cards, unassigned). Members are not
+ * and its non-archived cards (as unassigned to-do cards, in the same order). Members are not
  * copied: like any new project, the copy starts with its creator alone. Needs project-create
- * rights (org owner/admin, or a free-plan user under quota); half-made copies are removed.
+ * rights (the workspace owner, within the plan); half-made copies are removed.
  */
 export async function copyProject(projectId: number): Promise<{ error?: string; id?: number }> {
   const user = await getCurrentUser()
@@ -112,75 +111,36 @@ export async function copyProject(projectId: number): Promise<{ error?: string; 
         description: source.description,
         name: t('project.copy.name', { name: source.name }),
       },
-      context: { skipDefaultList: true },
       overrideAccess: false,
       user,
     })
     copyId = copy.id
 
     const context = { skipActivity: true }
-    const [lists, tasks] = await Promise.all([
-      payload.find({
-        collection: 'lists',
-        depth: 0,
-        overrideAccess: false,
-        pagination: false,
-        user,
-        where: { and: [{ project: { equals: projectId } }, { archived: { not_equals: true } }] },
-      }),
-      payload.find({
-        collection: 'tasks',
-        depth: 0,
-        overrideAccess: false,
-        pagination: false,
-        select: {
-          checklists: true,
-          dueDate: true,
-          list: true,
-          order: true,
-          priority: true,
-          title: true,
-        },
-        user,
-        where: { and: [{ project: { equals: projectId } }, { archived: { not_equals: true } }] },
-      }),
-    ])
-
-    for (const list of lists.docs) {
-      const newList = await payload.create({
-        collection: 'lists',
-        data: { color: list.color, order: list.order, project: copy.id, title: list.title },
-        context,
-        overrideAccess: true,
-      })
-      for (const task of tasks.docs.filter((x) => String(relId(x.list)) === String(list.id))) {
-        await payload.create({
-          collection: 'tasks',
-          data: {
-            checklists: (task.checklists ?? []).map((c) => ({
-              items: (c.items ?? []).map((i) => ({ done: false, text: i.text })),
-              title: c.title,
-            })),
-            dueDate: task.dueDate,
-            list: newList.id,
-            order: task.order,
-            priority: task.priority,
-            project: copy.id,
-            title: task.title,
-          },
-          context,
-          overrideAccess: true,
-        })
-      }
-    }
-    // Every board keeps one active list, even when the source had none to copy.
-    if (!lists.docs.length) {
+    const tasks = await payload.find({
+      collection: 'tasks',
+      depth: 0,
+      overrideAccess: false,
+      pagination: false,
+      select: { checklists: true, dueDate: true, order: true, priority: true, status: true, title: true },
+      sort: 'order',
+      user,
+      where: { and: [{ project: { equals: projectId } }, { archived: { not_equals: true } }] },
+    })
+    for (const task of tasks.docs) {
       await payload.create({
-        collection: 'lists',
+        collection: 'tasks',
         data: {
-          order: 'a0',
+          checklists: (task.checklists ?? []).map((c) => ({
+            items: (c.items ?? []).map((i) => ({ done: false, text: i.text })),
+            title: c.title,
+          })),
+          dueDate: task.dueDate,
+          order: task.order,
+          priority: task.priority,
           project: copy.id,
-          title: DEFAULT_LIST_TITLE[user.locale === 'en' ? 'en' : 'fa'],
+          status: 'todo',
+          title: task.title,
         },
         context,
         overrideAccess: true,
@@ -203,24 +163,56 @@ export async function copyProject(projectId: number): Promise<{ error?: string; 
   return { id: copyId! }
 }
 
-/**
- * Deletes a project for good. Access decides who may (org owner/admin, or the project's
- * creator); the collection's `beforeDelete` cascade removes its lists, cards, labels and log.
- */
-export async function deleteProject(projectId: number): Promise<{ error?: string; ok?: boolean }> {
+/** The workspace owner (or nobody): the project, read without access, when `user` owns its workspace. */
+const ownedProject = async (projectId: number) => {
   const user = await getCurrentUser()
-  if (!user || !Number.isInteger(projectId)) return { error: 'Unauthorized' }
+  if (!user || !Number.isInteger(projectId)) return null
   const payload = await getPayload({ config: configPromise })
+  const project = await payload
+    .findByID({ collection: 'projects', id: projectId, depth: 0, overrideAccess: true })
+    .catch(() => null)
+  if (!project || (await workspaceRoleOf(user, project.workspace)) !== 'owner') return null
+  return { payload, project, user }
+}
+
+const setTrashed = async (projectId: number, trashed: boolean) => {
   const { t } = await getI18n()
+  const owned = await ownedProject(projectId)
+  if (!owned) return { error: t('project.delete.notAllowed') }
+  await owned.payload.update({
+    collection: 'projects',
+    id: projectId,
+    data: {
+      trashedAt: trashed ? new Date().toISOString() : null,
+      trashedBy: trashed ? owned.user.id : null,
+    },
+    context: { trash: true },
+    overrideAccess: true,
+    user: owned.user,
+  })
+  revalidatePath('/', 'layout')
+  return { ok: true }
+}
+
+/** Moves a project to the trash (the workspace owner only); purged after `TRASH_DAYS`. */
+export async function deleteProject(projectId: number): Promise<{ error?: string; ok?: boolean }> {
+  return setTrashed(projectId, true)
+}
+
+/** Takes a project out of the trash (the workspace owner only). */
+export async function restoreProject(projectId: number): Promise<{ error?: string; ok?: boolean }> {
+  return setTrashed(projectId, false)
+}
+
+/** Deletes a trashed project for good, with its cards, files, labels and log (the owner only). */
+export async function purgeProject(projectId: number): Promise<{ error?: string; ok?: boolean }> {
+  const { t } = await getI18n()
+  const owned = await ownedProject(projectId)
+  if (!owned || !owned.project.trashedAt) return { error: t('project.delete.notAllowed') }
   try {
-    await payload.delete({ collection: 'projects', id: projectId, overrideAccess: false, user })
-  } catch (err) {
-    const message = err instanceof Error ? err.message : ''
-    return {
-      error: /forbidden|not allowed/i.test(message)
-        ? t('project.delete.notAllowed')
-        : t('common.error'),
-    }
+    await owned.payload.delete({ collection: 'projects', id: projectId, overrideAccess: false, user: owned.user })
+  } catch {
+    return { error: t('common.error') }
   }
   revalidatePath('/', 'layout')
   return { ok: true }

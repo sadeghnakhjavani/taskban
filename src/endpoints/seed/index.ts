@@ -156,7 +156,6 @@ export const seed = async ({
         name: 'Customer',
         email: 'customer@example.com',
         mobile: '+989120000099',
-        orgRole: 'member',
         kind: 'human',
       },
     }),

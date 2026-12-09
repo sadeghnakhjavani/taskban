@@ -1,6 +1,6 @@
 import { APIError, type CollectionConfig, type Where } from 'payload'
 
-import { isUser, isOrgAdmin, userId, relId } from '@/access/taskban/roles'
+import { isUser, isPanelUser, userId, relId } from '@/access/taskban/roles'
 import {
   canWriteInProject,
   projectIdsWithRole,
@@ -32,7 +32,7 @@ export const Comments: CollectionConfig = {
   access: {
     read: projectScopedRead(),
     create: async ({ req, data }) => {
-      if (isOrgAdmin(req.user)) return true
+      if (isPanelUser(req.user)) return true
       if (!isUser(req.user)) return false
       if (!data) return true
       return canWriteInProject(await projectRole(req, await taskProject(req, data.task)))
@@ -40,10 +40,10 @@ export const Comments: CollectionConfig = {
     update: ({ req }) => {
       const uid = userId(req.user)
       if (uid) return { author: { equals: uid } }
-      return isOrgAdmin(req.user)
+      return isPanelUser(req.user)
     },
     delete: async ({ req }) => {
-      if (isOrgAdmin(req.user)) return true
+      if (isPanelUser(req.user)) return true
       const uid = userId(req.user)
       if (!uid) return false
       const adminIds = await projectIdsWithRole(req, ['admin'])

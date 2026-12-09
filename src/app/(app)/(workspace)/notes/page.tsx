@@ -1,11 +1,14 @@
 import configPromise from '@payload-config'
-import { NotebookPen, Pin } from 'lucide-react'
+import { NotebookPen, Pin, Users } from 'lucide-react'
 import type { Metadata } from 'next'
 import { getPayload } from 'payload'
 import React from 'react'
 
 import { CreateNote } from '@/components/shell/CreateDialogs'
 import { EmptyState, PageHeader } from '@/components/shell/Page'
+import { ShareButton } from '@/components/shell/ShareDialog'
+import { relId } from '@/access/taskban/roles'
+import { getColleagues } from '@/lib/workspace'
 
 import { pageContext } from '../session'
 
@@ -22,6 +25,7 @@ export default async function NotesPage() {
   )
 
   const payload = await getPayload({ config: configPromise })
+  const colleagues = await getColleagues(user)
   const { docs } = await payload.find({
     collection: 'notes',
     depth: 0,
@@ -50,6 +54,25 @@ export default async function NotesPage() {
               {note.content && (
                 <p className="mt-2 line-clamp-6 text-sm leading-7 whitespace-pre-line text-muted-foreground">{note.content}</p>
               )}
+              <footer className="mt-3 flex items-center justify-end">
+                {String(relId(note.owner)) === String(user.id) ? (
+                  <ShareButton
+                    collection="notes"
+                    colleagues={colleagues}
+                    id={note.id}
+                    shares={(note.shares ?? []).map((s) => ({
+                      permission: s.permission === 'edit' ? 'edit' : 'view',
+                      user: Number(relId(s.user)),
+                    }))}
+                    title={note.title || t('nav.notes')}
+                  />
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Users aria-hidden className="size-3.5" />
+                    {t('share.sharedWithMe')}
+                  </span>
+                )}
+              </footer>
             </article>
           ))}
         </div>

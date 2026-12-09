@@ -14,7 +14,7 @@ import { OtpDeliveryError, type OtpMessage } from './types'
 /**
  * Mobile + one-time code sign-in for `users`, ported from Shopedia (no tenants).
  * Anyone may register: a new number gets a code, and its first correct code creates the account
- * as a `guest` (free plan: no org access until invited to a project). Deactivated and bot
+ * on the free plan, with a workspace of its own (it joins others only by accepting an invitation). Deactivated and bot
  * accounts get the same answer as everyone else, but no message.
  */
 
@@ -33,7 +33,7 @@ export type OtpFailure = {
   status: number
 }
 
-/** Where the code went: Bale first when the organization turned it on, then the main provider. */
+/** Where the code went: Bale first when the app settings turn it on, then the main provider. */
 export type OtpChannel = 'bale' | 'sms'
 
 const CODE_LENGTH = 6
@@ -63,7 +63,7 @@ class SmsBudgetExceeded extends Error {
 }
 
 const baleEnabled = async (req: PayloadRequest) => {
-  const org = await req.payload.findGlobal({ slug: 'organization', depth: 0, overrideAccess: true, req })
+  const org = await req.payload.findGlobal({ slug: 'app-settings', depth: 0, overrideAccess: true, req })
   return Boolean((org as { baleOtp?: boolean }).baleOtp)
 }
 
@@ -159,15 +159,15 @@ const userByMobile = async (req: PayloadRequest, mobile: string): Promise<User |
 const blocked = (user: User | null) => Boolean(user && (user.active === false || user.kind === 'bot'))
 
 /**
- * Self-registration: a free-plan `guest` with no name yet (asked for after the first sign-in).
- * Never the org owner, even on an empty installation (`selfRegistration` skips that rule).
+ * Self-registration: a free-plan account with no name yet (asked for after the first sign-in),
+ * with a workspace of its own (`Users` afterChange).
  */
 const registerUser = async (req: PayloadRequest, mobile: string): Promise<User | null> => {
   try {
     return await req.payload.create({
       collection: 'users',
       context: { selfRegistration: true, skipActivity: true },
-      data: { kind: 'human', mobile, orgRole: 'guest' },
+      data: { kind: 'human', mobile, plan: 'free' },
       overrideAccess: true,
       req,
     })

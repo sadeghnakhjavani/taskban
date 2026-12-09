@@ -1,8 +1,12 @@
 'use client'
 
 import {
+  Archive,
+  ArchiveRestore,
   ArrowLeftRight,
+  BadgeCheck,
   Check,
+  CircleDot,
   Flag,
   History,
   ListChecks,
@@ -13,6 +17,7 @@ import {
   TextAlignStart,
   Trash2,
   UploadCloud,
+  UserRoundCheck,
   UserRoundPlus,
   X,
 } from 'lucide-react'
@@ -44,7 +49,7 @@ import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import { DuePicker } from './DuePicker'
-import { LabelIcon, ListIcon, ProjectIcon } from './entityIcons'
+import { LabelIcon, ProjectIcon } from './entityIcons'
 import { LabelPicker } from './LabelPicker'
 import { TaskHistoryDialog } from './TaskHistory'
 import {
@@ -56,6 +61,7 @@ import {
   PRIORITY_LABEL,
 } from './priority'
 import { FileBadge } from './fileKind'
+import { asStatus, STATUS_COLOR, STATUS_LABEL, STATUSES, type TaskStatus } from './status'
 
 export type BoardMember = {
   avatarUrl: null | string
@@ -224,32 +230,30 @@ const Section: React.FC<{
   </section>
 )
 
-const listColor = (color: null | string) =>
+const projectColor = (color: null | string) =>
   color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : 'var(--primary)'
 
-/** Where a card is moved: a list, in its own project or another one. */
-type MoveTarget = { label: string; listId: number; projectId: number }
+/** Where a card is moved: another project of the same workspace (its status is kept). */
+type MoveTarget = { label: string; projectId: number }
 
 /**
- * Picks the project and list to move a card to; both start at the card's own. Moving saves the
- * card form first, then moves it (`moveTask`).
+ * Picks the project to move a card to. Moving saves the card form first, then moves it
+ * (`moveTask`).
  */
 const MoveDialog: React.FC<{
-  current: { listId: number; projectId: number }
+  currentProjectId: number
   onMove: (target: MoveTarget) => Promise<void> // eslint-disable-line no-unused-vars
   onOpenChange: (open: boolean) => void // eslint-disable-line no-unused-vars
   open: boolean
   pending: boolean
-}> = ({ current, onMove, onOpenChange, open, pending }) => {
+}> = ({ currentProjectId, onMove, onOpenChange, open, pending }) => {
   const { dir, t } = useI18n()
   const [destinations, setDestinations] = useState<CardDestination[] | null>(null)
-  const [projectId, setProjectId] = useState(current.projectId)
-  const [listId, setListId] = useState(current.listId)
+  const [projectId, setProjectId] = useState(currentProjectId)
 
   useEffect(() => {
     if (!open) return
-    setProjectId(current.projectId)
-    setListId(current.listId)
+    setProjectId(currentProjectId)
     if (destinations) return
     cardDestinations()
       .then(setDestinations)
@@ -257,29 +261,12 @@ const MoveDialog: React.FC<{
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const project = destinations?.find((p) => p.id === projectId)
-  const target = project?.lists.find((l) => l.id === listId)
-  const unchanged = projectId === current.projectId && listId === current.listId
-
-  const pickProject = (value: string) => {
-    const id = Number(value)
-    setProjectId(id)
-    // Back in the card's own project: its current list; elsewhere: the first list.
-    const lists = destinations?.find((p) => p.id === id)?.lists ?? []
-    setListId(id === current.projectId ? current.listId : (lists[0]?.id ?? 0))
-  }
+  const unchanged = projectId === currentProjectId
 
   const confirm = () => {
-    if (!project || !target || unchanged || pending) return
-    void onMove({
-      label: projectId === current.projectId ? target.title : `${project.name} / ${target.title}`,
-      listId: target.id,
-      projectId: project.id,
-    })
+    if (!project || unchanged || pending) return
+    void onMove({ label: project.name, projectId: project.id })
   }
-
-  const icon = (Icon: typeof ListIcon, color: null | string) => (
-    <Icon aria-hidden className="size-4 shrink-0" style={{ color: listColor(color) }} />
-  )
 
   return (
     <Dialog onOpenChange={(next) => !pending && onOpenChange(next)} open={open}>
@@ -300,7 +287,7 @@ const MoveDialog: React.FC<{
                 <ProjectIcon aria-hidden className="size-4 text-muted-foreground" />
                 {t('card.move.project')}
               </span>
-              <Select dir={dir} onValueChange={pickProject} value={String(projectId)}>
+              <Select dir={dir} onValueChange={(v) => setProjectId(Number(v))} value={String(projectId)}>
                 <SelectTrigger
                   aria-label={t('card.move.project')}
                   className="mb-0 h-11 w-full rounded-xl"
@@ -310,9 +297,13 @@ const MoveDialog: React.FC<{
                 <SelectContent>
                   {destinations.map((p) => (
                     <SelectItem key={p.id} value={String(p.id)}>
-                      {icon(ProjectIcon, p.color)}
+                      <ProjectIcon
+                        aria-hidden
+                        className="size-4 shrink-0"
+                        style={{ color: projectColor(p.color) }}
+                      />
                       <span dir="auto">{p.name}</span>
-                      {p.id === current.projectId && (
+                      {p.id === currentProjectId && (
                         <span className="text-xs text-muted-foreground">
                           ({t('card.move.current')})
                         </span>
@@ -322,39 +313,7 @@ const MoveDialog: React.FC<{
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-col gap-2">
-              <span className="flex items-center gap-1.5 text-sm font-medium text-foreground/80">
-                <ListIcon aria-hidden className="size-4 text-muted-foreground" />
-                {t('card.move.list')}
-              </span>
-              <Select
-                dir={dir}
-                disabled={!project?.lists.length}
-                onValueChange={(v) => setListId(Number(v))}
-                value={target ? String(target.id) : undefined}
-              >
-                <SelectTrigger
-                  aria-label={t('card.move.list')}
-                  className="mb-0 h-11 w-full rounded-xl"
-                >
-                  <SelectValue placeholder={t('card.move.noLists')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {(project?.lists ?? []).map((l) => (
-                    <SelectItem key={l.id} value={String(l.id)}>
-                      {icon(ListIcon, l.color)}
-                      <span dir="auto">{l.title}</span>
-                      {l.id === current.listId && (
-                        <span className="text-xs text-muted-foreground">
-                          ({t('card.move.currentList')})
-                        </span>
-                      )}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {projectId !== current.projectId && (
+            {!unchanged && (
               <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs leading-6 text-amber-700 dark:text-amber-300">
                 {t('card.move.otherProject')}
               </p>
@@ -373,7 +332,7 @@ const MoveDialog: React.FC<{
           </Button>
           <Button
             className="h-11 rounded-xl px-5"
-            disabled={!target || unchanged || pending}
+            disabled={!project || unchanged || pending}
             onClick={confirm}
             type="button"
           >
@@ -403,29 +362,34 @@ const Field: React.FC<{ children: React.ReactNode; label: string }> = ({ childre
 
 /**
  * A card's form, to create one (no `taskId`) or to open and edit one. Properties sit in a row of
- * chips under the title; description, checklist and attachments follow. Files are attached with
- * the paperclip, by dropping them on the form, or by pasting them (Ctrl+V).
+ * chips under the title (status, assignees, approvers, priority, due date, files); description,
+ * checklist and attachments follow. Files are attached with the paperclip, by dropping them on
+ * the form, or by pasting them (Ctrl+V).
+ *
+ * Every project member edits cards. Approvers change only by a project admin or the card's
+ * creator; each approver ticks their own approval once the card is done; removing or renaming an
+ * existing file is for the creator, the assignees and admins (all enforced by the server too).
  */
 export const CardDialog: React.FC<{
   canEdit: boolean
-  /** Checklist items can be ticked only by the card's assignees (server rule). */
-  canTick: boolean
+  isAdmin: boolean
   labels: BoardLabel[]
-  list: { color: string; id: number; title: string }
   meId: number
   members: BoardMember[]
   onOpenChange: (open: boolean) => void // eslint-disable-line no-unused-vars
   projectId: number
+  /** Column the card starts in (new cards) or its status as the board knows it. */
+  status: TaskStatus
   taskId?: number
 }> = ({
   canEdit,
-  canTick,
+  isAdmin,
   labels: projectLabels,
-  list,
   meId,
   members,
   onOpenChange,
   projectId,
+  status: initialStatus,
   taskId,
 }) => {
   const { dir, locale, t } = useI18n()
@@ -441,6 +405,15 @@ export const CardDialog: React.FC<{
   const [draft, setDraft] = useState('')
   const [assignees, setAssignees] = useState<number[]>(editing || !amMember ? [] : [meId])
   const [labels, setLabels] = useState<number[]>([])
+  const [status, setStatus] = useState<TaskStatus>(initialStatus)
+  const [approvers, setApprovers] = useState<number[]>([])
+  const [approvals, setApprovals] = useState<number[]>([])
+  const [approving, setApproving] = useState(false)
+  const [archived, setArchived] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  // As saved: who may manage the card's existing files, and which files those are.
+  const [savedAssignees, setSavedAssignees] = useState<number[]>([])
+  const [savedFiles, setSavedFiles] = useState<number[]>([])
   // The project's labels as this dialog last saw them: props, plus what was created, edited or
   // deleted here (the launcher's props do not refresh).
   const [allLabels, setAllLabels] = useState<BoardLabel[]>(projectLabels)
@@ -490,12 +463,18 @@ export const CardDialog: React.FC<{
           ),
         )
         setAssignees(relIds(doc.assignees))
+        setSavedAssignees(relIds(doc.assignees))
+        setApprovers(relIds(doc.approvers))
+        setApprovals(relIds(doc.approvals))
+        setStatus(asStatus(doc.status))
+        setArchived(Boolean(doc.archived))
         setLabels(relIds(doc.labels))
         setDue((doc.dueDate as null | string) ?? null)
         setPriority(asPriority(doc.priority))
         const creator = doc.createdBy as { id?: number } | null | number | undefined
         setCreatorId(typeof creator === 'object' ? (creator?.id ?? null) : (creator ?? null))
         const names = (doc.attachmentNames ?? {}) as Record<string, string>
+        setSavedFiles(relIds(doc.attachments))
         setFiles(
           (
             (doc.attachments ?? []) as (
@@ -523,6 +502,16 @@ export const CardDialog: React.FC<{
   }, [editing, taskId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const chosenMembers = members.filter((m) => assignees.includes(m.id))
+  const chosenApprovers = members.filter((m) => approvers.includes(m.id))
+  const isCreator = !editing || (creatorId !== null && creatorId === meId)
+  const canManageApprovers = canEdit && (isAdmin || isCreator)
+  // Existing files: creator, assignees (as saved) and admins. Files added in this form: anyone.
+  const canManageSavedFiles = canEdit && (isAdmin || isCreator || savedAssignees.includes(meId))
+  const canManageFile = (id: number) => canManageSavedFiles || !savedFiles.includes(id)
+  // Approvers as the server will see them: with none chosen, the assignees.
+  const effectiveApprovers = approvers.length ? approvers : assignees
+  const amApprover = editing && effectiveApprovers.includes(meId) && approvers.includes(meId)
+  const approved = approvers.length > 0 && approvers.every((id) => approvals.includes(id))
   const chosenLabels = allLabels.filter((l) => labels.includes(l.id))
   const toggle = (ids: number[], id: number) =>
     ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
@@ -614,8 +603,43 @@ export const CardDialog: React.FC<{
     }
   }
 
-  // Only whoever made the card may delete it (the server enforces the same rule).
-  const canDelete = editing && !loading && creatorId !== null && creatorId === meId
+  // The card's creator or a project admin may delete it (the server enforces the same rule).
+  const canDelete = editing && !loading && canEdit && (isAdmin || (creatorId !== null && creatorId === meId))
+  const canMoveOut = canDelete
+
+  /** The current user ticks (or unticks) their own approval; saved at once. */
+  const toggleApproval = async () => {
+    if (!amApprover || approving) return
+    const next = approvals.includes(meId) ? approvals.filter((id) => id !== meId) : [...approvals, meId]
+    setApproving(true)
+    try {
+      const { doc } = await request(`tasks/${taskId}`, json('PATCH', { approvals: next }), t('common.error'))
+      setApprovals(relIds(doc?.approvals ?? next))
+      toast.success(t(next.includes(meId) ? 'card.approve.done' : 'card.approve.undone'))
+      router.refresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setApproving(false)
+    }
+  }
+
+  /** Archive or restore the card; saved at once. */
+  const toggleArchived = async () => {
+    if (!editing || archiving || !canEdit) return
+    setArchiving(true)
+    try {
+      await request(`tasks/${taskId}`, json('PATCH', { archived: !archived }), t('common.error'))
+      toast.success(t(archived ? 'card.unarchived' : 'card.archivedDone'))
+      setArchived(!archived)
+      onOpenChange(false)
+      router.refresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setArchiving(false)
+    }
+  }
 
   const remove = async () => {
     if (!canDelete || deleting) return
@@ -643,6 +667,8 @@ export const CardDialog: React.FC<{
       ...(pendingItem ? [{ done: false, key: -1, text: pendingItem }] : []),
     ]
     return {
+      // Only those who may change approvers send them (the server refuses others).
+      ...(canManageApprovers ? { approvers } : {}),
       assignees,
       attachmentNames: Object.fromEntries(files.map((f) => [String(f.id), f.name])),
       attachments: files.map((f) => f.id),
@@ -663,6 +689,7 @@ export const CardDialog: React.FC<{
       dueDate: due,
       labels,
       priority,
+      status,
       title: title.trim(),
     }
   }
@@ -690,6 +717,10 @@ export const CardDialog: React.FC<{
 
   const save = async (target?: MoveTarget) => {
     if (!title.trim() || pending || readOnly || uploading.length || (!target && !dirty)) return
+    if (status === 'done' && !assignees.length && !approvers.length) {
+      setError(t('card.doneNeedsAssignee'))
+      return
+    }
     setPending(true)
     setError(null)
     const data = buildData()
@@ -697,17 +728,17 @@ export const CardDialog: React.FC<{
       if (editing) {
         await request(`tasks/${taskId}`, json('PATCH', data), t('common.error'))
         if (target) {
-          const result = await moveTask(taskId, target.projectId, target.listId)
+          const result = await moveTask(taskId, target.projectId)
           if (result.error) throw new Error(result.error)
         }
       } else
         await request(
           'tasks',
-          json('POST', { ...data, list: list.id, project: projectId }),
+          json('POST', { ...data, project: projectId }),
           t('common.error'),
         )
       const before = baseline.current
-      if (target) toast.success(t('card.move.done', { list: target.label }))
+      if (target) toast.success(t('card.move.done', { project: target.label }))
       else if (editing && before)
         toast.success(t('card.edit.saved'), {
           action: { label: t('card.undo'), onClick: () => void undo(before) },
@@ -783,18 +814,37 @@ export const CardDialog: React.FC<{
           <header
             className="flex flex-col gap-3 px-6 pt-5 pb-4"
             style={{
-              background: `linear-gradient(180deg, color-mix(in oklch, ${list.color} 18%, transparent), transparent)`,
+              background: `linear-gradient(180deg, color-mix(in oklch, ${STATUS_COLOR[status]} 18%, transparent), transparent)`,
             }}
           >
             <div className="flex items-center justify-between gap-2">
-              <span
-                className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold text-white"
-                style={{ background: list.color }}
-              >
-                <ListIcon aria-hidden className="size-3.5 shrink-0" />
-                <span className="truncate" dir="auto">
-                  {list.title}
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span
+                  className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold text-white"
+                  style={{ background: STATUS_COLOR[status] }}
+                >
+                  <CircleDot aria-hidden className="size-3.5 shrink-0" />
+                  <span className="truncate">{t(STATUS_LABEL[status])}</span>
                 </span>
+                {editing && status === 'done' && approvers.length > 0 && (
+                  <span
+                    className={cn(
+                      'flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.7rem] font-bold',
+                      approved
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                    )}
+                  >
+                    <BadgeCheck aria-hidden className="size-3.5" />
+                    {approved ? t('card.approved') : t('card.awaitingApproval')}
+                  </span>
+                )}
+                {archived && (
+                  <span className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[0.7rem] font-bold text-muted-foreground">
+                    <Archive aria-hidden className="size-3.5" />
+                    {t('card.archived')}
+                  </span>
+                )}
               </span>
               {editing && (
                 <button
@@ -813,7 +863,7 @@ export const CardDialog: React.FC<{
               {t(editing ? 'card.edit.title' : 'card.new.title')}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              {t('card.new.in', { list: list.title })}
+              {t('card.new.in', { status: t(STATUS_LABEL[status]) })}
             </DialogDescription>
             <textarea
               aria-label={t('card.new.name')}
@@ -834,6 +884,30 @@ export const CardDialog: React.FC<{
             {/* Properties, each under a small caption: people, priority, due date, attachments.
                 Labels get their own box below. */}
             <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+              <Field label={t('card.status')}>
+                <DropdownMenu dir={dir}>
+                  <DropdownMenuTrigger
+                    aria-label={`${t('card.status')}: ${t(STATUS_LABEL[status])}`}
+                    className={chip}
+                    disabled={readOnly || loading}
+                    title={t('card.status')}
+                  >
+                    <CircleDot aria-hidden className="size-4" style={{ color: STATUS_COLOR[status] }} />
+                    {t(STATUS_LABEL[status])}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-48">
+                    <DropdownMenuLabel>{t('card.status')}</DropdownMenuLabel>
+                    {STATUSES.map((s) => (
+                      <DropdownMenuItem key={s} onSelect={() => setStatus(s)}>
+                        <CircleDot aria-hidden className="size-4 shrink-0" style={{ color: STATUS_COLOR[s] }} />
+                        <span className="flex-1">{t(STATUS_LABEL[s])}</span>
+                        {s === status && <Check aria-hidden className="text-primary" />}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </Field>
+
               <Field label={t('card.new.assignees')}>
                 <DropdownMenu dir={dir}>
                   <DropdownMenuTrigger
@@ -881,6 +955,63 @@ export const CardDialog: React.FC<{
                         key={m.id}
                         checked={assignees.includes(m.id)}
                         onCheckedChange={() => setAssignees((all) => toggle(all, m.id))}
+                        onSelect={(e) => e.preventDefault()}
+                      >
+                        <Avatar className="size-6" id={m.id} name={m.name} src={m.avatarUrl} />
+                        <span className="truncate" dir="auto">
+                          {m.display}
+                        </span>
+                        {m.id === meId && (
+                          <span className="text-xs text-muted-foreground">{t('card.new.me')}</span>
+                        )}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </Field>
+
+              <Field label={t('card.approvers')}>
+                <DropdownMenu dir={dir}>
+                  <DropdownMenuTrigger
+                    aria-label={t('card.approvers')}
+                    className={cn(
+                      chip,
+                      chosenApprovers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
+                    )}
+                    disabled={!canManageApprovers || loading}
+                    title={
+                      canManageApprovers
+                        ? chosenApprovers.map((m) => m.display).join('، ') || t('card.approvers.hint')
+                        : t('card.approvers.onlyAdmin')
+                    }
+                  >
+                    {chosenApprovers.length ? (
+                      <span className="flex items-center -space-x-1.5 rtl:space-x-reverse">
+                        {chosenApprovers.slice(0, 5).map((m) => (
+                          <span key={m.id} className="relative">
+                            <Avatar className="size-8" id={m.id} name={m.name} src={m.avatarUrl} />
+                            {approvals.includes(m.id) && (
+                              <span className="absolute -end-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-emerald-500 text-white ring-2 ring-background">
+                                <Check aria-hidden className="size-2.5" strokeWidth={3} />
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      <>
+                        <UserRoundCheck aria-hidden className="size-4" />
+                        {t('card.approvers.sameAsAssignees')}
+                      </>
+                    )}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-64">
+                    <DropdownMenuLabel>{t('card.approvers')}</DropdownMenuLabel>
+                    {members.map((m) => (
+                      <DropdownMenuCheckboxItem
+                        key={m.id}
+                        checked={approvers.includes(m.id)}
+                        onCheckedChange={() => setApprovers((all) => toggle(all, m.id))}
                         onSelect={(e) => e.preventDefault()}
                       >
                         <Avatar className="size-6" id={m.id} name={m.name} src={m.avatarUrl} />
@@ -980,7 +1111,7 @@ export const CardDialog: React.FC<{
                       chipClassName={chip}
                       disabled={loading}
                       labels={allLabels}
-                      onCreate={createLabel}
+                      onCreate={isAdmin ? createLabel : undefined}
                       onToggle={(id) => setLabels((all) => toggle(all, id))}
                       selected={labels}
                     />
@@ -1002,6 +1133,25 @@ export const CardDialog: React.FC<{
                   <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
                     {t('card.edit.readOnly')}
                   </p>
+                )}
+                {amApprover && status === 'done' && (
+                  <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-500/10 px-4 py-3">
+                    <BadgeCheck aria-hidden className="size-5 text-emerald-600 dark:text-emerald-400" />
+                    <span className="min-w-0 flex-1 text-sm leading-6">
+                      {t(approvals.includes(meId) ? 'card.approve.youApproved' : 'card.approve.ask')}
+                    </span>
+                    <Button
+                      className="h-9 rounded-lg"
+                      disabled={approving || pending}
+                      onClick={() => void toggleApproval()}
+                      size="sm"
+                      type="button"
+                      variant={approvals.includes(meId) ? 'outline' : 'default'}
+                    >
+                      {approving && <Loader2 aria-hidden className="size-4 animate-spin" />}
+                      {t(approvals.includes(meId) ? 'card.approve.undo' : 'card.approve')}
+                    </Button>
+                  </div>
                 )}
                 <Section icon={TextAlignStart} label={t('card.new.description')}>
                   <textarea
@@ -1047,7 +1197,7 @@ export const CardDialog: React.FC<{
                                 ? 'border-emerald-500 bg-emerald-500 text-white'
                                 : 'border-muted-foreground/40 hover:border-emerald-500',
                             )}
-                            disabled={readOnly || !editing || !canTick}
+                            disabled={readOnly}
                             onClick={() =>
                               setItems((all) =>
                                 all.map((x) => (x.key === item.key ? { ...x, done: !x.done } : x)),
@@ -1154,9 +1304,9 @@ export const CardDialog: React.FC<{
                                 all.map((x) => (x.id === f.id ? { ...x, name } : x)),
                               )
                             }
-                            readOnly={readOnly}
+                            readOnly={readOnly || !canManageFile(f.id)}
                           />
-                          {!readOnly && (
+                          {!readOnly && canManageFile(f.id) && (
                             <button
                               aria-label={t('card.attach.remove')}
                               className="absolute end-1.5 top-1.5 grid size-7 cursor-pointer place-items-center rounded-full bg-background/90 text-muted-foreground opacity-0 shadow transition group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
@@ -1238,7 +1388,7 @@ export const CardDialog: React.FC<{
                 </div>
               ) : (
                 <span className="flex flex-col gap-2 sm:me-auto sm:flex-row sm:items-center">
-                  <span title={canDelete || loading ? undefined : t('card.delete.onlyCreator')}>
+                  <span title={canDelete || loading ? undefined : t('card.delete.onlyCreatorOrAdmin')}>
                     <Button
                       aria-label={t('card.delete')}
                       className="h-11 w-full rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40 sm:w-auto"
@@ -1252,6 +1402,24 @@ export const CardDialog: React.FC<{
                     </Button>
                   </span>
                   {!readOnly && (
+                    <Button
+                      className="h-11 w-full rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary sm:w-auto"
+                      disabled={loading || pending || archiving}
+                      onClick={() => void toggleArchived()}
+                      type="button"
+                      variant="ghost"
+                    >
+                      {archiving ? (
+                        <Loader2 aria-hidden className="size-4 animate-spin" />
+                      ) : archived ? (
+                        <ArchiveRestore aria-hidden className="size-4" />
+                      ) : (
+                        <Archive aria-hidden className="size-4" />
+                      )}
+                      {t(archived ? 'card.unarchive' : 'card.archive')}
+                    </Button>
+                  )}
+                  {canMoveOut && (
                     <Button
                       className="h-11 w-full rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary sm:w-auto"
                       disabled={loading || pending}
@@ -1295,9 +1463,9 @@ export const CardDialog: React.FC<{
             title={title}
           />
         )}
-        {editing && !readOnly && (
+        {editing && canMoveOut && (
           <MoveDialog
-            current={{ listId: list.id, projectId }}
+            currentProjectId={projectId}
             onMove={(target) => save(target)}
             onOpenChange={setMoving}
             open={moving}

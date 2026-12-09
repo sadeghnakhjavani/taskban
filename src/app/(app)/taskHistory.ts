@@ -5,12 +5,13 @@ import { getPayload } from 'payload'
 
 import { relId } from '@/access/taskban/roles'
 import { asPriority, type Priority } from '@/components/board/priority'
+import { asStatus, type TaskStatus } from '@/components/board/status'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { maskMobile } from '@/lib/mobile/normalize'
 
 /** Someone in the history; `null` name when the account is gone. */
 export type HistoryPerson = { avatarUrl: null | string; id: number; name: null | string }
-/** A named thing (label, list, project, file); `null` name when it has been deleted since. */
+/** A named thing (label, project, file); `null` name when it has been deleted since. */
 export type HistoryRef = { color?: null | string; id: number | string; name: null | string }
 
 export type HistoryChange =
@@ -19,9 +20,12 @@ export type HistoryChange =
   | { from: Priority; to: Priority; type: 'priority' }
   | { from: null | string; to: null | string; type: 'due' }
   | { added: HistoryPerson[]; removed: HistoryPerson[]; type: 'assignees' }
+  | { added: HistoryPerson[]; removed: HistoryPerson[]; type: 'approvers' }
+  | { added: HistoryPerson[]; removed: HistoryPerson[]; type: 'approvals' }
+  | { to: boolean; type: 'approved' }
   | { added: HistoryRef[]; removed: HistoryRef[]; type: 'labels' }
   | { added: HistoryRef[]; removed: HistoryRef[]; type: 'attachments' }
-  | { from: HistoryRef | null; to: HistoryRef | null; type: 'list' }
+  | { from: TaskStatus; to: TaskStatus; type: 'status' }
   | { from: HistoryRef | null; to: HistoryRef | null; type: 'project' }
   | { to: boolean; type: 'completed' }
   | { to: boolean; type: 'archived' }
@@ -34,7 +38,7 @@ export type HistoryEntry = {
 } & (
   | { changes: HistoryChange[]; kind: 'update' }
   | { kind: 'comment'; text: string }
-  | { kind: 'create'; list: HistoryRef | null; project: HistoryRef | null }
+  | { kind: 'create'; project: HistoryRef | null }
 )
 
 type RichNode = { children?: RichNode[]; text?: string }
@@ -117,7 +121,6 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
   // Everything the rows point at, fetched once.
   const want = {
     labels: new Set<number>(),
-    lists: new Set<number>(),
     media: new Set<number>(),
     projects: new Set<number>(),
     users: new Set<number>(),
@@ -130,16 +133,17 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
     const diff = (row.diff ?? {}) as Record<string, { from: unknown; to: unknown }>
     for (const side of ['from', 'to'] as const) {
       add(want.users, idsOf(diff.assignees?.[side]))
+      add(want.users, idsOf(diff.approvers?.[side]))
+      add(want.users, idsOf(diff.approvals?.[side]))
       add(want.labels, idsOf(diff.labels?.[side]))
       add(want.media, idsOf(diff.attachments?.[side]))
-      add(want.lists, [idOf(diff.list?.[side])])
       add(want.projects, [idOf(diff.project?.[side])])
     }
   }
   for (const c of comments.docs) add(want.users, [idOf(c.author)])
 
   const find = <T>(
-    collection: 'labels' | 'lists' | 'media' | 'projects' | 'users',
+    collection: 'labels' | 'media' | 'projects' | 'users',
     ids: Set<number>,
     select: Record<string, true>,
   ) =>
@@ -156,7 +160,7 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
           .then((r) => r.docs as T[])
       : Promise.resolve([] as T[])
 
-  const [users, labels, lists, media, projects] = await Promise.all([
+  const [users, labels, media, projects] = await Promise.all([
     find<{ avatar?: unknown; id: number; mobile: string; name?: null | string }>(
       'users',
       want.users,
@@ -165,10 +169,6 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
     find<{ color: string; id: number; name: string }>('labels', want.labels, {
       color: true,
       name: true,
-    }),
-    find<{ color?: null | string; id: number; title: string }>('lists', want.lists, {
-      color: true,
-      title: true,
     }),
     find<{ filename?: null | string; id: number }>('media', want.media, { filename: true }),
     find<{ color?: null | string; id: number; name: string }>('projects', want.projects, {
@@ -209,11 +209,6 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
     (l) => l.name,
     (l) => l.color,
   )
-  const listRef = ref(
-    lists,
-    (l) => l.title,
-    (l) => l.color ?? null,
-  )
   const projectRef = ref(
     projects,
     (p) => p.name,
@@ -229,8 +224,7 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
   for (const row of log.docs) {
     const base = { actor: person(idOf(row.actor)), at: row.createdAt, id: `a${row.id}` }
     if (row.action === 'create') {
-      // Which list it started in is not logged; the project is the row's own.
-      entries.push({ ...base, kind: 'create', list: null, project: projectRef(idOf(row.project)) })
+      entries.push({ ...base, kind: 'create', project: projectRef(idOf(row.project)) })
       continue
     }
     if (row.action !== 'update') continue
@@ -258,14 +252,23 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
         to: projectRef(idOf(diff.project.to)),
         type: 'project',
       })
-    if (diff.list && idOf(diff.list.from) !== idOf(diff.list.to))
-      changes.push({
-        from: listRef(idOf(diff.list.from)),
-        to: listRef(idOf(diff.list.to)),
-        type: 'list',
-      })
-    if (diff.completed && Boolean(diff.completed.from) !== Boolean(diff.completed.to))
+    if (diff.status && asStatus(diff.status.from) !== asStatus(diff.status.to))
+      changes.push({ from: asStatus(diff.status.from), to: asStatus(diff.status.to), type: 'status' })
+    // `completed` mirrors the status; only old rows without a status change show it.
+    else if (diff.completed && Boolean(diff.completed.from) !== Boolean(diff.completed.to))
       changes.push({ to: Boolean(diff.completed.to), type: 'completed' })
+    if (diff.approved && Boolean(diff.approved.from) !== Boolean(diff.approved.to))
+      changes.push({ to: Boolean(diff.approved.to), type: 'approved' })
+    for (const key of ['approvers', 'approvals'] as const) {
+      if (!diff[key]) continue
+      const { added, removed } = setDiff(idsOf(diff[key].from), idsOf(diff[key].to))
+      if (added.length || removed.length)
+        changes.push({
+          added: added.map((id) => person(id)!),
+          removed: removed.map((id) => person(id)!),
+          type: key,
+        })
+    }
     if (diff.archived && Boolean(diff.archived.from) !== Boolean(diff.archived.to))
       changes.push({ to: Boolean(diff.archived.to), type: 'archived' })
     if (diff.assignees) {

@@ -3,13 +3,15 @@ import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
 import { cache } from 'react'
 
-import { isOrgAdmin, relId } from '@/access/taskban/roles'
+import { isWorkspaceOwner, relId, type ProjectRole } from '@/access/taskban/roles'
+import { workspaceRoleOf } from '@/lib/workspace'
 
 import { pageContext } from '../../session'
 
 /**
  * The project behind /projects/[id]/…, read as the signed-in user (404 when they cannot see it),
- * with their role in it. Cached per request, so the layout and the page share one lookup.
+ * with their role in it (the workspace's owner runs every project in it). Cached per request, so
+ * the layout and the page share one lookup.
  */
 export const loadProject = cache(async (rawId: string) => {
   const id = Number(rawId)
@@ -22,9 +24,9 @@ export const loadProject = cache(async (rawId: string) => {
     .catch(() => null)
   if (!project) notFound()
 
-  const role = isOrgAdmin(ctx.user)
-    ? 'admin'
-    : (project.members?.find((m) => String(relId(m.user)) === String(ctx.user.id))?.role ?? 'viewer')
+  const workspaceRole = await workspaceRoleOf(ctx.user, project.workspace)
+  const row = project.members?.find((m) => String(relId(m.user)) === String(ctx.user.id))
+  const role: ProjectRole = isWorkspaceOwner(workspaceRole) || row?.role === 'admin' ? 'admin' : 'project_member'
 
-  return { ...ctx, id, payload, project, role }
+  return { ...ctx, id, payload, project, role, workspaceRole }
 })

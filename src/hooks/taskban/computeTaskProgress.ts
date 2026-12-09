@@ -11,11 +11,11 @@ import { relId } from '@/access/taskban/roles'
 
 type Checklist = { items?: Array<{ done?: boolean | null }> | null }
 
-/** Task progress: no items → 1 unit (done when completed); otherwise count items. */
+/** Task progress: no items → 1 unit (done when status is `done`); otherwise count items. */
 export const computeTaskProgress: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
   const checklists = (data.checklists ?? originalDoc?.checklists ?? []) as Checklist[]
   const items = checklists.flatMap((c) => c.items ?? [])
-  const completed = data.completed ?? originalDoc?.completed
+  const completed = (data.status ?? originalDoc?.status) === 'done'
   if (items.length === 0) {
     data.progressTotal = 1
     data.progressDone = completed ? 1 : 0

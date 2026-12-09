@@ -5,14 +5,8 @@ import {
   type Where,
 } from 'payload'
 
-import { isOrgAdmin, isUser, relId } from '@/access/taskban/roles'
-import {
-  canWriteInProject,
-  projectAdminOnly,
-  projectIdsWithRole,
-  projectRole,
-  projectScopedRead,
-} from '@/access/taskban/projectAccess'
+import { relId } from '@/access/taskban/roles'
+import { projectAdminCreate, projectAdminOnly, projectScopedRead } from '@/access/taskban/projectAccess'
 import { immutable, setCreatedBy } from '@/hooks/taskban/setCreatedBy'
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -55,14 +49,8 @@ export const Labels: CollectionConfig = {
   admin: { group: 'TaskBan', useAsTitle: 'name', defaultColumns: ['name', 'color', 'project'] },
   access: {
     read: projectScopedRead(),
-    // Any project member except viewers.
-    create: async ({ req, data }) => {
-      if (isOrgAdmin(req.user)) return true
-      if (!isUser(req.user)) return false
-      if (!data) return (await projectIdsWithRole(req, ['admin', 'member'])).length > 0
-      return canWriteInProject(await projectRole(req, data.project))
-    },
-    // Renaming, recoloring and deleting: project admins only (org admins: all).
+    // Project admins manage labels; every member may put them on tasks.
+    create: projectAdminCreate(),
     update: projectAdminOnly(),
     delete: projectAdminOnly(),
   },

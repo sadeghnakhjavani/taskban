@@ -62,7 +62,7 @@ const postJson = async (path: string, body?: unknown) => {
 
 /**
  * Users sign in with mobile + one-time code (`/api/auth/otp/*`); there is no password and no
- * sign-up (accounts are created by the organization's owner/admins).
+ * separate sign-up (a first code registers a free-plan account).
  */
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>()

@@ -9,8 +9,9 @@ import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 /**
- * The "done" circle of a task row, like the one on board cards: ticks or unticks the card at once
- * (optimistically). Only the card's assignees may tick it (the server checks too).
+ * The "done" circle of a task row, like the one on board cards: moves the card to done, or back to
+ * doing, at once (optimistically). Any project member may; a card with no assignee and no
+ * approver cannot be done (the server checks too).
  */
 export const TaskTick: React.FC<{
   canTick: boolean
@@ -27,7 +28,7 @@ export const TaskTick: React.FC<{
 
   const toggle = async () => {
     if (!canTick) {
-      toast.info(t('card.tickDenied'))
+      toast.info(t(done ? 'board.readOnly' : 'card.doneNeedsAssignee'))
       return
     }
     if (busy) return
@@ -37,7 +38,7 @@ export const TaskTick: React.FC<{
     onChange?.(next)
     try {
       const res = await fetch(`/api/tasks/${taskId}`, {
-        body: JSON.stringify({ completed: next }),
+        body: JSON.stringify({ status: next ? 'done' : 'doing' }),
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         method: 'PATCH',
@@ -69,7 +70,7 @@ export const TaskTick: React.FC<{
         e.stopPropagation()
         void toggle()
       }}
-      title={t(canTick ? (done ? 'card.markOpen' : 'card.markDone') : 'card.tickDenied')}
+      title={t(canTick ? (done ? 'card.markOpen' : 'card.markDone') : 'card.doneNeedsAssignee')}
       type="button"
     >
       {done ? (

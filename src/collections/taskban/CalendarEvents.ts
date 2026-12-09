@@ -1,6 +1,6 @@
 import type { CollectionConfig, Where } from 'payload'
 
-import { isUser, isOrgAdmin, userId } from '@/access/taskban/roles'
+import { isUser, isPanelUser, userId } from '@/access/taskban/roles'
 import {
   canWriteInProject,
   NONE,
@@ -10,8 +10,8 @@ import {
 import { immutable, setCreatedBy } from '@/hooks/taskban/setCreatedBy'
 
 /**
- * Standalone calendar events. Empty `project` = organization-wide (e.g. Iranian holidays),
- * managed by org owner/admin. Task due dates and member birthdays are derived, not stored here.
+ * Standalone calendar events. Empty `project` = app-wide (e.g. Iranian holidays), managed from the
+ * panel. Task due dates and member birthdays are derived, not stored here.
  */
 export const CalendarEvents: CollectionConfig = {
   slug: 'calendar-events',
@@ -19,7 +19,7 @@ export const CalendarEvents: CollectionConfig = {
   defaultSort: 'start',
   access: {
     read: async ({ req }) => {
-      if (isOrgAdmin(req.user)) return true
+      if (isPanelUser(req.user)) return true
       if (!isUser(req.user)) return false
       const ids = await projectIdsWithRole(req)
       const or: Where[] = [{ project: { exists: false } }]
@@ -27,22 +27,22 @@ export const CalendarEvents: CollectionConfig = {
       return { or }
     },
     create: async ({ req, data }) => {
-      if (isOrgAdmin(req.user)) return true
+      if (isPanelUser(req.user)) return true
       if (!isUser(req.user)) return false
       if (!data) return true
       if (!data.project) return false
       return canWriteInProject(await projectRole(req, data.project))
     },
     update: async ({ req }) => {
-      if (isOrgAdmin(req.user)) return true
+      if (isPanelUser(req.user)) return true
       if (!userId(req.user)) return false
-      const ids = await projectIdsWithRole(req, ['admin', 'member'])
+      const ids = await projectIdsWithRole(req)
       return ids.length ? { project: { in: ids } } : NONE
     },
     delete: async ({ req }) => {
-      if (isOrgAdmin(req.user)) return true
+      if (isPanelUser(req.user)) return true
       if (!userId(req.user)) return false
-      const ids = await projectIdsWithRole(req, ['admin', 'member'])
+      const ids = await projectIdsWithRole(req)
       return ids.length ? { project: { in: ids } } : NONE
     },
   },

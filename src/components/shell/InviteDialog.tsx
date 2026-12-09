@@ -12,13 +12,14 @@ import { Label } from '@/components/ui/label'
 import { toAsciiDigits } from '@/lib/i18n/digits'
 import { useI18n } from '@/providers/I18n'
 
-const ROLES = ['member', 'admin', 'viewer'] as const
+const ROLES = ['project_member', 'admin'] as const
 
 const selectClass =
   'h-11 w-full cursor-pointer rounded-xl border border-input bg-background px-3 text-sm shadow-xs transition-shadow'
 
 /**
- * Invite by mobile into one of the projects the caller administers (`POST /api/projects/:id/invite`).
+ * Invite by mobile into one of the projects the caller administers (`POST /api/invitations/send`).
+ * Someone outside the workspace waits for the owner's approval first; then they accept or reject.
  * Unknown numbers get a free account they sign in to with a code.
  */
 export const InviteDialog: React.FC<{
@@ -30,7 +31,7 @@ export const InviteDialog: React.FC<{
   const router = useRouter()
   const [mobile, setMobile] = useState('')
   const [projectId, setProjectId] = useState<string>(projects[0] ? String(projects[0].id) : '')
-  const [role, setRole] = useState<(typeof ROLES)[number]>('member')
+  const [role, setRole] = useState<(typeof ROLES)[number]>('project_member')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<null | string>(null)
 
@@ -42,15 +43,18 @@ export const InviteDialog: React.FC<{
     setPending(true)
     setError(null)
     try {
-      const res = await fetch(`/api/projects/${projectId}/invite`, {
-        body: JSON.stringify({ mobile, role }),
+      const res = await fetch('/api/invitations/send', {
+        body: JSON.stringify({ mobile, project: Number(projectId), role }),
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
-      const data = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] }
+      const data = (await res.json().catch(() => ({}))) as {
+        errors?: { message?: string }[]
+        invitation?: { status?: string }
+      }
       if (!res.ok) throw new Error(data.errors?.[0]?.message || t('invite.error'))
-      toast.success(t('invite.done'))
+      toast.success(t(data.invitation?.status === 'pending_owner' ? 'invite.sentToOwner' : 'invite.sent'))
       setMobile('')
       onOpenChange(false)
       router.refresh()

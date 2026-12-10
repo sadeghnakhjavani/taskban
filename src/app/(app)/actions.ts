@@ -5,6 +5,7 @@ import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { getPayload } from 'payload'
 
+import { relId } from '@/access/taskban/roles'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { LOCALE_COOKIE, isLocale } from '@/lib/i18n/messages'
 import { getI18n } from '@/lib/i18n/server'
@@ -131,6 +132,7 @@ export async function copyProject(projectId: number): Promise<{ error?: string; 
       pagination: false,
       select: {
         checklists: true,
+        dependsOn: true,
         dueDate: true,
         order: true,
         priority: true,
@@ -142,8 +144,10 @@ export async function copyProject(projectId: number): Promise<{ error?: string; 
       user,
       where: { and: [{ project: { equals: projectId } }, { archived: { not_equals: true } }] },
     })
+    // Old card id → its copy, to point the copies' dependencies at each other.
+    const copies = new Map<number, number>()
     for (const task of tasks.docs) {
-      await payload.create({
+      const created = await payload.create({
         collection: 'tasks',
         data: {
           checklists: (task.checklists ?? []).map((c) => ({
@@ -161,6 +165,20 @@ export async function copyProject(projectId: number): Promise<{ error?: string; 
         context,
         overrideAccess: true,
       })
+      copies.set(task.id, created.id)
+    }
+    for (const task of tasks.docs) {
+      const deps = (task.dependsOn ?? [])
+        .map((d) => copies.get(Number(relId(d))))
+        .filter((id): id is number => typeof id === 'number')
+      if (deps.length)
+        await payload.update({
+          collection: 'tasks',
+          context,
+          data: { dependsOn: deps },
+          id: copies.get(task.id)!,
+          overrideAccess: true,
+        })
     }
   } catch (err) {
     if (copyId !== null)

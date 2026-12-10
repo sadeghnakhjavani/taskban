@@ -1,13 +1,14 @@
 'use client'
 
 import { ChevronDown, Crosshair } from 'lucide-react'
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { Avatar } from '@/components/shell/Avatar'
 import { localizeDigits } from '@/lib/i18n/digits'
 import type { Locale, MessageKey } from '@/lib/i18n/messages'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
+import { toast } from 'sonner'
 
 import { CardLauncher } from './CardLauncher'
 import { FA_DAYS, EN_DAYS, FA_MONTHS, monthTitle, startOfDay, weekStart, ymd } from './DuePicker'
@@ -27,6 +28,8 @@ const SCALE: Record<Zoom, { cap: number; day: number; pad: number }> = {
 
 const DAY_MS = 86_400_000
 const OVERDUE_COLOR = '#ef4444'
+/** Cards with no due day: their group and markers, apart from every status colour. */
+const NO_DUE_COLOR = '#a855f7'
 const addDays = (date: Date, n: number) => {
   const d = new Date(date)
   d.setDate(d.getDate() + n)
@@ -54,15 +57,51 @@ const segments = (days: Date[], keyOf: (d: Date) => string): Segment[] => { // e
   return out
 }
 
+type GanttProps = ProjectTaskData & {
+  /** May change cards' dates (every project member; the server checks too). */
+  canEdit: boolean
+}
+
+type Dates = { dueDate: null | string; startDate: string }
+type DragMode = 'end' | 'move' | 'start'
+type Drag = { delta: number; due: null | string; id: number; mode: DragMode; start: string }
+
+/** Whole local days later (or earlier), keeping the time of day. */
+const shiftIso = (iso: string, days: number) => {
+  const d = new Date(iso)
+  d.setDate(d.getDate() + days)
+  return d.toISOString()
+}
+/** What a drag does to the card's dates; only the dates it moves are sent. */
+const shifted = (d: Drag, delta: number): Dates => ({
+  dueDate: d.due && d.mode !== 'start' ? shiftIso(d.due, delta) : d.due,
+  startDate: d.mode !== 'end' || !d.due ? shiftIso(d.start, d.mode === 'end' && !d.due ? 0 : delta) : d.start,
+})
+/** Resizing never turns a bar inside out: start stays on or before the due day. */
+const clampDelta = (d: Drag, delta: number) => {
+  if (!d.due || d.mode === 'move') return delta
+  const gap = dayDiff(new Date(d.start), new Date(d.due))
+  if (gap < 0) return delta // a diamond (start after due): only the due day moves, freely
+  return d.mode === 'start' ? Math.min(delta, gap) : Math.max(delta, -gap)
+}
+
+/** Row heights in px, matching `ROW` and `GROUP_ROW` (borders included), for the arrows. */
+const ROW_PX = 44
+const GROUP_PX = 40
+
 const ROW = 'h-11'
-const GROUP_ROW = 'h-9'
+const GROUP_ROW = 'h-10'
+/** A status group's band: a tint of its colour, so groups stand apart from the cards in them. */
+const groupBand = (c: string) => {
+  return { backgroundColor: `color-mix(in oklab, ${c} 14%, var(--card))`, borderInlineStartColor: c }
+}
 
 /**
  * The project's cards on a timeline: one row per card, from its start to its due day, grouped by
  * status (cards with no due day last). Jalali months and Saturday weeks in Persian, and time runs
  * right to left there (bars use logical insets). A tap on a row opens the card.
  */
-export const ProjectGantt: React.FC<ProjectTaskData> = (props) => {
+export const ProjectGantt: React.FC<GanttProps> = (props) => {
   // Drawn in the browser only: "today" and day boundaries follow the viewer's clock and time
   // zone, which the server cannot know.
   const [now, setNow] = useState<Date | null>(null)
@@ -71,12 +110,16 @@ export const ProjectGantt: React.FC<ProjectTaskData> = (props) => {
   return <GanttChart {...props} now={now} />
 }
 
-const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, tasks }) => {
+const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks }) => {
   const { dir, locale, t } = useI18n()
+  const router = useRouter()
+  const timeline = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState<Zoom>('week')
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [openId, setOpenId] = useState<null | number>(null)
   const [hover, setHover] = useState<null | number>(null)
+  // A group's row is two halves (name, timeline) that light up and toggle as one.
+  const [hoverGroup, setHoverGroup] = useState<null | string>(null)
   const todayLine = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const nameColumn = useRef<HTMLDivElement>(null)
@@ -94,7 +137,6 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
 
   const today = startOfDay(now)
   const scale = SCALE[zoom]
-  const people = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
 
   // Groups: each status (cards with a due day), then the cards without one.
   const groups = useMemo(() => {
@@ -109,7 +151,7 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
         tasks: scheduled.filter((x) => x.status === status).sort(byStart),
       })),
       {
-        color: null,
+        color: NO_DUE_COLOR,
         key: 'none',
         label: t('gantt.noDue'),
         tasks: tasks.filter((x) => !x.dueDate).sort(byStart),
@@ -214,21 +256,123 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
         : 0
   const isOverdue = (task: ProjectTask) =>
     !!task.dueDate && task.status !== 'done' && !task.completed && new Date(task.dueDate) < now
-  const tooltip = (task: ProjectTask) => {
+  const tooltip = (raw: ProjectTask) => {
+    const task = dated(raw)
     const { due, start } = span(task)
     const dates = `${t('ptasks.start')}: ${shortDay(start, locale)}${due ? ` · ${t('ptasks.due')}: ${shortDay(due, locale)}` : ''}`
-    return [task.title, dates, isOverdue(task) ? t('gantt.overdue') : ''].filter(Boolean).join('\n')
+    return [task.title, dates, isOverdue(task) ? t('gantt.overdue') : '', canEdit ? t('gantt.dragHint') : '']
+      .filter(Boolean)
+      .join('\n')
   }
 
   const clampIndex = (i: number) => Math.min(Math.max(i, 0), days.length - 1)
 
-  const bar = (task: ProjectTask) => {
+  // --- Dragging: a bar's body moves both dates, its edges move one; a dot moves the start and a
+  // diamond the due day. Dates shift by whole days and keep their time of day. The layout (days
+  // drawn, row order) stays on the saved dates until the save lands, so nothing jumps mid-drag.
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const [saved, setSaved] = useState<Map<number, Dates>>(() => new Map())
+  useEffect(() => setSaved(new Map()), [tasks]) // fresh data from the server replaces them
+  const dragged = useRef(false)
+
+  /** The card's dates as shown: mid-drag preview, else a save not yet back from the server. */
+  const dated = (task: ProjectTask): ProjectTask => {
+    if (drag?.id === task.id) return { ...task, ...shifted(drag, drag.delta) }
+    const pending = saved.get(task.id)
+    return pending ? { ...task, ...pending } : task
+  }
+
+  /** Days from the timeline's start (fractional) under a pointer, either direction. */
+  const dayAt = (clientX: number) => {
+    const box = timeline.current?.getBoundingClientRect()
+    if (!box) return 0
+    return (dir === 'rtl' ? box.right - clientX : clientX - box.left) / scale.day
+  }
+
+  const begin = (event: React.PointerEvent, task: ProjectTask, mode: DragMode) => {
+    if (!canEdit || event.button !== 0) return
+    event.stopPropagation()
+    const origin = dayAt(event.clientX)
+    const startX = event.clientX
+    // From the dates on screen: an earlier drag's save may not be back from the server yet.
+    const shown = dated(task)
+    const base: Drag = { delta: 0, due: shown.dueDate, id: task.id, mode, start: shown.startDate }
+    let current = base
+    setDrag(base)
+    const move = (e: PointerEvent) => {
+      if (Math.abs(e.clientX - startX) > 3) dragged.current = true
+      const delta = clampDelta(base, Math.round(dayAt(e.clientX) - origin))
+      if (delta !== current.delta) {
+        current = { ...base, delta }
+        setDrag(current)
+      }
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      setDrag(null)
+      if (current.delta) void save(task, current)
+      // The click that ends a drag must not also open the card.
+      setTimeout(() => (dragged.current = false), 0)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+
+  const save = async (task: ProjectTask, d: Drag) => {
+    const next = shifted(d, d.delta)
+    setSaved((m) => new Map(m).set(task.id, next))
+    // Only the dates this drag moved.
+    const body: Partial<Dates> = {}
+    if (next.startDate !== d.start) body.startDate = next.startDate
+    if (next.dueDate !== d.due) body.dueDate = next.dueDate
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        body: JSON.stringify(body),
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH',
+      })
+      const answer = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] }
+      if (!res.ok) throw new Error(answer.errors?.[0]?.message || t('common.error'))
+      router.refresh()
+    } catch (err) {
+      setSaved((m) => {
+        const copy = new Map(m)
+        copy.delete(task.id)
+        return copy
+      })
+      toast.error(err instanceof Error ? err.message : t('common.error'))
+    }
+  }
+
+  const open = (id: number) => {
+    if (!dragged.current) setOpenId(id)
+  }
+
+  const handle = (task: ProjectTask, mode: 'end' | 'start') => (
+    <span
+      className={cn(
+        'absolute inset-y-0 z-10 w-2 cursor-ew-resize touch-none opacity-0 transition-opacity group-hover/bar:opacity-100',
+        mode === 'start' ? 'start-0 rounded-s-md' : 'end-0 rounded-e-md',
+        'bg-black/25',
+      )}
+      onPointerDown={(e) => begin(e, task, mode)}
+    />
+  )
+
+  const bar = (raw: ProjectTask) => {
+    const task = dated(raw)
     const { due, inverted, start } = span(task)
+    const moving = drag?.id === task.id
     const late = isOverdue(task)
     // Overdue cards turn red whatever their status, and pulse slowly.
-    const color = late ? OVERDUE_COLOR : STATUS_COLOR[task.status]
+    const color = late ? OVERDUE_COLOR : due ? STATUS_COLOR[task.status] : NO_DUE_COLOR
     const done = task.status === 'done' || task.completed
-    const marker = (at: Date, round: boolean) => {
+    // One day, not a span: a diamond (no due day: on its start; start after due: on its due day).
+    const marker = (at: Date, mode: 'end' | 'start') => {
       const i = indexOf(at)
       if (i < 0 || i >= days.length) return null
       return (
@@ -236,16 +380,19 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
           aria-hidden
           className={cn(
             'absolute top-1/2 size-3 -translate-y-1/2',
-            round ? 'rounded-full' : 'rotate-45 rounded-[3px]',
+            canEdit && 'cursor-grab touch-none',
+            moving && 'cursor-grabbing ring-2 ring-foreground/30',
+            'rotate-45 rounded-[3px]',
             late && 'tb-overdue',
             done && 'opacity-60',
           )}
+          onPointerDown={(e) => begin(e, raw, mode)}
           style={{ backgroundColor: color, insetInlineStart: i * scale.day + scale.day / 2 - 6 }}
         />
       )
     }
-    if (!due) return marker(start, true)
-    if (inverted) return marker(due, false)
+    if (!due) return marker(start, 'start')
+    if (inverted) return marker(due, 'end')
 
     const from = indexOf(start)
     const to = indexOf(due)
@@ -258,14 +405,20 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
       <span
         aria-hidden
         className={cn(
-          'absolute top-1/2 flex h-6 -translate-y-1/2 items-center overflow-hidden rounded-md text-[0.7rem] font-semibold text-white shadow-sm',
+          'group/bar absolute top-1/2 flex h-6 -translate-y-1/2 items-center overflow-hidden rounded-md text-[0.7rem] font-semibold text-white shadow-sm',
+          canEdit && 'cursor-grab touch-none',
+          moving && 'cursor-grabbing shadow-md ring-2 ring-foreground/25',
           from < 0 && 'rounded-s-none',
           to >= days.length && 'rounded-e-none',
           late && 'tb-overdue',
           done && 'opacity-60',
         )}
+        onPointerDown={(e) => begin(e, raw, 'move')}
         style={{ backgroundColor: color, insetInlineStart: a * scale.day, width: px }}
       >
+        {/* Edges change one date; too thin a bar (month scale) only moves. */}
+        {canEdit && px >= 24 && from >= 0 && handle(raw, 'start')}
+        {canEdit && px >= 24 && to < days.length && handle(raw, 'end')}
         {/* What is left to do reads lighter than what is done. */}
         {pct < 1 && (
           <span
@@ -282,16 +435,71 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
     )
   }
 
+  // --- Dependency arrows: from the end of each card a card waits for to that card's start.
+  const arrowId = useId()
+  const arrows = (() => {
+    // Where each visible row sits (collapsed groups hide theirs).
+    const rowY = new Map<number, number>()
+    let y = 0
+    for (const g of groups) {
+      y += GROUP_PX
+      if (collapsed.has(g.key)) continue
+      for (const task of g.tasks) {
+        rowY.set(task.id, y + ROW_PX / 2)
+        y += ROW_PX
+      }
+    }
+    const byId = new Map(tasks.map((task) => [task.id, dated(task)]))
+    const clampX = (x: number) => Math.min(Math.max(x, 0), width)
+    // Logical x (from the timeline's start) of a card's two ends as drawn.
+    const ends = (task: ProjectTask) => {
+      const { due, inverted, start } = span(task)
+      if (!due || inverted) {
+        const mid = (indexOf(due && inverted ? due : start) + 0.5) * scale.day
+        return { from: clampX(mid - 7), to: clampX(mid + 7) }
+      }
+      return { from: clampX(indexOf(start) * scale.day), to: clampX((indexOf(due) + 1) * scale.day) }
+    }
+    const lines: { conflict: boolean; d: string; key: string }[] = []
+    for (const task of tasks) {
+      const y2 = rowY.get(task.id)
+      if (y2 === undefined) continue
+      const next = byId.get(task.id)!
+      for (const depId of task.dependsOn) {
+        const dep = byId.get(depId)
+        const y1 = rowY.get(depId)
+        if (!dep || y1 === undefined) continue // archived, or in a collapsed group
+        const x1 = ends(dep).to
+        const x2 = ends(next).from
+        // Waits for a card that is not due yet by the time it starts.
+        const depEnd = dep.dueDate ?? dep.startDate
+        const conflict = dayDiff(new Date(depEnd), new Date(next.startDate)) < 0
+        const down = y2 > y1 ? 1 : -1
+        const d =
+          x2 - x1 >= 16
+            ? `M${x1} ${y1} H${x1 + 8} V${y2} H${x2 - 2}`
+            : // Not enough room: step past the bar, along the row boundary, and back.
+              `M${x1} ${y1} H${x1 + 8} V${y2 - (down * ROW_PX) / 2} H${x2 - 10} V${y2} H${x2 - 2}`
+        lines.push({ conflict, d, key: `${depId}-${task.id}` })
+      }
+    }
+    return { height: y, lines }
+  })()
+
   const legend = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {STATUSES.map((s: TaskStatus) => (
         <span key={s} className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2.5 rounded-sm" style={{ backgroundColor: STATUS_COLOR[s] }} />
+          <span aria-hidden className="size-2 rotate-45 rounded-[2px]" style={{ backgroundColor: STATUS_COLOR[s] }} />
           {t(STATUS_LABEL[s])}
         </span>
       ))}
       <span className="flex items-center gap-1.5">
-        <span aria-hidden className="size-2.5 rounded-sm" style={{ backgroundColor: OVERDUE_COLOR }} />
+        <span aria-hidden className="size-2 rotate-45 rounded-[2px]" style={{ backgroundColor: NO_DUE_COLOR }} />
+        {t('gantt.noDue')}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden className="size-2 rotate-45 rounded-[2px]" style={{ backgroundColor: OVERDUE_COLOR }} />
         {t('gantt.overdue')}
       </span>
     </div>
@@ -349,19 +557,27 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
                 <React.Fragment key={g.key}>
                   <button
                     aria-expanded={!collapsed.has(g.key)}
-                    className={cn(GROUP_ROW, 'flex w-full cursor-pointer items-center gap-2 border-b bg-muted/40 px-3 text-start text-xs font-bold hover:bg-muted')}
+                    className={cn(
+                      GROUP_ROW,
+                      // 1px over the column's edge, so no line splits the row in two.
+                      'relative -me-px flex w-[calc(100%+1px)] cursor-pointer items-center gap-2 border-y border-s-4 px-2.5 text-start text-sm font-extrabold transition-[filter]',
+                      hoverGroup === g.key && 'brightness-95 dark:brightness-125',
+                    )}
                     onClick={() => toggle(g.key)}
+                    onMouseEnter={() => setHoverGroup(g.key)}
+                    onMouseLeave={() => setHoverGroup(null)}
+                    style={groupBand(g.color)}
                     type="button"
                   >
                     <ChevronDown
                       aria-hidden
                       className={cn('size-4 shrink-0 text-muted-foreground transition-transform', collapsed.has(g.key) && (dir === 'rtl' ? 'rotate-90' : '-rotate-90'))}
                     />
-                    {g.color ? (
-                      <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: g.color }} />
-                    ) : null}
+                    <span aria-hidden className="size-2 shrink-0 rotate-45 rounded-[2px]" style={{ backgroundColor: g.color }} />
                     <span className="truncate">{g.label}</span>
-                    <span className="ms-auto font-medium text-muted-foreground">{digits(g.tasks.length)}</span>
+                    <span className="ms-auto grid h-5 min-w-5 place-items-center rounded-full bg-background/80 px-1.5 text-[0.7rem] font-bold text-muted-foreground">
+                      {digits(g.tasks.length)}
+                    </span>
                   </button>
                   {!collapsed.has(g.key) &&
                     g.tasks.map((task) => (
@@ -369,10 +585,11 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
                         key={task.id}
                         className={cn(
                           ROW,
-                          'flex w-full cursor-pointer items-center gap-2 border-b px-3 text-start text-sm transition-colors',
+                          // Indented under their group's header.
+                          'flex w-full cursor-pointer items-center gap-2 border-b ps-9 pe-3 text-start text-sm transition-colors',
                           hover === task.id ? 'bg-muted/60' : 'hover:bg-muted/60',
                         )}
-                        onClick={() => setOpenId(task.id)}
+                        onClick={() => open(task.id)}
                         onMouseEnter={() => setHover(task.id)}
                         onMouseLeave={() => setHover(null)}
                         title={tooltip(task)}
@@ -384,14 +601,6 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
                         >
                           {task.title}
                         </span>
-                        <span className="hidden shrink-0 -space-x-1.5 sm:flex rtl:space-x-reverse">
-                          {task.assignees.slice(0, 3).map((id) => {
-                            const m = people.get(id)
-                            return m ? (
-                              <Avatar key={id} className="size-6 rounded-full ring-2 ring-card" id={m.id} name={m.display} src={m.avatarUrl} />
-                            ) : null
-                          })}
-                        </span>
                       </button>
                     ))}
                 </React.Fragment>
@@ -399,7 +608,7 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
             </div>
 
             {/* The timeline. */}
-            <div className="relative shrink-0" style={{ width }}>
+            <div ref={timeline} className="relative shrink-0" style={{ width }}>
               <div className="sticky top-0 z-10 h-16 border-b bg-card">
                 <div className="relative h-8 border-b">
                   {top.map((s) => (
@@ -465,13 +674,24 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
 
                 {groups.map((g) => (
                   <React.Fragment key={g.key}>
-                    <div className={cn(GROUP_ROW, 'border-b bg-muted/40')} />
+                    <div
+                      aria-hidden // the name half is the real button
+                      className={cn(
+                        GROUP_ROW,
+                        'relative cursor-pointer border-y transition-[filter]',
+                        hoverGroup === g.key && 'brightness-95 dark:brightness-125',
+                      )}
+                      onClick={() => toggle(g.key)}
+                      onMouseEnter={() => setHoverGroup(g.key)}
+                      onMouseLeave={() => setHoverGroup(null)}
+                      style={{ ...groupBand(g.color), borderInlineStartColor: undefined }}
+                    />
                     {!collapsed.has(g.key) &&
                       g.tasks.map((task) => (
                         <div
                           key={task.id}
                           className={cn(ROW, 'relative cursor-pointer border-b transition-colors', hover === task.id && 'bg-muted/60')}
-                          onClick={() => setOpenId(task.id)}
+                          onClick={() => open(task.id)}
                           onMouseEnter={() => setHover(task.id)}
                           onMouseLeave={() => setHover(null)}
                           title={tooltip(task)}
@@ -481,6 +701,48 @@ const GanttChart: React.FC<ProjectTaskData & { now: Date }> = ({ members, now, t
                       ))}
                   </React.Fragment>
                 ))}
+
+                {/* Drawn left to right; mirrored as a whole for right-to-left. */}
+                {arrows.lines.length > 0 && (
+                  <svg
+                    aria-hidden
+                    className="pointer-events-none absolute start-0 top-0 overflow-visible rtl:-scale-x-100"
+                    height={arrows.height}
+                    width={width}
+                  >
+                    <defs>
+                      {(['ok', 'bad'] as const).map((kind) => (
+                        <marker
+                          key={kind}
+                          id={`${arrowId}-${kind}`}
+                          markerHeight="6"
+                          markerWidth="6"
+                          orient="auto"
+                          refX="5"
+                          refY="3"
+                        >
+                          <path
+                            d="M0 0 L6 3 L0 6 z"
+                            fill={kind === 'bad' ? OVERDUE_COLOR : 'var(--muted-foreground)'}
+                          />
+                        </marker>
+                      ))}
+                    </defs>
+                    {arrows.lines.map((line) => (
+                      <path
+                        key={line.key}
+                        d={line.d}
+                        fill="none"
+                        markerEnd={`url(#${arrowId}-${line.conflict ? 'bad' : 'ok'})`}
+                        stroke={line.conflict ? OVERDUE_COLOR : 'var(--muted-foreground)'}
+                        strokeDasharray={line.conflict ? '4 3' : undefined}
+                        strokeLinejoin="round"
+                        strokeOpacity={line.conflict ? 0.9 : 0.55}
+                        strokeWidth="1.5"
+                      />
+                    ))}
+                  </svg>
+                )}
               </div>
             </div>
           </div>

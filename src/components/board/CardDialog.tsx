@@ -9,6 +9,7 @@ import {
   CircleDot,
   Flag,
   History,
+  Link2,
   ListChecks,
   Loader2,
   Paperclip,
@@ -26,7 +27,13 @@ import { useRouter } from 'next/navigation'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { type CardDestination, cardDestinations, moveTask } from '@/app/(app)/cardActions'
+import {
+  type CardDestination,
+  cardDestinations,
+  moveTask,
+  type ProjectCard,
+  projectCards,
+} from '@/app/(app)/cardActions'
 import { Avatar } from '@/components/shell/Avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -422,6 +429,9 @@ export const CardDialog: React.FC<{
   const [due, setDue] = useState<null | string>(null)
   // Empty on a new card: the server sets it to the moment the card is made.
   const [start, setStart] = useState<null | string>(null)
+  // Cards this one waits for; the project's cards load when the picker first opens.
+  const [deps, setDeps] = useState<number[]>([])
+  const [projectCardList, setProjectCardList] = useState<null | ProjectCard[]>(null)
   const [priority, setPriority] = useState<Priority>('medium')
   const [files, setFiles] = useState<Attachment[]>([])
   const [uploading, setUploading] = useState<Uploading[]>([])
@@ -482,6 +492,7 @@ export const CardDialog: React.FC<{
         setLabels(relIds(doc.labels))
         setDue((doc.dueDate as null | string) ?? null)
         setStart((doc.startDate as null | string) ?? null)
+        setDeps(relIds(doc.dependsOn))
         setPriority(asPriority(doc.priority))
         const creator = doc.createdBy as { id?: number } | null | number | undefined
         setCreatorId(typeof creator === 'object' ? (creator?.id ?? null) : (creator ?? null))
@@ -525,6 +536,22 @@ export const CardDialog: React.FC<{
   const amApprover = editing && effectiveApprovers.includes(meId) && approvers.includes(meId)
   const approved = approvers.length > 0 && approvers.every((id) => approvals.includes(id))
   const chosenLabels = allLabels.filter((l) => labels.includes(l.id))
+  /**
+   * Cards this one may wait for: not itself, and none that already waits for it (directly or
+   * through others), which would make a loop. The server checks the same.
+   */
+  const depChoices = (() => {
+    if (!projectCardList) return []
+    if (!editing) return projectCardList
+    const byId = new Map(projectCardList.map((c) => [c.id, c]))
+    const waitsForMe = (id: number, seen = new Set<number>()): boolean => {
+      if (id === taskId) return true
+      if (seen.has(id)) return false
+      seen.add(id)
+      return (byId.get(id)?.dependsOn ?? []).some((d) => waitsForMe(d, seen))
+    }
+    return projectCardList.filter((c) => c.id !== taskId && !waitsForMe(c.id))
+  })()
   const toggle = (ids: number[], id: number) =>
     ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
   const doneItems = items.filter((i) => i.done).length
@@ -699,6 +726,7 @@ export const CardDialog: React.FC<{
           ]
         : [],
       description: description.trim() ? toRichText(description.trim()) : null,
+      dependsOn: deps,
       dueDate: due,
       labels,
       startDate: start,
@@ -738,6 +766,7 @@ export const CardDialog: React.FC<{
             assignees,
             checklist,
             description,
+            deps,
             due,
             files,
             start,
@@ -768,6 +797,7 @@ export const CardDialog: React.FC<{
       setStatus(asStatus(f.status))
       setDue(f.due)
       if (f.start !== undefined) setStart(f.start)
+      if (f.deps !== undefined) setDeps(f.deps)
       setPriority(asPriority(f.priority))
       setFiles(f.files)
     }
@@ -1034,7 +1064,7 @@ export const CardDialog: React.FC<{
               value={title}
             />
 
-            {/* Properties, each under a small caption: people, priority, due date, attachments.
+            {/* Properties, each under a small caption: people, priority, attachments, then the dates.
                 Labels get their own box below. */}
             <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
               <Field label={t('card.status')}>
@@ -1204,14 +1234,6 @@ export const CardDialog: React.FC<{
                 </DropdownMenu>
               </Field>
 
-              <Field label={t('ptasks.start')}>
-                <DuePicker disabled={readOnly || loading} kind="start" onChange={setStart} value={start} />
-              </Field>
-
-              <Field label={t('ptasks.due')}>
-                <DuePicker disabled={readOnly || loading} onChange={setDue} value={due} />
-              </Field>
-
               {!readOnly && (
                 <Field label={t('card.attachments')}>
                   <button
@@ -1236,6 +1258,71 @@ export const CardDialog: React.FC<{
                   />
                 </Field>
               )}
+
+              {/* Start and due take their own row, so the two are never split apart. */}
+              <div className="flex w-full items-end gap-x-5">
+                <Field label={t('ptasks.start')}>
+                  <DuePicker disabled={readOnly || loading} kind="start" onChange={setStart} value={start} />
+                </Field>
+
+                <Field label={t('ptasks.due')}>
+                  <DuePicker disabled={readOnly || loading} onChange={setDue} value={due} />
+                </Field>
+              </div>
+
+              <Field label={t('card.deps')}>
+                <DropdownMenu
+                  dir={dir}
+                  onOpenChange={(open) => {
+                    if (open && !projectCardList)
+                      projectCards(projectId)
+                        .then(setProjectCardList)
+                        .catch(() => setProjectCardList([]))
+                  }}
+                >
+                  <DropdownMenuTrigger
+                    className={cn(
+                      chip,
+                      deps.length > 0 && 'bg-primary/10 text-primary hover:bg-primary/15',
+                    )}
+                    disabled={readOnly || loading}
+                    title={t('card.deps.title')}
+                  >
+                    <Link2 aria-hidden className="size-4" />
+                    {deps.length
+                      ? t('card.deps.count', { n: formatNumber(deps.length, locale) })
+                      : t('card.deps.none')}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto">
+                    <DropdownMenuLabel>{t('card.deps.title')}</DropdownMenuLabel>
+                    {projectCardList === null ? (
+                      <div className="grid place-items-center p-4">
+                        <Loader2 aria-hidden className="size-5 animate-spin text-muted-foreground" />
+                      </div>
+                    ) : depChoices.length === 0 ? (
+                      <p className="px-2 py-3 text-xs text-muted-foreground">{t('card.deps.empty')}</p>
+                    ) : (
+                      depChoices.map((c) => (
+                        <DropdownMenuCheckboxItem
+                          key={c.id}
+                          checked={deps.includes(c.id)}
+                          onCheckedChange={() => setDeps((all) => toggle(all, c.id))}
+                          onSelect={(e) => e.preventDefault()}
+                        >
+                          <span
+                            aria-hidden
+                            className="size-2 shrink-0 rotate-45 rounded-[2px]"
+                            style={{ backgroundColor: STATUS_COLOR[c.status] }}
+                          />
+                          <span className="truncate" dir="auto">
+                            {c.title}
+                          </span>
+                        </DropdownMenuCheckboxItem>
+                      ))
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </Field>
             </div>
 
             {(!readOnly || chosenLabels.length > 0) && (

@@ -60,6 +60,34 @@ const appendKey = async (payload: Payload, projectId: number, status: TaskStatus
   }
 }
 
+export type ProjectCard = { dependsOn: number[]; id: number; status: TaskStatus; title: string }
+
+/**
+ * The project's cards (not archived) for the dependency picker, read as the signed-in user, with
+ * their own dependencies so the picker can leave out choices that would make a loop.
+ */
+export async function projectCards(projectId: number): Promise<ProjectCard[]> {
+  const user = await getCurrentUser()
+  if (!user || !Number.isInteger(projectId)) return []
+  const payload = await getPayload({ config: configPromise })
+  const { docs } = await payload.find({
+    collection: 'tasks',
+    depth: 0,
+    overrideAccess: false,
+    pagination: false,
+    select: { dependsOn: true, status: true, title: true },
+    sort: 'title',
+    user,
+    where: { and: [{ project: { equals: projectId } }, { archived: { not_equals: true } }] },
+  })
+  return docs.map((d) => ({
+    dependsOn: (d.dependsOn ?? []).map(relId).filter((x): x is number => typeof x === 'number'),
+    id: d.id,
+    status: asStatus(d.status),
+    title: d.title,
+  }))
+}
+
 /** Loads a card's project context, read as the signed-in user (null when they cannot see it). */
 export async function cardContext(taskId: number): Promise<CardContext | null> {
   const user = await getCurrentUser()
@@ -225,11 +253,29 @@ export async function moveTask(taskId: number, projectId: number): Promise<{ err
     await payload.update({
       collection: 'tasks',
       context,
-      data: { approvers, assignees, labels, order, project: projectId, status: nextStatus },
+      // Dependencies are per project: the card leaves its own behind.
+      data: { approvers, assignees, dependsOn: [], labels, order, project: projectId, status: nextStatus },
       id: taskId,
       overrideAccess: true,
       user,
     })
+    // …and the cards it leaves stop waiting for it.
+    const waiting = await payload.find({
+      collection: 'tasks',
+      depth: 0,
+      overrideAccess: true,
+      pagination: false,
+      select: { dependsOn: true },
+      where: { dependsOn: { in: [taskId] } },
+    })
+    for (const other of waiting.docs)
+      await payload.update({
+        collection: 'tasks',
+        context: { skipActivity: true },
+        data: { dependsOn: (other.dependsOn ?? []).map(relId).filter((id) => !sameId(id, taskId)) as number[] },
+        id: other.id,
+        overrideAccess: true,
+      })
     await payload.update({
       collection: 'comments',
       context: { ...context, skipActivity: true },

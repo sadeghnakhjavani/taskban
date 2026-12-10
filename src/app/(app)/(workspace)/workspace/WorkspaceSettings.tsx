@@ -140,7 +140,7 @@ export const WorkspaceSettings: React.FC<{
   const current = dialog ? confirm[dialog] : null
 
   return (
-    <div className="tb-rise mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div className="tb-stagger mx-auto flex w-full max-w-3xl flex-col gap-5">
       {isOwner ? (
         <>
           <Card className="overflow-hidden">

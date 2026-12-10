@@ -13,6 +13,8 @@ export type CardFormDraft = {
   approvers: number[]
   assignees: number[]
   checklist: null | { id?: string; title: string }
+  /** Absent in drafts kept before cards had dependencies. */
+  deps?: number[]
   description: string
   due: null | string
   files: Attachment[]

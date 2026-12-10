@@ -28,6 +28,7 @@ import { cn } from '@/utilities/cn'
 
 import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
+import { SidebarClock } from './SidebarClock'
 import { InviteDialog } from './InviteDialog'
 import { LanguageSwitch } from './LanguageSwitch'
 import { ThemeSwitch } from './ThemeSwitch'
@@ -260,6 +261,8 @@ const SidebarContent: React.FC<{
 
       {/* Account */}
       <div className="border-t border-sidebar-border p-3">
+        <SidebarClock />
+        <div className="my-3 border-t border-sidebar-border" />
         <div className="flex items-center justify-between gap-2 pb-3">
           <LanguageSwitch compact />
           <ThemeSwitch />

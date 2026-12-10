@@ -1281,6 +1281,7 @@ export interface Task {
   assignees?: (number | User)[] | null;
   approvers?: (number | User)[] | null;
   approvals?: (number | User)[] | null;
+  dependsOn?: (number | Task)[] | null;
   approved?: boolean | null;
   completed?: boolean | null;
   completedAt?: string | null;
@@ -2071,6 +2072,7 @@ export interface TasksSelect<T extends boolean = true> {
   assignees?: T;
   approvers?: T;
   approvals?: T;
+  dependsOn?: T;
   approved?: T;
   completed?: T;
   completedAt?: T;

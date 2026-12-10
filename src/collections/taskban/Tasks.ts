@@ -76,6 +76,63 @@ const taskIntegrity: CollectionBeforeChangeHook = async ({ data, originalDoc, re
 }
 
 /**
+ * `dependsOn` (cards that must finish first): cards of the same project, never the card itself,
+ * and no loops (A after B after … after A).
+ */
+const taskDependencies: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
+  if (data.dependsOn === undefined) return data
+  const selfId = originalDoc?.id === undefined ? null : Number(originalDoc.id)
+  const ids = [
+    ...new Set(
+      ((data.dependsOn ?? []) as unknown[])
+        .map(relId)
+        .filter((x) => x !== null)
+        .map(Number),
+    ),
+  ].filter((id) => id !== selfId)
+  data.dependsOn = ids
+  if (!ids.length) return data
+
+  const projectId = relId(data.project ?? originalDoc?.project)
+  const { totalDocs } = await req.payload.count({
+    collection: 'tasks',
+    overrideAccess: true,
+    req,
+    where: { and: [{ id: { in: ids } }, { project: { equals: projectId } }] },
+  })
+  if (totalDocs !== ids.length) throw new APIError('Dependencies must be cards of the same project.', 400)
+
+  // A new card has nothing depending on it yet; an existing one must not be reachable from its
+  // own dependencies.
+  if (selfId === null) return data
+  const seen = new Set<number>()
+  let frontier = ids
+  while (frontier.length) {
+    const { docs } = await req.payload.find({
+      collection: 'tasks',
+      depth: 0,
+      overrideAccess: true,
+      pagination: false,
+      req,
+      select: { dependsOn: true },
+      where: { id: { in: frontier } },
+    })
+    const next: number[] = []
+    for (const doc of docs)
+      for (const raw of doc.dependsOn ?? []) {
+        const id = Number(relId(raw))
+        if (id === selfId) throw new APIError('These dependencies would make a loop.', 400)
+        if (!seen.has(id)) {
+          seen.add(id)
+          next.push(id)
+        }
+      }
+    frontier = next
+  }
+  return data
+}
+
+/**
  * Display names for attachments, `{ [mediaId]: name }`. Kept per card so renaming needs no write
  * access to the shared media library; names for files no longer attached are dropped.
  */
@@ -149,6 +206,7 @@ export const Tasks: CollectionConfig = {
       (args) => (args.context?.moveProject ? args.data : immutable('project')(args)),
       setCreatedBy('createdBy'),
       taskIntegrity,
+      taskDependencies,
       guardAttachments,
       cleanAttachmentNames,
       taskApproval,
@@ -245,6 +303,13 @@ export const Tasks: CollectionConfig = {
     // Who approves the work (default: the assignees) and who already ticked approval.
     { name: 'approvers', type: 'relationship', relationTo: 'users', hasMany: true, index: true },
     { name: 'approvals', type: 'relationship', relationTo: 'users', hasMany: true },
+    {
+      // Cards that must finish before this one starts (Gantt arrows); see `taskDependencies`.
+      name: 'dependsOn',
+      type: 'relationship',
+      relationTo: 'tasks',
+      hasMany: true,
+    },
     { name: 'approved', type: 'checkbox', defaultValue: false, index: true, admin: { readOnly: true } },
     {
       type: 'row',

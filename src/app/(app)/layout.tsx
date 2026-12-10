@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Vazirmatn } from 'next/font/google'
 import type { ReactNode } from 'react'
 
+import { Tooltips } from '@/components/Tooltips'
 import { getI18n } from '@/lib/i18n/server'
 import { Providers } from '@/providers'
 import { InitTheme } from '@/providers/Theme/InitTheme'
@@ -38,6 +39,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <Providers locale={locale} messages={messages}>
           {children}
+          <Tooltips />
         </Providers>
       </body>
     </html>

@@ -68,6 +68,8 @@ export type ProjectTask = {
   createdAt: string
   /** Who made the card (for "assigned by me"). */
   createdBy: null | number
+  /** Cards that must finish first (Gantt arrows). */
+  dependsOn: number[]
   dueDate: null | string
   id: number
   labels: number[]

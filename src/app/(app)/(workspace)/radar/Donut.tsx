@@ -33,15 +33,14 @@ export const Donut: React.FC<{ slices: Slice[]; total: string; unit: string }> =
                 cy="21"
                 className="tb-draw"
                 fill="none"
+                data-tip={`${s.label}: ${s.shown} (${s.percent})`}
                 key={s.label}
                 r="15.915"
                 strokeDasharray={`${Math.max(0.2, length - gap)} ${100 - Math.max(0.2, length - gap)}`}
                 strokeDashoffset={-start}
                 strokeWidth="6"
                 style={{ stroke: s.color }}
-              >
-                <title>{`${s.label}: ${s.shown} (${s.percent})`}</title>
-              </circle>
+              />
             )
           })}
         </svg>

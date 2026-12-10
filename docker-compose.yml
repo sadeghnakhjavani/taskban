@@ -1,0 +1,69 @@
+# Production containers for https://taskban.aban.dev. PostgreSQL (`postgres`) and the reverse
+# proxy (`nginx`) are independent containers on the shared external `backend` network; nginx
+# targets the aliases `taskban-app` and `taskban-ws`. Deploy with scripts/deploy.sh.
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+x-build: &build
+  context: .
+  args:
+    NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+
+services:
+  taskban:
+    <<: *hardening
+    image: taskban:latest
+    build:
+      <<: *build
+      target: web
+    container_name: taskban
+    mem_limit: 2g
+    memswap_limit: 2g
+    env_file:
+      - .env.docker
+    ports:
+      # Loopback only: the public entry point is the reverse proxy.
+      - '127.0.0.1:3020:3020'
+    volumes:
+      - /home/app/taskban-media:/app/public/media
+    networks:
+      backend:
+        aliases:
+          - taskban-app
+
+  realtime:
+    <<: *hardening
+    image: taskban-realtime:latest
+    build:
+      <<: *build
+      target: realtime
+    container_name: taskban-realtime
+    mem_limit: 512m
+    environment:
+      REALTIME_SECRET: ${REALTIME_SECRET:?set REALTIME_SECRET}
+    networks:
+      backend:
+        aliases:
+          - taskban-ws
+
+  migrate:
+    image: taskban-migrate:latest
+    build:
+      <<: *build
+      target: builder
+    profiles: [tools]
+    env_file:
+      - .env.docker
+    environment:
+      NODE_ENV: production
+    command: ['node_modules/.bin/payload', 'migrate']
+    networks:
+      - backend
+
+networks:
+  backend:
+    external: true

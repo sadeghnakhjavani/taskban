@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
       }),
     ],
   },
+  // Docker image (see Dockerfile): a self-contained server.
+  ...(process.env.NEXT_OUTPUT === 'standalone' ? { output: 'standalone' as const } : {}),
   reactStrictMode: true,
   redirects,
   webpack: (webpackConfig) => {

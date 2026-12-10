@@ -341,7 +341,7 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
       at: c.createdAt,
       id: `c${c.id}`,
       kind: 'comment',
-      text: c.body,
+      text: c.body ?? '',
     })
 
   return entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))

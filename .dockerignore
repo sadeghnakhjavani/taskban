@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+test.env
+public/media
+graphify-out
+playwright-report
+test-results
+tests
+.claude
+*.tsbuildinfo

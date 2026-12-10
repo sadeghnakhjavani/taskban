@@ -389,6 +389,8 @@ export const CardDialog: React.FC<{
   /** Column the card starts in (new cards) or its status as the board knows it. */
   status: TaskStatus
   taskId?: number
+  /** Due date a new card starts with (e.g. the day picked on the calendar). */
+  initialDue?: string
 }> = ({
   canEdit,
   isAdmin,
@@ -399,6 +401,7 @@ export const CardDialog: React.FC<{
   projectId,
   status: initialStatus,
   taskId,
+  initialDue,
 }) => {
   const { dir, locale, t } = useI18n()
   const router = useRouter()
@@ -426,7 +429,7 @@ export const CardDialog: React.FC<{
   // deleted here (the launcher's props do not refresh).
   const [allLabels, setAllLabels] = useState<BoardLabel[]>(projectLabels)
   useEffect(() => setAllLabels(projectLabels), [projectLabels])
-  const [due, setDue] = useState<null | string>(null)
+  const [due, setDue] = useState<null | string>(initialDue ?? null)
   // Empty on a new card: the server sets it to the moment the card is made.
   const [start, setStart] = useState<null | string>(null)
   // Cards this one waits for; the project's cards load when the picker first opens.

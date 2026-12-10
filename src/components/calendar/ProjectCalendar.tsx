@@ -1,0 +1,610 @@
+'use client'
+
+import {
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import { Cake, CalendarPlus, ChevronLeft, ChevronRight, CircleDot, Plus, Tag, Users } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import React, { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
+
+import { CardDialog } from '@/components/board/CardDialog'
+import { CardLauncher } from '@/components/board/CardLauncher'
+import {
+  EN_DAYS,
+  FA_DAYS,
+  formatLongDay,
+  formatTime,
+  monthTitle,
+  startOfDay,
+  ymd,
+} from '@/components/board/DuePicker'
+import { MultiFilter } from '@/components/board/MultiFilter'
+import type { ProjectTask, ProjectTaskData } from '@/components/board/ProjectTasks'
+import { STATUS_COLOR, STATUS_LABEL, STATUSES } from '@/components/board/status'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { type Birthday, dayKey, dueOn, eventDays, isBirthday, monthGrid, shiftDays } from '@/lib/calendar'
+import { localizeDigits } from '@/lib/i18n/digits'
+import { useI18n } from '@/providers/I18n'
+import { cn } from '@/utilities/cn'
+
+import { type CalendarEventItem, EventDialog } from './EventDialog'
+
+export type CalendarProps = ProjectTaskData & {
+  birthdays: Birthday[]
+  canEdit: boolean
+  events: CalendarEventItem[]
+  isAdmin: boolean
+  projectId: number
+}
+
+/** Rows a day cell shows before "+n". */
+const CELL_ROWS = 3
+/** How far ahead the "upcoming" list looks. */
+const AHEAD_DAYS = 30
+
+type Entry =
+  | { key: string; kind: 'birthday'; name: string }
+  | { event: CalendarEventItem; key: string; kind: 'event' }
+  | { key: string; kind: 'task'; task: ProjectTask }
+
+/**
+ * What happens on each day of the project: cards on their due day, events, holidays and
+ * birthdays. Jalali months and Saturday weeks in Persian. Drawn in the browser only, because
+ * "today" and day boundaries follow the viewer's clock.
+ */
+export const ProjectCalendar: React.FC<CalendarProps> = (props) => {
+  const [now, setNow] = useState<Date | null>(null)
+  useEffect(() => setNow(new Date()), [])
+  if (!now) return <div aria-busy className="h-[32rem] animate-pulse rounded-2xl border bg-card" />
+  return <Calendar {...props} now={now} />
+}
+
+const Calendar: React.FC<CalendarProps & { now: Date }> = ({
+  birthdays,
+  canEdit,
+  events,
+  isAdmin,
+  labels,
+  meId,
+  members,
+  now,
+  projectId,
+  tasks,
+}) => {
+  const { dir, locale, t } = useI18n()
+  const router = useRouter()
+  const today = startOfDay(now)
+  const [view, setView] = useState<'month' | 'upcoming'>('month')
+  const [month, setMonth] = useState(() => ymd(now, locale))
+  const [selected, setSelected] = useState(today)
+  const [assignee, setAssignee] = useState<string[]>([])
+  const [label, setLabel] = useState<string[]>([])
+  const [stage, setStage] = useState<string[]>([])
+  const [openTask, setOpenTask] = useState<null | number>(null)
+  const [openEvent, setOpenEvent] = useState<CalendarEventItem | null>(null)
+  /** The day whose full list is open, and the day something new is being added to. */
+  const [dayOpen, setDayOpen] = useState<Date | null>(null)
+  const [adding, setAdding] = useState<null | { day: Date; what: 'event' | 'task' }>(null)
+  const [dragging, setDragging] = useState<null | ProjectTask>(null)
+  // Due dates dropped here, shown until the server's data arrives.
+  const [moved, setMoved] = useState<Record<number, string>>({})
+  useEffect(() => setMoved({}), [tasks])
+
+  const shown = useMemo(
+    () =>
+      tasks
+        .map((task) => (task.id in moved ? { ...task, dueDate: moved[task.id]! } : task))
+        .filter(
+          (task) =>
+            (!assignee.length || task.assignees.some((id) => assignee.includes(String(id)))) &&
+            (!label.length || task.labels.some((id) => label.includes(String(id)))) &&
+            (!stage.length || stage.includes(task.status)),
+        ),
+    [tasks, moved, assignee, label, stage],
+  )
+  const done = (task: ProjectTask) => task.status === 'done' || task.completed
+  const overdue = (task: ProjectTask) => !!task.dueDate && !done(task) && new Date(task.dueDate) < now
+  const unscheduled = shown.filter((task) => !task.dueDate && !done(task))
+
+  // Events and cards by day; holidays apart, because they also tint the day.
+  const { byDay, holidays } = useMemo(() => {
+    const byDay = new Map<string, Entry[]>()
+    const holidays = new Map<string, string[]>()
+    for (const event of [...events].sort((a, b) => a.start.localeCompare(b.start)))
+      for (const day of eventDays(event.start, event.end)) {
+        const key = dayKey(day)
+        if (event.holiday) holidays.set(key, [...(holidays.get(key) ?? []), event.title])
+        else
+          byDay.set(key, [...(byDay.get(key) ?? []), { event, key: `e${event.id}`, kind: 'event' }])
+      }
+    for (const task of [...shown].sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))) {
+      if (!task.dueDate) continue
+      const key = dayKey(new Date(task.dueDate))
+      byDay.set(key, [...(byDay.get(key) ?? []), { key: `t${task.id}`, kind: 'task', task }])
+    }
+    return { byDay, holidays }
+  }, [events, shown])
+
+  const entriesOf = (day: Date): Entry[] => [
+    ...birthdays
+      .filter((b) => isBirthday(day, b, locale))
+      .map((b) => ({ key: `b${b.id}`, kind: 'birthday' as const, name: b.name })),
+    ...(byDay.get(dayKey(day)) ?? []),
+  ]
+  /** Friday in Iran; Saturday and Sunday elsewhere. */
+  const weekend = (day: Date) =>
+    locale === 'fa' ? day.getDay() === 5 : day.getDay() === 0 || day.getDay() === 6
+
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  )
+  const drop = async ({ active, over }: DragEndEvent) => {
+    const task = dragging
+    setDragging(null)
+    if (!task || !over || !active) return
+    const day = new Date(over.data.current!.time as number)
+    if (task.dueDate && dayKey(new Date(task.dueDate)) === dayKey(day)) return
+    const dueDate = dueOn(day, task.dueDate)
+    setMoved((m) => ({ ...m, [task.id]: dueDate }))
+    try {
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        body: JSON.stringify({ dueDate }),
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH',
+      })
+      const answer = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] }
+      if (!res.ok) throw new Error(answer.errors?.[0]?.message || t('common.error'))
+      router.refresh()
+    } catch (err) {
+      setMoved((m) => {
+        const copy = { ...m }
+        delete copy[task.id]
+        return copy
+      })
+      toast.error(err instanceof Error ? err.message : t('common.error'))
+    }
+  }
+
+  const digits = (n: number) => localizeDigits(String(n), locale)
+  const time = (iso: string) => {
+    const d = new Date(iso)
+    return formatTime(d.getHours() * 60 + d.getMinutes(), locale)
+  }
+  const step = (delta: number) =>
+    setMonth((v) => {
+      const m = v.m + delta
+      return m < 1 ? { ...v, m: 12, y: v.y - 1 } : m > 12 ? { ...v, m: 1, y: v.y + 1 } : { ...v, m }
+    })
+  const goToday = () => {
+    setMonth(ymd(today, locale))
+    setSelected(today)
+  }
+
+  /** One line of a day: a card, an event or a birthday. */
+  const chip = (entry: Entry, full = false) => {
+    const base = cn(
+      'flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start text-xs font-medium',
+      full ? 'min-h-11 bg-muted/60 px-3 text-sm' : 'h-6',
+    )
+    if (entry.kind === 'birthday')
+      return (
+        <span className={cn(base, 'bg-pink-500/10 text-pink-700 dark:text-pink-300')} key={entry.key}>
+          <Cake aria-hidden className="size-3.5 shrink-0" />
+          <span className="truncate">{t('calendar.birthday', { name: entry.name })}</span>
+        </span>
+      )
+    if (entry.kind === 'event') {
+      const { event } = entry
+      return (
+        <button
+          className={cn(base, 'cursor-pointer bg-primary/10 text-primary hover:bg-primary/20')}
+          key={entry.key}
+          onClick={() => setOpenEvent(event)}
+          title={event.title}
+          type="button"
+        >
+          {!event.allDay && <span className="shrink-0 tabular-nums">{time(event.start)}</span>}
+          <span className="truncate" dir="auto">
+            {event.title}
+          </span>
+        </button>
+      )
+    }
+    const { task } = entry
+    return (
+      <TaskChip
+        className={cn(
+          base,
+          'border-s-[3px] bg-card shadow-xs hover:bg-muted',
+          full && 'bg-muted/60',
+          done(task) && 'text-muted-foreground line-through opacity-70',
+          overdue(task) && 'bg-destructive/10 text-destructive-foreground hover:bg-destructive/15',
+        )}
+        color={overdue(task) ? '#ef4444' : STATUS_COLOR[task.status]}
+        draggable={canEdit}
+        key={entry.key}
+        onOpen={() => setOpenTask(task.id)}
+        task={task}
+      />
+    )
+  }
+
+  const addButtons = (day: Date) =>
+    canEdit && (
+      <div className="flex flex-wrap gap-2">
+        <Button
+          className="h-11 rounded-xl"
+          onClick={() => {
+            setDayOpen(null)
+            setAdding({ day, what: 'event' })
+          }}
+          type="button"
+          variant="outline"
+        >
+          <CalendarPlus aria-hidden className="size-4" />
+          {t('calendar.event.new')}
+        </Button>
+        <Button
+          className="h-11 rounded-xl"
+          onClick={() => {
+            setDayOpen(null)
+            setAdding({ day, what: 'task' })
+          }}
+          type="button"
+          variant="outline"
+        >
+          <Plus aria-hidden className="size-4" />
+          {t('calendar.task.new')}
+        </Button>
+      </div>
+    )
+
+  const dayList = (day: Date) => {
+    const entries = entriesOf(day)
+    return (
+      <div className="flex flex-col gap-2">
+        {holidays.get(dayKey(day))?.map((title) => (
+          <p className="text-sm font-semibold text-destructive-foreground" key={title}>
+            {title}
+          </p>
+        ))}
+        {entries.map((entry) => chip(entry, true))}
+        {!entries.length && <p className="text-sm text-muted-foreground">{t('calendar.day.empty')}</p>}
+        {addButtons(day)}
+      </div>
+    )
+  }
+
+  const cell = (day: Date) => {
+    const entries = entriesOf(day)
+    const key = dayKey(day)
+    const { d, m } = ymd(day, locale)
+    const isToday = key === dayKey(today)
+    const holiday = holidays.get(key)
+    const off = weekend(day) || !!holiday
+    return (
+      <DayCell
+        className={cn(
+          'relative flex min-h-14 min-w-0 flex-col gap-1 border-e border-b p-1 md:min-h-32',
+          off && 'bg-destructive/5',
+          m !== month.m && 'bg-muted/40 text-muted-foreground',
+          dayKey(selected) === key && 'max-md:ring-2 max-md:ring-primary max-md:ring-inset',
+        )}
+        day={day}
+        key={key}
+      >
+        {/* The whole cell: picks the day (phone) or opens it. */}
+        <button
+          aria-label={formatLongDay(day, locale)}
+          className="absolute inset-0 cursor-pointer"
+          onClick={() => {
+            setSelected(day)
+            if (window.matchMedia('(min-width: 768px)').matches) setDayOpen(day)
+          }}
+          type="button"
+        />
+        <span className="pointer-events-none flex items-center justify-between gap-1">
+          <span
+            className={cn(
+              'grid size-7 place-items-center rounded-full text-xs font-bold',
+              off && 'text-destructive-foreground',
+              isToday && 'bg-primary text-primary-foreground',
+            )}
+          >
+            {digits(d)}
+          </span>
+          {holiday && (
+            <span className="hidden truncate text-[0.65rem] text-destructive-foreground md:block" title={holiday.join('، ')}>
+              {holiday[0]}
+            </span>
+          )}
+        </span>
+        <div className="relative hidden flex-col gap-1 md:flex">
+          {entries.slice(0, CELL_ROWS).map((entry) => chip(entry))}
+          {entries.length > CELL_ROWS && (
+            <button
+              className="h-6 cursor-pointer rounded-md text-xs font-semibold text-muted-foreground hover:bg-muted"
+              onClick={() => setDayOpen(day)}
+              type="button"
+            >
+              {t('calendar.more', { n: digits(entries.length - CELL_ROWS) })}
+            </button>
+          )}
+        </div>
+        {entries.length > 0 && (
+          <span aria-hidden className="pointer-events-none flex justify-center gap-0.5 md:hidden">
+            {entries.slice(0, 3).map((entry) => (
+              <span className="size-1.5 rounded-full bg-primary" key={entry.key} />
+            ))}
+          </span>
+        )}
+      </DayCell>
+    )
+  }
+
+  const upcoming = () => {
+    const late = shown.filter(overdue)
+    const days = Array.from({ length: AHEAD_DAYS }, (_, i) => shiftDays(today, i))
+      .map((day) => ({
+        day,
+        // Overdue cards are listed once, at the top.
+        entries: entriesOf(day).filter((e) => e.kind !== 'task' || !overdue(e.task)),
+        holiday: holidays.get(dayKey(day)),
+      }))
+      .filter((x) => x.entries.length || x.holiday)
+    const group = (title: string, children: React.ReactNode, danger = false) => (
+      <section className="flex flex-col gap-2 rounded-2xl border bg-card p-3" key={title}>
+        <h3 className={cn('text-sm font-bold', danger && 'text-destructive-foreground')}>{title}</h3>
+        {children}
+      </section>
+    )
+    return (
+      <div className="flex max-w-3xl flex-col gap-3">
+        {late.length > 0 &&
+          group(
+            t('gantt.overdue'),
+            late.map((task) => chip({ key: `t${task.id}`, kind: 'task', task }, true)),
+            true,
+          )}
+        {days.map(({ day, entries, holiday }) =>
+          group(
+            formatLongDay(day, locale),
+            <>
+              {holiday && <p className="text-sm text-destructive-foreground">{holiday.join('، ')}</p>}
+              {entries.map((entry) => chip(entry, true))}
+            </>,
+          ),
+        )}
+        {!late.length && !days.length && (
+          <p className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+            {t('calendar.upcoming.empty')}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft
+  const Next = dir === 'rtl' ? ChevronLeft : ChevronRight
+  const iconButton = 'grid size-10 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted'
+  const weekdays = locale === 'fa' ? FA_DAYS : EN_DAYS
+
+  return (
+    <DndContext
+      id="project-calendar"
+      onDragCancel={() => setDragging(null)}
+      onDragEnd={drop}
+      onDragStart={({ active }) => setDragging(active.data.current!.task as ProjectTask)}
+      sensors={sensors}
+    >
+      <section aria-label={t('project.tab.calendar')} className="tb-rise flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {view === 'month' && (
+            <>
+              <button aria-label={t('calendar.prev')} className={iconButton} onClick={() => step(-1)} type="button">
+                <Prev aria-hidden className="size-4" />
+              </button>
+              <h2 aria-live="polite" className="min-w-32 text-center text-base font-bold">
+                {monthTitle(month.y, month.m, locale)}
+              </h2>
+              <button aria-label={t('calendar.next')} className={iconButton} onClick={() => step(1)} type="button">
+                <Next aria-hidden className="size-4" />
+              </button>
+              <Button className="h-10 rounded-xl" onClick={goToday} type="button" variant="outline">
+                {t('gantt.today')}
+              </Button>
+            </>
+          )}
+          <div className="flex h-10 items-center gap-0.5 rounded-full border bg-card p-0.5" role="group">
+            {(['month', 'upcoming'] as const).map((value) => (
+              <button
+                aria-pressed={view === value}
+                className={cn(
+                  'h-full cursor-pointer rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground',
+                  view === value && 'bg-primary/10 text-primary',
+                )}
+                key={value}
+                onClick={() => setView(value)}
+                type="button"
+              >
+                {t(`calendar.view.${value}`)}
+              </button>
+            ))}
+          </div>
+          <span className="grow" />
+          <MultiFilter
+            allIcon={<Users aria-hidden className="size-4 text-muted-foreground" />}
+            allLabel={t('ptasks.assignee.all')}
+            label={t('ptasks.assignee')}
+            onChange={setAssignee}
+            options={members.map((m) => ({ label: m.display, value: String(m.id) }))}
+            value={assignee}
+          />
+          <MultiFilter
+            allIcon={<Tag aria-hidden className="size-4 text-muted-foreground" />}
+            allLabel={t('ptasks.label.all')}
+            label={t('ptasks.label')}
+            onChange={setLabel}
+            options={labels.map((l) => ({
+              icon: <Tag aria-hidden className="size-4" style={{ color: l.color }} />,
+              label: l.name,
+              value: String(l.id),
+            }))}
+            value={label}
+          />
+          <MultiFilter
+            allIcon={<CircleDot aria-hidden className="size-4 text-muted-foreground" />}
+            allLabel={t('ptasks.stage.all')}
+            label={t('ptasks.stage')}
+            onChange={setStage}
+            options={STATUSES.map((s) => ({
+              icon: <CircleDot aria-hidden className="size-4" style={{ color: STATUS_COLOR[s] }} />,
+              label: t(STATUS_LABEL[s]),
+              value: s,
+            }))}
+            value={stage}
+          />
+        </div>
+
+        {view === 'upcoming' ? (
+          upcoming()
+        ) : (
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
+            <div className="min-w-0 flex-1 overflow-hidden rounded-2xl border bg-card">
+              <div className="grid grid-cols-7 border-b text-center text-xs font-bold text-muted-foreground">
+                {weekdays.map((name) => (
+                  <span className="py-2" key={name}>
+                    {name}
+                  </span>
+                ))}
+              </div>
+              {/* The outer border draws the last column's and row's lines. */}
+              <div className="-me-px -mb-px grid grid-cols-7">
+                {monthGrid(month.y, month.m, locale).map(cell)}
+              </div>
+            </div>
+            {/* Phones list the picked day right under the grid. */}
+            <section className="rounded-2xl border bg-card p-3 md:hidden">
+              <h3 className="mb-2 text-sm font-bold">{formatLongDay(selected, locale)}</h3>
+              {dayList(selected)}
+            </section>
+            {unscheduled.length > 0 && (
+              <aside className="flex max-h-[40rem] flex-col gap-1.5 overflow-y-auto rounded-2xl border bg-card p-3 xl:w-60">
+                <h3 className="text-sm font-bold">{t('gantt.noDue')}</h3>
+                {canEdit && <p className="text-xs text-muted-foreground">{t('calendar.unscheduled.hint')}</p>}
+                {unscheduled.map((task) => chip({ key: `t${task.id}`, kind: 'task', task }))}
+              </aside>
+            )}
+          </div>
+        )}
+
+      </section>
+
+      <DragOverlay dropAnimation={null}>
+        {dragging && (
+          <span className="block truncate rounded-md border bg-card px-2 py-1 text-xs font-semibold shadow-lg">
+            {dragging.title}
+          </span>
+        )}
+      </DragOverlay>
+
+      {dayOpen && (
+        <Dialog onOpenChange={(open) => !open && setDayOpen(null)} open>
+          <DialogContent aria-describedby={undefined} className="rounded-3xl sm:max-w-md" dir={dir}>
+            <DialogHeader>
+              <DialogTitle className="text-start">{formatLongDay(dayOpen, locale)}</DialogTitle>
+            </DialogHeader>
+            {dayList(dayOpen)}
+          </DialogContent>
+        </Dialog>
+      )}
+      {openTask !== null && <CardLauncher onClose={() => setOpenTask(null)} taskId={openTask} />}
+      {adding?.what === 'task' && (
+        <CardDialog
+          canEdit={canEdit}
+          initialDue={dueOn(adding.day, null)}
+          isAdmin={isAdmin}
+          labels={labels}
+          meId={meId}
+          members={members}
+          onOpenChange={(open) => !open && setAdding(null)}
+          projectId={projectId}
+          status="todo"
+        />
+      )}
+      {(adding?.what === 'event' || openEvent) && (
+        <EventDialog
+          canDelete={isAdmin || openEvent?.createdBy === meId}
+          canEdit={canEdit && (!openEvent || openEvent.project !== null)}
+          event={openEvent ?? undefined}
+          // Noon keeps an all-day event on its day in any nearby time zone.
+          initialStart={new Date(new Date(adding?.day ?? today).setHours(12, 0, 0, 0)).toISOString()}
+          key={openEvent?.id ?? 'new'}
+          onClose={() => {
+            setAdding(null)
+            setOpenEvent(null)
+          }}
+          projectId={projectId}
+        />
+      )}
+    </DndContext>
+  )
+}
+
+const DayCell: React.FC<{ children: React.ReactNode; className: string; day: Date }> = ({
+  children,
+  className,
+  day,
+}) => {
+  const { isOver, setNodeRef } = useDroppable({ data: { time: day.getTime() }, id: dayKey(day) })
+  return (
+    <div className={cn(className, isOver && 'bg-primary/10')} ref={setNodeRef}>
+      {children}
+    </div>
+  )
+}
+
+const TaskChip: React.FC<{
+  className: string
+  color: string
+  draggable: boolean
+  onOpen: () => void
+  task: ProjectTask
+}> = ({ className, color, draggable, onOpen, task }) => {
+  // A card shows in several lists at once (month, day dialog), so each chip has its own id.
+  const id = React.useId()
+  const { attributes, isDragging, listeners, setNodeRef } = useDraggable({
+    data: { task },
+    disabled: !draggable,
+    id,
+  })
+  return (
+    <button
+      {...attributes}
+      {...listeners}
+      aria-disabled={undefined}
+      className={cn(className, draggable ? 'cursor-grab' : 'cursor-pointer', isDragging && 'opacity-40')}
+      onClick={onOpen}
+      ref={setNodeRef}
+      style={{ borderInlineStartColor: color }}
+      title={task.title}
+      type="button"
+    >
+      <span className="truncate" dir="auto">
+        {task.title}
+      </span>
+    </button>
+  )
+}

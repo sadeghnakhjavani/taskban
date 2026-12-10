@@ -39,17 +39,24 @@ export const CalendarEvents: CollectionConfig = {
       const ids = await projectIdsWithRole(req)
       return ids.length ? { project: { in: ids } } : NONE
     },
+    // Every member edits events; deleting is for the event's creator and project admins.
     delete: async ({ req }) => {
       if (isPanelUser(req.user)) return true
-      if (!userId(req.user)) return false
+      const uid = userId(req.user)
+      if (!uid) return false
       const ids = await projectIdsWithRole(req)
-      return ids.length ? { project: { in: ids } } : NONE
+      if (!ids.length) return NONE
+      const or: Where[] = [{ and: [{ project: { in: ids } }, { createdBy: { equals: uid } }] }]
+      const admin = await projectIdsWithRole(req, ['admin'])
+      if (admin.length) or.push({ project: { in: admin } })
+      return { or }
     },
   },
   hooks: { beforeChange: [immutable('project'), setCreatedBy('createdBy')] },
   fields: [
     { name: 'project', type: 'relationship', relationTo: 'projects', index: true },
     { name: 'title', type: 'text', required: true },
+    { name: 'description', type: 'textarea' },
     {
       type: 'row',
       fields: [

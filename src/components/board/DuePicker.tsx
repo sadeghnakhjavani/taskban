@@ -321,12 +321,13 @@ const TimeButton: React.FC<{
  */
 export const DuePicker: React.FC<{
   disabled?: boolean
-  kind?: 'due' | 'start'
+  kind?: 'due' | 'event' | 'start'
   onChange: (value: null | string) => void // eslint-disable-line no-unused-vars
   value: null | string
 }> = ({ disabled, kind = 'due', onChange, value }) => {
   const { dir, locale, t } = useI18n()
   const isStart = kind === 'start'
+  const isEvent = kind === 'event'
   const ChipIcon = isStart ? CalendarArrowDown : CalendarClock
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<'custom' | 'quick'>('quick')
@@ -388,7 +389,7 @@ export const DuePicker: React.FC<{
         disabled={disabled}
       >
         <ChipIcon aria-hidden className="size-4" />
-        {current ? dueLabel(current, locale) : t(isStart ? 'card.new.start' : 'card.new.due')}
+        {current ? dueLabel(current, locale) : t(isEvent ? 'calendar.event.date' : isStart ? 'card.new.start' : 'card.new.due')}
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -409,7 +410,7 @@ export const DuePicker: React.FC<{
             </button>
           )}
           <h3 className="flex-1 text-sm font-bold">
-            {view === 'custom' ? t('card.due.custom') : t(isStart ? 'card.start.title' : 'card.due.title')}
+            {view === 'custom' ? t('card.due.custom') : t(isEvent ? 'calendar.event.date' : isStart ? 'card.start.title' : 'card.due.title')}
           </h3>
           {view === 'custom' && (
             <button

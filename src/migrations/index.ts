@@ -4,6 +4,7 @@ import * as migration_20261209_200738_user_last_seen from './20261209_200738_use
 import * as migration_20261209_211254_workspace_drop_avatar from './20261209_211254_workspace_drop_avatar';
 import * as migration_20261209_221017_task_start_date from './20261209_221017_task_start_date';
 import * as migration_20261209_225209_task_depends_on from './20261209_225209_task_depends_on';
+import * as migration_20261210_084407_calendar_event_description from './20261210_084407_calendar_event_description';
 
 export const migrations = [
   {
@@ -34,6 +35,11 @@ export const migrations = [
   {
     up: migration_20261209_225209_task_depends_on.up,
     down: migration_20261209_225209_task_depends_on.down,
-    name: '20261209_225209_task_depends_on'
+    name: '20261209_225209_task_depends_on',
+  },
+  {
+    up: migration_20261210_084407_calendar_event_description.up,
+    down: migration_20261210_084407_calendar_event_description.down,
+    name: '20261210_084407_calendar_event_description'
   },
 ];

@@ -1475,6 +1475,7 @@ export interface CalendarEvent {
   id: number;
   project?: (number | null) | Project;
   title: string;
+  description?: string | null;
   start: string;
   end?: string | null;
   allDay?: boolean | null;
@@ -2223,6 +2224,7 @@ export interface MindmapsSelect<T extends boolean = true> {
 export interface CalendarEventsSelect<T extends boolean = true> {
   project?: T;
   title?: T;
+  description?: T;
   start?: T;
   end?: T;
   allDay?: T;

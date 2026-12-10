@@ -11,18 +11,18 @@ import { loadProject } from '../project'
 
 export const metadata: Metadata = { title: 'Calendar' }
 
-/** The project's cards, events, holidays and birthdays by day. Read as the viewer. */
+/** The project's cards, reminders, holidays and birthdays by day. Read as the viewer. */
 export default async function ProjectCalendarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id, payload, role, user } = await loadProject((await params).id)
-  const [rows, events] = await Promise.all([
+  const [rows, reminders] = await Promise.all([
     loadTaskRows(payload, user, id),
     payload.find({
-      collection: 'calendar-events',
+      collection: 'project-reminders',
       depth: 0,
       overrideAccess: false,
       pagination: false,
       user,
-      // The project's own events and the app-wide ones (holidays).
+      // The project's own reminders and the app-wide entries (holidays).
       where: { or: [{ project: { equals: id } }, { project: { exists: false } }] },
     }),
   ])
@@ -51,13 +51,14 @@ export default async function ProjectCalendarPage({ params }: { params: Promise<
       {...rows}
       birthdays={birthdays}
       canEdit={canWriteInProject(role)}
-      events={events.docs.map((e) => ({
+      reminders={reminders.docs.map((e) => ({
         allDay: Boolean(e.allDay),
         createdBy: relId(e.createdBy) as null | number,
         description: e.description ?? null,
         end: e.end ?? null,
         holiday: e.kind === 'holiday',
         id: e.id,
+        mentions: (e.mentions ?? []).map((m) => relId(m) as number),
         project: relId(e.project) as null | number,
         start: e.start,
         title: e.title,

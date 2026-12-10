@@ -11,7 +11,17 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core'
-import { Cake, CalendarPlus, ChevronLeft, ChevronRight, CircleDot, Plus, Tag, Users } from 'lucide-react'
+import {
+  AtSign,
+  BellRing,
+  Cake,
+  ChevronLeft,
+  ChevronRight,
+  CircleDot,
+  SquareCheckBig,
+  Tag,
+  Users,
+} from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -37,12 +47,12 @@ import { localizeDigits } from '@/lib/i18n/digits'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { type CalendarEventItem, EventDialog } from './EventDialog'
+import { ReminderDialog, type ReminderItem } from './ReminderDialog'
 
 export type CalendarProps = ProjectTaskData & {
   birthdays: Birthday[]
   canEdit: boolean
-  events: CalendarEventItem[]
+  reminders: ReminderItem[]
   isAdmin: boolean
   projectId: number
 }
@@ -54,7 +64,7 @@ const AHEAD_DAYS = 30
 
 type Entry =
   | { key: string; kind: 'birthday'; name: string }
-  | { event: CalendarEventItem; key: string; kind: 'event' }
+  | { key: string; kind: 'reminder'; reminder: ReminderItem }
   | { key: string; kind: 'task'; task: ProjectTask }
 
 /**
@@ -72,13 +82,13 @@ export const ProjectCalendar: React.FC<CalendarProps> = (props) => {
 const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   birthdays,
   canEdit,
-  events,
   isAdmin,
   labels,
   meId,
   members,
   now,
   projectId,
+  reminders,
   tasks,
 }) => {
   const { dir, locale, t } = useI18n()
@@ -91,10 +101,10 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   const [label, setLabel] = useState<string[]>([])
   const [stage, setStage] = useState<string[]>([])
   const [openTask, setOpenTask] = useState<null | number>(null)
-  const [openEvent, setOpenEvent] = useState<CalendarEventItem | null>(null)
+  const [openReminder, setOpenReminder] = useState<null | ReminderItem>(null)
   /** The day whose full list is open, and the day something new is being added to. */
   const [dayOpen, setDayOpen] = useState<Date | null>(null)
-  const [adding, setAdding] = useState<null | { day: Date; what: 'event' | 'task' }>(null)
+  const [adding, setAdding] = useState<null | { day: Date; what: 'reminder' | 'task' }>(null)
   const [dragging, setDragging] = useState<null | ProjectTask>(null)
   // Due dates dropped here, shown until the server's data arrives.
   const [moved, setMoved] = useState<Record<number, string>>({})
@@ -116,16 +126,19 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   const overdue = (task: ProjectTask) => !!task.dueDate && !done(task) && new Date(task.dueDate) < now
   const unscheduled = shown.filter((task) => !task.dueDate && !done(task))
 
-  // Events and cards by day; holidays apart, because they also tint the day.
+  // Reminders and cards by day; holidays apart, because they also tint the day.
   const { byDay, holidays } = useMemo(() => {
     const byDay = new Map<string, Entry[]>()
     const holidays = new Map<string, string[]>()
-    for (const event of [...events].sort((a, b) => a.start.localeCompare(b.start)))
-      for (const day of eventDays(event.start, event.end)) {
+    for (const reminder of [...reminders].sort((a, b) => a.start.localeCompare(b.start)))
+      for (const day of eventDays(reminder.start, reminder.end)) {
         const key = dayKey(day)
-        if (event.holiday) holidays.set(key, [...(holidays.get(key) ?? []), event.title])
+        if (reminder.holiday) holidays.set(key, [...(holidays.get(key) ?? []), reminder.title])
         else
-          byDay.set(key, [...(byDay.get(key) ?? []), { event, key: `e${event.id}`, kind: 'event' }])
+          byDay.set(key, [
+            ...(byDay.get(key) ?? []),
+            { key: `r${reminder.id}`, kind: 'reminder', reminder },
+          ])
       }
     for (const task of [...shown].sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))) {
       if (!task.dueDate) continue
@@ -133,7 +146,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
       byDay.set(key, [...(byDay.get(key) ?? []), { key: `t${task.id}`, kind: 'task', task }])
     }
     return { byDay, holidays }
-  }, [events, shown])
+  }, [reminders, shown])
 
   const entriesOf = (day: Date): Entry[] => [
     ...birthdays
@@ -192,7 +205,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
     setSelected(today)
   }
 
-  /** One line of a day: a card, an event or a birthday. */
+  /** One line of a day: a card, a reminder or a birthday. */
   const chip = (entry: Entry, full = false) => {
     const base = cn(
       'flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start text-xs font-medium',
@@ -205,20 +218,24 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
           <span className="truncate">{t('calendar.birthday', { name: entry.name })}</span>
         </span>
       )
-    if (entry.kind === 'event') {
-      const { event } = entry
+    if (entry.kind === 'reminder') {
+      const { reminder } = entry
       return (
         <button
-          className={cn(base, 'cursor-pointer bg-primary/10 text-primary hover:bg-primary/20')}
+          className={cn(base, 'cursor-pointer bg-amber-500/12 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300')}
           key={entry.key}
-          onClick={() => setOpenEvent(event)}
-          title={event.title}
+          onClick={() => setOpenReminder(reminder)}
+          title={reminder.title}
           type="button"
         >
-          {!event.allDay && <span className="shrink-0 tabular-nums">{time(event.start)}</span>}
+          <BellRing aria-hidden className="size-3.5 shrink-0" />
+          {!reminder.allDay && <span className="shrink-0 tabular-nums">{time(reminder.start)}</span>}
           <span className="truncate" dir="auto">
-            {event.title}
+            {reminder.title}
           </span>
+          {reminder.mentions.length > 0 && (
+            <AtSign aria-label={t('calendar.reminder.mentions')} className="ms-auto size-3 shrink-0 opacity-70" />
+          )}
         </button>
       )
     }
@@ -241,48 +258,48 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
     )
   }
 
+  /** Two big choices for a day: a reminder or a task. */
   const addButtons = (day: Date) =>
     canEdit && (
-      <div className="flex flex-wrap gap-2">
-        <Button
-          className="h-11 rounded-xl"
-          onClick={() => {
-            setDayOpen(null)
-            setAdding({ day, what: 'event' })
-          }}
-          type="button"
-          variant="outline"
-        >
-          <CalendarPlus aria-hidden className="size-4" />
-          {t('calendar.event.new')}
-        </Button>
-        <Button
-          className="h-11 rounded-xl"
-          onClick={() => {
-            setDayOpen(null)
-            setAdding({ day, what: 'task' })
-          }}
-          type="button"
-          variant="outline"
-        >
-          <Plus aria-hidden className="size-4" />
-          {t('calendar.task.new')}
-        </Button>
+      <div className="grid grid-cols-2 gap-2">
+        {(
+          [
+            ['reminder', BellRing, 'calendar.reminder.new', 'bg-amber-500/12 text-amber-700 dark:text-amber-300'],
+            ['task', SquareCheckBig, 'calendar.task.new', 'bg-primary/10 text-primary'],
+          ] as const
+        ).map(([what, Icon, label, tone]) => (
+          <button
+            className="tb-lift flex cursor-pointer flex-col items-center gap-2 rounded-2xl border bg-card p-4 text-sm font-semibold hover:border-primary/40"
+            key={what}
+            onClick={() => {
+              setDayOpen(null)
+              setAdding({ day, what })
+            }}
+            type="button"
+          >
+            <span className={cn('grid size-11 place-items-center rounded-xl', tone)}>
+              <Icon aria-hidden className="size-5" />
+            </span>
+            {t(label)}
+          </button>
+        ))}
       </div>
     )
 
   const dayList = (day: Date) => {
     const entries = entriesOf(day)
     return (
-      <div className="flex flex-col gap-2">
+      <div className="tb-stagger flex flex-col gap-2">
+        {addButtons(day)}
         {holidays.get(dayKey(day))?.map((title) => (
           <p className="text-sm font-semibold text-destructive-foreground" key={title}>
             {title}
           </p>
         ))}
         {entries.map((entry) => chip(entry, true))}
-        {!entries.length && <p className="text-sm text-muted-foreground">{t('calendar.day.empty')}</p>}
-        {addButtons(day)}
+        {!entries.length && !canEdit && (
+          <p className="text-sm text-muted-foreground">{t('calendar.day.empty')}</p>
+        )}
       </div>
     )
   }
@@ -544,19 +561,21 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
           status="todo"
         />
       )}
-      {(adding?.what === 'event' || openEvent) && (
-        <EventDialog
-          canDelete={isAdmin || openEvent?.createdBy === meId}
-          canEdit={canEdit && (!openEvent || openEvent.project !== null)}
-          event={openEvent ?? undefined}
-          // Noon keeps an all-day event on its day in any nearby time zone.
+      {(adding?.what === 'reminder' || openReminder) && (
+        <ReminderDialog
+          canDelete={isAdmin || openReminder?.createdBy === meId}
+          canEdit={canEdit && (!openReminder || openReminder.project !== null)}
+          // Noon keeps an all-day reminder on its day in any nearby time zone.
           initialStart={new Date(new Date(adding?.day ?? today).setHours(12, 0, 0, 0)).toISOString()}
-          key={openEvent?.id ?? 'new'}
+          key={openReminder?.id ?? 'new'}
+          meId={meId}
+          members={members}
           onClose={() => {
             setAdding(null)
-            setOpenEvent(null)
+            setOpenReminder(null)
           }}
           projectId={projectId}
+          reminder={openReminder ?? undefined}
         />
       )}
     </DndContext>

@@ -91,7 +91,8 @@ export interface Config {
     'device-tokens': DeviceToken;
     notes: Note;
     mindmaps: Mindmap;
-    'calendar-events': CalendarEvent;
+    'project-reminders': ProjectReminder;
+    meetings: Meeting;
     forms: Form;
     'form-submissions': FormSubmission;
     addresses: Address;
@@ -139,7 +140,8 @@ export interface Config {
     'device-tokens': DeviceTokensSelect<false> | DeviceTokensSelect<true>;
     notes: NotesSelect<false> | NotesSelect<true>;
     mindmaps: MindmapsSelect<false> | MindmapsSelect<true>;
-    'calendar-events': CalendarEventsSelect<false> | CalendarEventsSelect<true>;
+    'project-reminders': ProjectRemindersSelect<false> | ProjectRemindersSelect<true>;
+    meetings: MeetingsSelect<false> | MeetingsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
     addresses: AddressesSelect<false> | AddressesSelect<true>;
@@ -1469,9 +1471,9 @@ export interface Mindmap {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "calendar-events".
+ * via the `definition` "project-reminders".
  */
-export interface CalendarEvent {
+export interface ProjectReminder {
   id: number;
   project?: (number | null) | Project;
   title: string;
@@ -1479,8 +1481,51 @@ export interface CalendarEvent {
   start: string;
   end?: string | null;
   allDay?: boolean | null;
-  kind: 'event' | 'holiday';
+  mentions?: (number | User)[] | null;
+  kind: 'reminder' | 'holiday';
   createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "meetings".
+ */
+export interface Meeting {
+  id: number;
+  workspace: number | Workspace;
+  project?: (number | null) | Project;
+  title: string;
+  start: string;
+  end?: string | null;
+  location?: string | null;
+  agenda?: string | null;
+  minutes?: string | null;
+  attendees?:
+    | {
+        user: number | User;
+        present?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  guests?:
+    | {
+        name: string;
+        id?: string | null;
+      }[]
+    | null;
+  actionItems?:
+    | {
+        text: string;
+        assignee?: (number | null) | User;
+        dueDate?: string | null;
+        done?: boolean | null;
+        task?: (number | null) | Task;
+        id?: string | null;
+      }[]
+    | null;
+  createdBy?: (number | null) | User;
+  shareToken?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1598,8 +1643,12 @@ export interface PayloadLockedDocument {
         value: number | Mindmap;
       } | null)
     | ({
-        relationTo: 'calendar-events';
-        value: number | CalendarEvent;
+        relationTo: 'project-reminders';
+        value: number | ProjectReminder;
+      } | null)
+    | ({
+        relationTo: 'meetings';
+        value: number | Meeting;
       } | null)
     | ({
         relationTo: 'forms';
@@ -2219,17 +2268,59 @@ export interface MindmapsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "calendar-events_select".
+ * via the `definition` "project-reminders_select".
  */
-export interface CalendarEventsSelect<T extends boolean = true> {
+export interface ProjectRemindersSelect<T extends boolean = true> {
   project?: T;
   title?: T;
   description?: T;
   start?: T;
   end?: T;
   allDay?: T;
+  mentions?: T;
   kind?: T;
   createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "meetings_select".
+ */
+export interface MeetingsSelect<T extends boolean = true> {
+  workspace?: T;
+  project?: T;
+  title?: T;
+  start?: T;
+  end?: T;
+  location?: T;
+  agenda?: T;
+  minutes?: T;
+  attendees?:
+    | T
+    | {
+        user?: T;
+        present?: T;
+        id?: T;
+      };
+  guests?:
+    | T
+    | {
+        name?: T;
+        id?: T;
+      };
+  actionItems?:
+    | T
+    | {
+        text?: T;
+        assignee?: T;
+        dueDate?: T;
+        done?: T;
+        task?: T;
+        id?: T;
+      };
+  createdBy?: T;
+  shareToken?: T;
   updatedAt?: T;
   createdAt?: T;
 }

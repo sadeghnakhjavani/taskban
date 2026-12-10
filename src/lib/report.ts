@@ -100,6 +100,7 @@ export const buildReport = (tasks: ReportTask[], { calendar = 'persian', days, m
   let lastDone: Latest | null = null
   let totalCreated = 0
   let totalDone = 0
+  const approvals: ReportTask[] = []
   let awaiting = 0
   let done = 0
   let donePrevious = 0
@@ -150,7 +151,10 @@ export const buildReport = (tasks: ReportTask[], { calendar = 'persian', days, m
       !task.archived &&
       asStatus(task.status) === 'done' &&
       (mine ? ids(task.approvers).includes(me) && !ids(task.approvals).includes(me) : !task.approved)
-    if (waiting) awaiting++
+    if (waiting) {
+      awaiting++
+      approvals.push(task)
+    }
 
     if (!assigned && !inRange) continue
     const row = health.get(project) ?? { done: 0, lastAt: null, open: 0, overdue: 0 }
@@ -189,6 +193,8 @@ export const buildReport = (tasks: ReportTask[], { calendar = 'persian', days, m
   }
 
   return {
+    /** The cards `awaiting` counts. */
+    approvals,
     awaiting,
     bins,
     created,

@@ -24,7 +24,7 @@ const WIPE = [
   'labels',
   'notes',
   'mindmaps',
-  'calendar-events',
+  'project-reminders',
   'device-tokens',
   'projects',
   'workspaces',

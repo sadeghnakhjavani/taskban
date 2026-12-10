@@ -377,7 +377,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                           <span className="block truncate text-sm font-medium">{task.title}</span>
                           <span className="block truncate text-xs text-muted-foreground">{project?.name}</span>
                         </span>
-                        <span className="flex shrink-0 -space-x-1.5 rtl:space-x-reverse">
+                        <span className="flex shrink-0 -space-x-1.5">
                           {(task.assignees ?? []).slice(0, 2).map((a) => {
                             const id = Number(relId(a))
                             return <Avatar className="size-6 ring-2 ring-card" id={id} key={id} name={personName(id)} src={people.get(id)?.avatarUrl} />

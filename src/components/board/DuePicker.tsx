@@ -389,7 +389,7 @@ export const DuePicker: React.FC<{
         disabled={disabled}
       >
         <ChipIcon aria-hidden className="size-4" />
-        {current ? dueLabel(current, locale) : t(isEvent ? 'calendar.event.date' : isStart ? 'card.new.start' : 'card.new.due')}
+        {current ? dueLabel(current, locale) : t(isEvent ? 'calendar.reminder.date' : isStart ? 'card.new.start' : 'card.new.due')}
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -410,7 +410,7 @@ export const DuePicker: React.FC<{
             </button>
           )}
           <h3 className="flex-1 text-sm font-bold">
-            {view === 'custom' ? t('card.due.custom') : t(isEvent ? 'calendar.event.date' : isStart ? 'card.start.title' : 'card.due.title')}
+            {view === 'custom' ? t('card.due.custom') : t(isEvent ? 'calendar.reminder.date' : isStart ? 'card.start.title' : 'card.due.title')}
           </h3>
           {view === 'custom' && (
             <button

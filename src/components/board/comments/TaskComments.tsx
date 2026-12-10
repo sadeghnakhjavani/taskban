@@ -13,7 +13,8 @@ import { cn } from '@/utilities/cn'
 import type { BoardMember } from '../CardDialog'
 import { FileBadge } from '../fileKind'
 import { type Attachment, uploadMedia } from '../mediaUpload'
-import { EmojiButton, withEmojis } from './emoji'
+import { EmojiButton } from './emoji'
+import { MentionText } from './MentionText'
 import { threadComments } from './thread'
 
 /** What is being typed in the comment box (kept in the card's draft too). */
@@ -28,45 +29,6 @@ export const commentDraftEmpty = (d: CommentDraft) => !d.body.trim() && !d.files
 
 /** Marks the composer: the card's own drop/paste handlers leave files dropped here to it. */
 export const COMPOSER_ATTR = 'data-comment-composer'
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/**
- * Comment text with emojis drawn as images and mentions set apart, as in Telegram: a person with a
- * name shows as a badge of that name (no `@`); one known only by number stays highlighted text.
- */
-const CommentBody: React.FC<{ members: BoardMember[]; mentions: number[]; text: string }> = ({
-  members,
-  mentions,
-  text,
-}) => {
-  const mentioned = members
-    .filter((m) => mentions.includes(m.id))
-    // Longest first, so "@Sara Ahmadi" is not read as "@Sara".
-    .sort((a, b) => b.display.length - a.display.length)
-  if (!mentioned.length) return <>{withEmojis(text)}</>
-  const re = new RegExp(`(@(?:${mentioned.map((m) => escapeRe(m.display)).join('|')}))`, 'g')
-  return (
-    <>
-      {text.split(re).map((part, i) => {
-        if (!(i % 2)) return <React.Fragment key={i}>{withEmojis(part, `p${i}`)}</React.Fragment>
-        const name = mentioned.find((m) => `@${m.display}` === part)?.name
-        return name ? (
-          <bdi
-            className="mx-0.5 inline-block rounded-md bg-accent px-1.5 text-[0.8125rem] leading-6 font-semibold text-accent-foreground"
-            key={i}
-          >
-            {name}
-          </bdi>
-        ) : (
-          <bdi className="font-semibold text-primary" dir="ltr" key={i}>
-            {part}
-          </bdi>
-        )
-      })}
-    </>
-  )
-}
 
 const FileTiles: React.FC<{
   files: Attachment[]
@@ -376,7 +338,7 @@ export const TaskComments: React.FC<{
                         {parent && (
                           <span className="line-clamp-1 w-full text-muted-foreground" dir="auto">
                             {parent.body ? (
-                              <CommentBody members={members} mentions={parent.mentions} text={parent.body} />
+                              <MentionText members={members} mentions={parent.mentions} text={parent.body} />
                             ) : (
                               t('comments.fileOnly')
                             )}
@@ -386,7 +348,7 @@ export const TaskComments: React.FC<{
                     )}
                     {c.body && (
                       <p className="text-sm leading-7 break-words whitespace-pre-wrap [overflow-wrap:anywhere]" dir="auto">
-                        <CommentBody members={members} mentions={c.mentions} text={c.body} />
+                        <MentionText members={members} mentions={c.mentions} text={c.body} />
                       </p>
                     )}
                     {c.files.length > 0 && <FileTiles files={c.files} />}
@@ -458,7 +420,7 @@ export const TaskComments: React.FC<{
                 </span>
                 <span className="line-clamp-1 text-muted-foreground" dir="auto">
                   {replyTo.body ? (
-                    <CommentBody members={members} mentions={replyTo.mentions} text={replyTo.body} />
+                    <MentionText members={members} mentions={replyTo.mentions} text={replyTo.body} />
                   ) : (
                     t('comments.fileOnly')
                   )}

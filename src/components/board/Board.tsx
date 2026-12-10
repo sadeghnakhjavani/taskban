@@ -259,7 +259,7 @@ const CardFace: React.FC<{
           )}
         </span>
         {people.length > 0 && (
-          <span className="ms-auto flex shrink-0 -space-x-1.5 pt-0.5 rtl:space-x-reverse">
+          <span className="ms-auto flex shrink-0 -space-x-1.5 pt-0.5">
             {people.slice(0, 3).map((m) => (
               <Avatar
                 key={m.id}
@@ -788,6 +788,7 @@ export const Board: React.FC<{
 
       {card && (
         <CardDialog
+          keepOpenOutside
           key={card.task?.id ?? `new-${card.status}`}
           canEdit={canAddCards}
           isAdmin={isAdmin}

@@ -38,3 +38,15 @@ export const ProjectAvatar: React.FC<{
       {monogram(name)}
     </span>
   )
+
+/** A project's logo and name on one line, as a dropdown option. */
+export const ProjectLabel: React.FC<{ avatarUrl?: null | string; color?: null | string; name: string }> = ({
+  avatarUrl,
+  color,
+  name,
+}) => (
+  <span className="flex min-w-0 items-center gap-2">
+    <ProjectAvatar className="size-5 shrink-0 rounded-md text-[0.6rem]" color={color ?? null} name={name} src={avatarUrl} />
+    <span className="truncate">{name}</span>
+  </span>
+)

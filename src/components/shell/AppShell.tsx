@@ -1,6 +1,8 @@
 'use client'
 
 import {
+  CalendarDays,
+  CalendarRange,
   FolderKanban,
   LayoutDashboard,
   ListChecks,
@@ -103,7 +105,7 @@ const SidebarContent: React.FC<{
   const pathname = usePathname()
   const { digits, t } = useI18n()
 
-  // The active workspace: its dashboard, projects, tasks, radar, people and whiteboard.
+  // The active workspace: its dashboard, projects, tasks, meetings, whiteboard, people and radar.
   const workspaceNav: NavItem[] = [
     { href: '/', icon: LayoutDashboard, label: 'nav.dashboard', tone: 'text-indigo-500 bg-indigo-500/10' },
     {
@@ -120,7 +122,8 @@ const SidebarContent: React.FC<{
       label: 'nav.tasks',
       tone: 'text-emerald-500 bg-emerald-500/10',
     },
-    { href: '/radar', icon: Radar, label: 'nav.radar', tone: 'text-rose-500 bg-rose-500/10' },
+    { href: '/meetings', icon: CalendarDays, label: 'nav.meetings', tone: 'text-orange-500 bg-orange-500/10' },
+    { href: '/whiteboard', icon: PenTool, label: 'nav.whiteboard', tone: 'text-teal-500 bg-teal-500/10' },
     {
       badge: workspace.counts.teammates,
       href: '/team',
@@ -128,10 +131,11 @@ const SidebarContent: React.FC<{
       label: 'nav.team',
       tone: 'text-violet-500 bg-violet-500/10',
     },
-    { href: '/whiteboard', icon: PenTool, label: 'nav.whiteboard', tone: 'text-teal-500 bg-teal-500/10' },
+    { href: '/radar', icon: Radar, label: 'nav.radar', tone: 'text-rose-500 bg-rose-500/10' },
   ]
-  // Personal: belongs to the user, not to any workspace (shareable with colleagues).
+  // Personal: belongs to the user, not to any workspace (calendar across all of them; notes and maps shareable).
   const personalNav: NavItem[] = [
+    { href: '/calendar', icon: CalendarRange, label: 'nav.calendar', tone: 'text-sky-500 bg-sky-500/10' },
     { href: '/notes', icon: NotebookPen, label: 'nav.notes', tone: 'text-amber-500 bg-amber-500/10' },
     { href: '/mindmaps', icon: Network, label: 'nav.mindmaps', tone: 'text-fuchsia-500 bg-fuchsia-500/10' },
   ]

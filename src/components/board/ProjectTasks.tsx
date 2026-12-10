@@ -236,7 +236,13 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
       )
         return false
       if (filters.priority.length && !filters.priority.includes(task.priority)) return false
-      if (filters.due !== 'all') {
+      // The dashboard's list: my late cards, and done ones waiting for my tick (dated or not).
+      if (filters.due === 'followup') {
+        const late = !task.completed && !!task.dueDate && new Date(task.dueDate) < now && task.assignees.includes(meId)
+        const toApprove =
+          task.status === 'done' && task.approvers.includes(meId) && !task.approvals.includes(meId)
+        if (!late && !toApprove) return false
+      } else if (filters.due !== 'all') {
         const due = task.dueDate ? new Date(task.dueDate) : null
         if (filters.due === 'none') return !due
         if (!due) return false
@@ -429,7 +435,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
           if (!people.length) return none
           return (
             <span
-              className="flex -space-x-1.5 rtl:space-x-reverse"
+              className="flex -space-x-1.5"
               title={people.map((m) => m.display).join('، ')}
             >
               {people.slice(0, 3).map((m) => (

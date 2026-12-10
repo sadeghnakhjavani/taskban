@@ -391,6 +391,8 @@ export const CardDialog: React.FC<{
   taskId?: number
   /** Due date a new card starts with (e.g. the day picked on the calendar). */
   initialDue?: string
+  /** On the board: a click beside the form leaves it open. */
+  keepOpenOutside?: boolean
 }> = ({
   canEdit,
   isAdmin,
@@ -402,6 +404,7 @@ export const CardDialog: React.FC<{
   status: initialStatus,
   taskId,
   initialDue,
+  keepOpenOutside,
 }) => {
   const { dir, locale, t } = useI18n()
   const router = useRouter()
@@ -902,12 +905,13 @@ export const CardDialog: React.FC<{
 
   return (
     // Radix's own close requests (outside clicks, focus leaving for a picker) are ignored: Save,
-    // Cancel and Escape close the form. Escape inside an open picker closes only that picker.
+    // Cancel, Escape and (off the board) a click on the backdrop close the form. Escape inside an
+    // open picker closes only that picker.
     <Dialog onOpenChange={() => undefined} open>
       <DialogContent
         className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-2xl"
         dir={dir}
-        // Escape works like Cancel; a stray outside click never loses what was typed.
+        // Escape and the backdrop work like Cancel: unsaved changes are asked about first.
         onEscapeKeyDown={(e) => {
           // Escape in the comment box first closes its mention list or reply.
           if ((e.target as HTMLElement | null)?.closest?.(`[${COMPOSER_ATTR}][data-busy]`)) {
@@ -919,6 +923,11 @@ export const CardDialog: React.FC<{
           else requestClose()
         }}
         onInteractOutside={(e) => e.preventDefault()}
+        // Only the backdrop counts, not a toast or something floating above the form.
+        onPointerDownOutside={(e) => {
+          if (keepOpenOutside) return
+          if ((e.target as HTMLElement | null)?.closest?.('[data-slot="dialog-overlay"]')) requestClose()
+        }}
         showCloseButton={false}
         onDragLeave={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false)
@@ -1106,7 +1115,7 @@ export const CardDialog: React.FC<{
                     title={chosenMembers.map((m) => m.display).join('، ') || t('card.assign')}
                   >
                     {chosenMembers.length ? (
-                      <span className="flex items-center -space-x-1.5 rtl:space-x-reverse">
+                      <span className="flex items-center -space-x-1.5">
                         {chosenMembers.slice(0, 5).map((m) => (
                           <Avatar
                             key={m.id}
@@ -1172,7 +1181,7 @@ export const CardDialog: React.FC<{
                     }
                   >
                     {chosenApprovers.length ? (
-                      <span className="flex items-center -space-x-1.5 rtl:space-x-reverse">
+                      <span className="flex items-center -space-x-1.5">
                         {chosenApprovers.slice(0, 5).map((m) => (
                           <span key={m.id} className="relative">
                             <Avatar className="size-8" id={m.id} name={m.name} src={m.avatarUrl} />

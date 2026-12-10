@@ -1,0 +1,276 @@
+'use client'
+
+import { Loader2, MapPin, SquareArrowOutUpRight, Trash2 } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import React, { useState } from 'react'
+import { toast } from 'sonner'
+
+import { DuePicker } from '@/components/board/DuePicker'
+import { PeoplePicker, type Person } from '@/components/shell/PeoplePicker'
+import { ProjectLabel } from '@/components/shell/ProjectAvatar'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import type { MeetingRow } from '@/lib/meetingTypes'
+import { useI18n } from '@/providers/I18n'
+
+/** Meeting lengths offered, in minutes. */
+const DURATIONS = [15, 30, 45, 60, 90, 120, 180]
+
+export type MeetingProject = { avatarUrl?: null | string; color?: null | string; id: number; name: string }
+/** A workspace a meeting can be moved to, with its people and the user's projects there. */
+export type MeetingWorkspace = { id: number; name: string; people: Person[]; projects: MeetingProject[] }
+
+/** Sends a meeting change to the API; throws the server's message. */
+export const saveMeeting = async (id: null | number, data: unknown, method = id ? 'PATCH' : 'POST') => {
+  const res = await fetch(`/api/meetings${id ? `/${id}` : ''}`, {
+    body: data ? JSON.stringify(data) : undefined,
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    method,
+  })
+  const answer = (await res.json().catch(() => ({}))) as { doc?: { id: number }; errors?: { message?: string }[] }
+  if (!res.ok) throw new Error(answer.errors?.[0]?.message || 'error')
+  return answer.doc
+}
+
+/** A meeting's title, time, length, place, project and attendees: new, or edited. */
+export const MeetingDialog: React.FC<{
+  canDelete?: boolean
+  /** Start of a new meeting. */
+  initialStart?: string
+  meId: number
+  meeting?: MeetingRow
+  onClose: () => void
+  /** Called after deleting, instead of going to the meetings page. */
+  onDeleted?: () => void
+  people: Person[]
+  projects: MeetingProject[]
+  workspaceId: number
+  /** Offers moving the meeting between these (for those who may delete it) and links its page. */
+  workspaces?: MeetingWorkspace[]
+}> = ({ canDelete, initialStart, meId, meeting, onClose, onDeleted, workspaceId, workspaces, ...own }) => {
+  const { dir, t } = useI18n()
+  const router = useRouter()
+  const firstStart = () => {
+    if (initialStart) return initialStart
+    // The next whole hour.
+    const d = new Date()
+    d.setHours(d.getHours() + 1, 0, 0, 0)
+    return d.toISOString()
+  }
+  const [title, setTitle] = useState(meeting?.title ?? '')
+  const [start, setStart] = useState(meeting?.start ?? firstStart)
+  const [duration, setDuration] = useState(() =>
+    meeting?.end ? Math.max(15, Math.round((Date.parse(meeting.end) - Date.parse(meeting.start)) / 60000)) : 60,
+  )
+  const [location, setLocation] = useState(meeting?.location ?? '')
+  const [project, setProject] = useState<null | number>(meeting?.project ?? null)
+  const [attendees, setAttendees] = useState<number[]>(meeting?.attendees.map((a) => a.user) ?? [meId])
+  const [pending, setPending] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [workspace, setWorkspace] = useState(workspaceId)
+  const chosen = workspaces?.find((w) => w.id === workspace)
+  const people = chosen?.people ?? own.people
+  const projects = chosen?.projects ?? own.projects
+  const moved = workspace !== workspaceId
+
+  const moveTo = (id: number) => {
+    const next = workspaces?.find((w) => w.id === id)
+    if (!next) return
+    const ids = new Set(next.people.map((p) => p.id))
+    setWorkspace(id)
+    // The project belongs to a workspace; going back restores it.
+    setProject(id === workspaceId ? (meeting?.project ?? null) : null)
+    const from = id === workspaceId ? (meeting?.attendees.map((a) => a.user) ?? attendees) : attendees
+    setAttendees(from.filter((user) => ids.has(user)))
+  }
+
+  const durationLabel = (n: number) => {
+    const h = Math.floor(n / 60)
+    const m = n % 60
+    return [h ? t('meetings.duration.hour', { n: h }) : '', m ? t('meetings.duration.min', { n: m }) : '']
+      .filter(Boolean)
+      .join(' ')
+  }
+  const durations = DURATIONS.includes(duration) ? DURATIONS : [...DURATIONS, duration].sort((a, b) => a - b)
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!title.trim() || pending) return
+    setPending(true)
+    const kept = new Map(meeting?.attendees.map((a) => [a.user, a.present]))
+    const data = {
+      attendees: attendees.map((user) => ({ present: kept.get(user) ?? false, user })),
+      end: new Date(Date.parse(start) + duration * 60000).toISOString(),
+      location: location.trim(),
+      project,
+      start,
+      title: title.trim(),
+      ...(!meeting || moved ? { workspace } : {}),
+    }
+    try {
+      const doc = await saveMeeting(meeting?.id ?? null, data)
+      toast.success(t('meetings.saved'))
+      if (!meeting && doc) router.push(`/meetings/${doc.id}`)
+      else router.refresh()
+      onClose()
+    } catch (err) {
+      toast.error(err instanceof Error && err.message !== 'error' ? err.message : t('common.error'))
+      setPending(false)
+    }
+  }
+
+  const remove = async () => {
+    if (!meeting) return
+    if (!confirming) return setConfirming(true)
+    setPending(true)
+    try {
+      await saveMeeting(meeting.id, null, 'DELETE')
+      toast.success(t('meetings.deleted'))
+      if (onDeleted) onDeleted()
+      else router.push('/meetings')
+      router.refresh()
+      onClose()
+    } catch {
+      toast.error(t('common.error'))
+      setPending(false)
+    }
+  }
+
+  return (
+    <Dialog onOpenChange={(open) => !open && !pending && onClose()} open>
+      <DialogContent className="rounded-3xl sm:max-w-lg" dir={dir}>
+        <DialogHeader>
+          <DialogTitle className="text-start">{t(meeting ? 'meetings.edit' : 'meetings.new')}</DialogTitle>
+        </DialogHeader>
+        <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="meeting-title">{t('meetings.form.title')}</Label>
+            <Input
+              autoFocus={!meeting}
+              className="h-11 rounded-xl text-base"
+              dir={title ? 'auto' : dir}
+              id="meeting-title"
+              maxLength={200}
+              onChange={(e) => setTitle(e.target.value)}
+              value={title}
+            />
+          </div>
+          {meeting && canDelete && workspaces && workspaces.length > 1 && (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">{t('meetings.form.workspace')}</span>
+              <Select onValueChange={(v) => moveTo(Number(v))} value={String(workspace)}>
+                <SelectTrigger aria-label={t('meetings.form.workspace')} className="mb-0 h-10 rounded-xl" dir={dir}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent dir={dir}>
+                  {workspaces.map((w) => (
+                    <SelectItem key={w.id} value={String(w.id)}>
+                      {w.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {moved && (
+                <p className="text-xs leading-6 text-muted-foreground">{t('meetings.form.workspace.hint')}</p>
+              )}
+            </div>
+          )}
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">{t('meetings.form.project')}</span>
+            <Select onValueChange={(v) => setProject(v === 'none' ? null : Number(v))} value={project ? String(project) : 'none'}>
+              <SelectTrigger className="mb-0 h-10 rounded-xl" dir={dir}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent dir={dir}>
+                <SelectItem value="none">{t('meetings.form.project.none')}</SelectItem>
+                {projects.map((p) => (
+                  <SelectItem key={p.id} value={String(p.id)}>
+                    <ProjectLabel {...p} />
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">{t('meetings.form.start')}</span>
+              <div className="flex h-10 items-center">
+                <DuePicker kind="event" onChange={(value) => value && setStart(value)} value={start} />
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">{t('meetings.form.duration')}</span>
+              <Select onValueChange={(v) => setDuration(Number(v))} value={String(duration)}>
+                <SelectTrigger className="mb-0 h-10 min-w-32 rounded-xl" dir={dir}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent dir={dir}>
+                  {durations.map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {durationLabel(n)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="meeting-location">{t('meetings.form.location')}</Label>
+            <div className="relative">
+              <MapPin aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="h-11 rounded-xl ps-9"
+                dir={location ? 'auto' : dir}
+                id="meeting-location"
+                maxLength={500}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder={t('meetings.form.location.hint')}
+                value={location}
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">{t('meetings.form.attendees')}</span>
+            <PeoplePicker
+              empty={t('meetings.form.attendees.add')}
+              label={t('meetings.form.attendees')}
+              meId={meId}
+              onChange={setAttendees}
+              people={people}
+              value={attendees}
+            />
+          </div>
+          {meeting && workspaces && (
+            <Link
+              className="flex min-h-9 w-fit items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+              href={`/meetings/${meeting.id}`}
+            >
+              <SquareArrowOutUpRight aria-hidden className="size-4" />
+              {t('meetings.openPage')}
+            </Link>
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            {meeting && canDelete && (
+              <Button className="me-auto h-11 rounded-xl text-destructive" disabled={pending} onClick={remove} type="button" variant="ghost">
+                <Trash2 aria-hidden className="size-4" />
+                {t(confirming ? 'meetings.deleteConfirm' : 'meetings.delete')}
+              </Button>
+            )}
+            <Button className="h-11 rounded-xl" onClick={onClose} type="button" variant="ghost">
+              {t('common.cancel')}
+            </Button>
+            <Button className="h-11 rounded-xl px-5" disabled={!title.trim() || pending} type="submit">
+              {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
+              {t('common.save')}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

@@ -9,7 +9,8 @@ const GAP = 8
  * Draws every `title` in the app as our own tooltip, in the app's font: the browser's native one
  * always uses the system font. While an element is hovered or keyboard-focused its `title` is moved
  * aside (so the native one stays quiet) and put back on leave, so pages keep using plain `title`.
- * Where a `title` attribute does not exist (SVG), use `data-tip`.
+ * Where a `title` attribute does not exist (SVG), use `data-tip`. A `data-tip-sub` adds a dimmer
+ * second line under it (e.g. a calendar item's project).
  */
 export const Tooltips: React.FC = () => {
   const box = useRef<HTMLDivElement>(null)
@@ -26,6 +27,17 @@ export const Tooltips: React.FC = () => {
     let y = 0
     const watcher = new MutationObserver(() => take()) // React may write the title again
 
+    /** The tip's text, and the target's `data-tip-sub` as a dimmer line under it. */
+    const fill = (text: string) => {
+      tip.textContent = text
+      const sub = target?.getAttribute('data-tip-sub')
+      if (!sub) return
+      const line = document.createElement('span')
+      line.className = 'block text-[11px] font-normal opacity-65'
+      line.textContent = sub
+      tip.append(line)
+    }
+
     const take = () => {
       const title = target?.getAttribute('title')
       if (title == null) return
@@ -36,7 +48,7 @@ export const Tooltips: React.FC = () => {
         target!.setAttribute('aria-label', title)
         labelled = true
       }
-      if (tip.matches(':popover-open')) tip.textContent = title
+      if (tip.matches(':popover-open')) fill(title)
     }
 
     const hide = () => {
@@ -47,7 +59,8 @@ export const Tooltips: React.FC = () => {
     const leave = () => {
       hide()
       watcher.disconnect()
-      if (target && taken !== null && !target.hasAttribute('title')) target.setAttribute('title', taken)
+      if (target && taken !== null && !target.hasAttribute('title'))
+        target.setAttribute('title', taken)
       if (labelled) target?.removeAttribute('aria-label')
       target = null
       taken = null
@@ -57,7 +70,7 @@ export const Tooltips: React.FC = () => {
     const show = (byPointer: boolean) => {
       const text = taken ?? target?.getAttribute('data-tip')
       if (!target?.isConnected || !text) return
-      tip.textContent = text
+      fill(text)
       tip.showPopover() // the top layer, so dialogs and menus never cover it
       const rect = target.getBoundingClientRect()
       const { offsetHeight: h, offsetWidth: w } = tip
@@ -100,7 +113,8 @@ export const Tooltips: React.FC = () => {
       if (!e.relatedTarget) leave() // the pointer left the window
     }
     const focus = (e: FocusEvent) => {
-      if (e.target instanceof Element && e.target.matches(':focus-visible')) enter(closest(e.target), false)
+      if (e.target instanceof Element && e.target.matches(':focus-visible'))
+        enter(closest(e.target), false)
     }
 
     document.addEventListener('pointerover', over)

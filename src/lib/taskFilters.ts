@@ -3,7 +3,7 @@
  * a link can open the list already filtered, and a plain `/tasks` always starts fresh.
  */
 export const STATUSES = ['open', 'done'] as const
-export const DUES = ['all', 'overdue', 'today', 'week', 'attention', 'none'] as const
+export const DUES = ['all', 'overdue', 'today', 'week', 'attention', 'followup', 'none'] as const
 const SORT_COLUMNS = ['title', 'project', 'stage', 'priority', 'due', 'assignees', 'checklist', 'updated', 'created']
 export const DEFAULT_SORT: Sort = { desc: false, id: 'due' }
 

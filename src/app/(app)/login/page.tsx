@@ -31,7 +31,7 @@ const PreviewBoard = () => {
             <div key={j} className="rounded-xl border border-white/10 bg-white/[0.12] p-2.5">
               <span className="block h-2 rounded-full bg-white/60" style={{ width: `${w}%` }} />
               <span className="mt-2 block h-1.5 w-1/3 rounded-full bg-white/25" />
-              <div className="mt-2.5 flex -space-x-1.5 rtl:space-x-reverse">
+              <div className="mt-2.5 flex -space-x-1.5">
                 <span className="size-4 rounded-full bg-indigo-200 ring-2 ring-indigo-700/60" />
                 {j % 2 === 0 && <span className="size-4 rounded-full bg-rose-200 ring-2 ring-indigo-700/60" />}
               </div>

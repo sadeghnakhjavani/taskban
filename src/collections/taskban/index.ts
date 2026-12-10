@@ -11,13 +11,15 @@ export { Notifications } from './Notifications'
 export { DeviceTokens } from './DeviceTokens'
 export { Notes } from './Notes'
 export { Mindmaps } from './Mindmaps'
-export { CalendarEvents } from './CalendarEvents'
+export { ProjectReminders } from './ProjectReminders'
+export { Meetings } from './Meetings'
 
 import { Activities } from './Activities'
-import { CalendarEvents } from './CalendarEvents'
+import { ProjectReminders } from './ProjectReminders'
 import { Comments } from './Comments'
 import { DeviceTokens } from './DeviceTokens'
 import { Labels } from './Labels'
+import { Meetings } from './Meetings'
 import { Invitations } from './Invitations'
 import { Users } from './Users'
 import { Workspaces } from './Workspaces'
@@ -42,5 +44,6 @@ export const taskbanCollections = [
   DeviceTokens,
   Notes,
   Mindmaps,
-  CalendarEvents,
+  ProjectReminders,
+  Meetings,
 ]

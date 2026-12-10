@@ -5,6 +5,9 @@ import * as migration_20261209_211254_workspace_drop_avatar from './20261209_211
 import * as migration_20261209_221017_task_start_date from './20261209_221017_task_start_date';
 import * as migration_20261209_225209_task_depends_on from './20261209_225209_task_depends_on';
 import * as migration_20261210_084407_calendar_event_description from './20261210_084407_calendar_event_description';
+import * as migration_20261210_091841_project_reminders from './20261210_091841_project_reminders';
+import * as migration_20261210_092342_meetings from './20261210_092342_meetings';
+import * as migration_20261210_095407_meeting_share from './20261210_095407_meeting_share';
 
 export const migrations = [
   {
@@ -40,6 +43,21 @@ export const migrations = [
   {
     up: migration_20261210_084407_calendar_event_description.up,
     down: migration_20261210_084407_calendar_event_description.down,
-    name: '20261210_084407_calendar_event_description'
+    name: '20261210_084407_calendar_event_description',
+  },
+  {
+    up: migration_20261210_091841_project_reminders.up,
+    down: migration_20261210_091841_project_reminders.down,
+    name: '20261210_091841_project_reminders',
+  },
+  {
+    up: migration_20261210_092342_meetings.up,
+    down: migration_20261210_092342_meetings.down,
+    name: '20261210_092342_meetings',
+  },
+  {
+    up: migration_20261210_095407_meeting_share.up,
+    down: migration_20261210_095407_meeting_share.down,
+    name: '20261210_095407_meeting_share'
   },
 ];

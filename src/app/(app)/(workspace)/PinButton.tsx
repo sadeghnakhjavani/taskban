@@ -9,8 +9,6 @@ import { setProjectPinned } from '@/app/(app)/actions'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { usePinOrder } from './PinnedFirst'
-
 /** Pin toggle on a project card: flips at once, saved on the account. */
 export const PinButton: React.FC<{
   /** Told of the change at once (and of its undoing), so a list can re-order before the server answers. */
@@ -20,7 +18,6 @@ export const PinButton: React.FC<{
 }> = ({ onChange, pinned, projectId }) => {
   const { t } = useI18n()
   const router = useRouter()
-  const reorder = usePinOrder()
   const [, startTransition] = useTransition()
   const [optimistic, setOptimistic] = useOptimistic(pinned)
   const label = t(optimistic ? 'card.unpin' : 'card.pin')
@@ -39,7 +36,6 @@ export const PinButton: React.FC<{
         const next = !optimistic
         // Outside the transition, which would hold the update back until the save is done.
         onChange?.(next)
-        reorder?.(projectId, next)
         startTransition(async () => {
           setOptimistic(next)
           try {
@@ -47,7 +43,6 @@ export const PinButton: React.FC<{
             router.refresh()
           } catch {
             onChange?.(!next)
-            reorder?.(projectId, !next)
             toast.error(t('common.error'))
           }
         })

@@ -29,7 +29,7 @@ export const Avatar: React.FC<{
   onlineRing?: string
   src?: null | string
 }> = ({ className, id, name, online, onlineRing = 'ring-sidebar', src }) => (
-  <span className={cn('relative inline-flex size-9 shrink-0', className)}>
+  <span className={cn('relative inline-flex size-9 shrink-0 rounded-full', className)}>
     {src ? (
       // eslint-disable-next-line @next/next/no-img-element
       <img alt="" className="size-full rounded-full object-cover" src={src} />

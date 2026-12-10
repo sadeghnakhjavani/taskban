@@ -1,0 +1,368 @@
+'use client'
+
+import { BellRing, ChevronLeft, ChevronRight, SquareCheckBig, Users } from 'lucide-react'
+import Link from 'next/link'
+import React, { useMemo, useState } from 'react'
+
+import {
+  EN_DAYS,
+  FA_DAYS,
+  formatLongDay,
+  formatTime,
+  monthTitle,
+  startOfDay,
+  ymd,
+} from '@/components/board/DuePicker'
+import { GoogleIcon } from '@/components/shell/GoogleIcon'
+import { Button } from '@/components/ui/button'
+import { dayKey, eventDays, monthGrid } from '@/lib/calendar'
+import { localizeDigits } from '@/lib/i18n/digits'
+import { useI18n } from '@/providers/I18n'
+import { cn } from '@/utilities/cn'
+
+export type CalKind = 'google' | 'meeting' | 'reminder' | 'task'
+
+/** One thing on a calendar: a task's due day, a meeting, a reminder or a Google event. */
+export type CalItem = {
+  allDay?: boolean
+  /** Its calendar's colour (hex); without it, the kind's colour. */
+  color?: null | string
+  done?: boolean
+  end?: null | string
+  href?: string
+  key: string
+  kind: CalKind
+  onOpen?: () => void
+  start: string
+  /** Second line: its project or workspace. */
+  sub?: null | string
+  title: string
+}
+
+export const KIND_STYLE: Record<CalKind, { chip: string; dot: string; icon: React.ElementType }> = {
+  google: {
+    chip: 'bg-sky-500/12 text-sky-800 dark:text-sky-300',
+    dot: 'bg-sky-500',
+    icon: GoogleIcon,
+  },
+  meeting: {
+    chip: 'bg-orange-500/12 text-orange-800 dark:text-orange-300',
+    dot: 'bg-orange-500',
+    icon: Users,
+  },
+  reminder: {
+    chip: 'bg-amber-500/12 text-amber-800 dark:text-amber-300',
+    dot: 'bg-amber-500',
+    icon: BellRing,
+  },
+  task: { chip: 'bg-primary/10 text-primary', dot: 'bg-primary', icon: SquareCheckBig },
+}
+
+/** Items by day key; a multi-day item shows on each of its days. */
+export const byDay = (items: CalItem[]) => {
+  const map = new Map<string, CalItem[]>()
+  for (const item of [...items].sort((a, b) => a.start.localeCompare(b.start)))
+    for (const day of eventDays(item.start, item.allDay ? item.end : null)) {
+      const key = dayKey(day)
+      map.set(key, [...(map.get(key) ?? []), item])
+    }
+  return map
+}
+
+/** One line of a day: icon, time, title (and its project in full rows). */
+export const CalChip: React.FC<{ full?: boolean; item: CalItem }> = ({ full, item }) => {
+  const { locale } = useI18n()
+  const style = KIND_STYLE[item.kind]
+  const Icon = style.icon
+  const d = new Date(item.start)
+  const body = (
+    <>
+      <Icon aria-hidden className={cn('shrink-0', full ? 'size-4' : 'size-3.5')} />
+      {!item.allDay && item.kind !== 'task' && (
+        <span className="shrink-0 tabular-nums">
+          {formatTime(d.getHours() * 60 + d.getMinutes(), locale)}
+        </span>
+      )}
+      <span className="flex min-w-0 flex-col">
+        <span className={cn('truncate', item.done && 'line-through opacity-70')} dir="auto">
+          {item.title}
+        </span>
+        {full && item.sub && (
+          <span className="truncate text-xs font-normal opacity-75">{item.sub}</span>
+        )}
+      </span>
+    </>
+  )
+  const className = cn(
+    'flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start text-xs font-medium transition-colors hover:brightness-95',
+    full ? 'min-h-11 px-3 py-1.5 text-sm' : 'h-6',
+    !item.color && style.chip,
+  )
+  // A calendar's colour: a light wash of it, and text mixed towards the page's text colour.
+  const tint: React.CSSProperties | undefined = item.color
+    ? {
+        backgroundColor: `color-mix(in oklch, ${item.color} 16%, transparent)`,
+        color: `color-mix(in oklch, ${item.color} 70%, var(--foreground))`,
+      }
+    : undefined
+  if (item.href)
+    return (
+      <Link
+        className={className}
+        data-tip-sub={item.sub ?? undefined}
+        href={item.href}
+        style={tint}
+        title={item.title}
+      >
+        {body}
+      </Link>
+    )
+  return (
+    <button
+      className={cn(className, item.onOpen ? 'cursor-pointer' : 'cursor-default')}
+      data-tip-sub={item.sub ?? undefined}
+      onClick={item.onOpen}
+      style={tint}
+      title={item.title}
+      type="button"
+    >
+      {body}
+    </button>
+  )
+}
+
+/** Rows a day cell shows before "+n". */
+const CELL_ROWS = 3
+
+/**
+ * A month of days with what happens on each. A day press calls `onDay` (desktop), and on phones
+ * picks the day, listed under the grid. `toolbar` sits beside the month switcher.
+ */
+export const MonthView: React.FC<{
+  items: CalItem[]
+  now: Date
+  onDay?: (day: Date) => void
+  /** Right after "today" (e.g. a view switch). */
+  controls?: React.ReactNode
+  /** A column beside the grid, its top level with the grid's. */
+  side?: React.ReactNode
+  /** At the far end of the header row (e.g. filters). */
+  toolbar?: React.ReactNode
+}> = ({ controls, items, now, onDay, side, toolbar }) => {
+  const { dir, locale, t } = useI18n()
+  const today = startOfDay(now)
+  const [month, setMonth] = useState(() => ymd(now, locale))
+  const [selected, setSelected] = useState(today)
+  const days = useMemo(() => byDay(items), [items])
+  const digits = (n: number) => localizeDigits(String(n), locale)
+  const weekend = (day: Date) =>
+    locale === 'fa' ? day.getDay() === 5 : day.getDay() === 0 || day.getDay() === 6
+  const step = (delta: number) =>
+    setMonth((v) => {
+      const m = v.m + delta
+      return m < 1 ? { ...v, m: 12, y: v.y - 1 } : m > 12 ? { ...v, m: 1, y: v.y + 1 } : { ...v, m }
+    })
+  const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft
+  const Next = dir === 'rtl' ? ChevronLeft : ChevronRight
+  const iconButton =
+    'grid size-10 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted'
+  const selectedItems = days.get(dayKey(selected)) ?? []
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          aria-label={t('calendar.prev')}
+          className={iconButton}
+          onClick={() => step(-1)}
+          type="button"
+        >
+          <Prev aria-hidden className="size-4" />
+        </button>
+        <h2
+          aria-live="polite"
+          className="min-w-32 text-center text-base font-bold"
+          key={`${month.y}-${month.m}`}
+        >
+          <span className="tb-page inline-block">{monthTitle(month.y, month.m, locale)}</span>
+        </h2>
+        <button
+          aria-label={t('calendar.next')}
+          className={iconButton}
+          onClick={() => step(1)}
+          type="button"
+        >
+          <Next aria-hidden className="size-4" />
+        </button>
+        <Button
+          className="h-10 rounded-xl"
+          onClick={() => {
+            setMonth(ymd(today, locale))
+            setSelected(today)
+          }}
+          type="button"
+          variant="outline"
+        >
+          {t('gantt.today')}
+        </Button>
+        {controls}
+        <span className="grow" />
+        {toolbar}
+      </div>
+      <div className={cn('grid items-start gap-3', side && 'lg:grid-cols-[minmax(0,1fr)_15rem]')}>
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="overflow-hidden rounded-2xl border bg-card">
+            <div className="grid grid-cols-7 border-b text-center text-xs font-bold text-muted-foreground">
+              {(locale === 'fa' ? FA_DAYS : EN_DAYS).map((name) => (
+                <span className="py-2" key={name}>
+                  {name}
+                </span>
+              ))}
+            </div>
+            {/* Keyed by month, so a new month fades in. */}
+            <div className="tb-page -me-px -mb-px grid grid-cols-7" key={`${month.y}-${month.m}`}>
+              {monthGrid(month.y, month.m, locale).map((day) => {
+                const key = dayKey(day)
+                const entries = days.get(key) ?? []
+                const { d, m } = ymd(day, locale)
+                return (
+                  <div
+                    className={cn(
+                      'relative flex min-h-14 min-w-0 flex-col gap-1 border-e border-b p-1 transition-colors md:min-h-28',
+                      weekend(day) && 'bg-destructive/5',
+                      m !== month.m && 'bg-muted/40 text-muted-foreground',
+                      key === dayKey(selected) &&
+                        'max-md:ring-2 max-md:ring-primary max-md:ring-inset',
+                      onDay && 'md:hover:bg-primary/5',
+                    )}
+                    key={key}
+                  >
+                    <button
+                      aria-label={formatLongDay(day, locale)}
+                      className="absolute inset-0 cursor-pointer"
+                      onClick={() => {
+                        setSelected(day)
+                        if (onDay && window.matchMedia('(min-width: 768px)').matches) onDay(day)
+                      }}
+                      type="button"
+                    />
+                    <span
+                      className={cn(
+                        'pointer-events-none grid size-7 place-items-center rounded-full text-xs font-bold',
+                        weekend(day) && 'text-destructive-foreground',
+                        key === dayKey(today) && 'bg-primary text-primary-foreground',
+                      )}
+                    >
+                      {digits(d)}
+                    </span>
+                    <div className="relative hidden flex-col gap-1 md:flex">
+                      {entries.slice(0, CELL_ROWS).map((item) => (
+                        <CalChip item={item} key={item.key} />
+                      ))}
+                      {entries.length > CELL_ROWS && (
+                        <button
+                          className="h-6 cursor-pointer rounded-md text-xs font-semibold text-muted-foreground hover:bg-muted"
+                          onClick={() => (onDay ? onDay(day) : setSelected(day))}
+                          type="button"
+                        >
+                          {t('calendar.more', { n: digits(entries.length - CELL_ROWS) })}
+                        </button>
+                      )}
+                    </div>
+                    {entries.length > 0 && (
+                      <span
+                        aria-hidden
+                        className="pointer-events-none flex justify-center gap-0.5 md:hidden"
+                      >
+                        {entries.slice(0, 3).map((item) => (
+                          <span
+                            className={cn('size-1.5 rounded-full', KIND_STYLE[item.kind].dot)}
+                            key={item.key}
+                          />
+                        ))}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+          {/* Phones list the picked day right under the grid. */}
+          <section className="rounded-2xl border bg-card p-3 md:hidden">
+            <h3 className="mb-2 text-sm font-bold">{formatLongDay(selected, locale)}</h3>
+            <div className="tb-stagger flex flex-col gap-2" key={dayKey(selected)}>
+              {selectedItems.map((item) => (
+                <CalChip full item={item} key={item.key} />
+              ))}
+              {!selectedItems.length && (
+                <p className="text-sm text-muted-foreground">{t('calendar.day.empty')}</p>
+              )}
+              {onDay && (
+                <Button
+                  className="h-11 rounded-xl"
+                  onClick={() => onDay(selected)}
+                  type="button"
+                  variant="outline"
+                >
+                  {t('common.add')}
+                </Button>
+              )}
+            </div>
+          </section>
+        </div>
+        {side}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Items grouped by day, each day a card: from today on (`upcoming`), or most recent first
+ * (`past`). `render` draws a row; the default is a full chip.
+ */
+export const AgendaList: React.FC<{
+  direction: 'past' | 'upcoming'
+  empty: React.ReactNode
+  items: CalItem[]
+  now: Date
+  render?: (item: CalItem) => React.ReactNode
+}> = ({ direction, empty, items, now, render }) => {
+  const { locale, t } = useI18n()
+  const today = startOfDay(now)
+  const groups = useMemo(() => {
+    const sorted = [...items].sort((a, b) =>
+      direction === 'past' ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start),
+    )
+    const out: { day: Date; items: CalItem[] }[] = []
+    for (const item of sorted) {
+      const day = startOfDay(new Date(item.start))
+      const last = out[out.length - 1]
+      if (last && dayKey(last.day) === dayKey(day)) last.items.push(item)
+      else out.push({ day, items: [item] })
+    }
+    return out
+  }, [items, direction])
+
+  if (!groups.length) return <>{empty}</>
+  return (
+    <div className="tb-stagger flex max-w-3xl flex-col gap-3">
+      {groups.map(({ day, items }) => (
+        <section className="flex flex-col gap-2 rounded-2xl border bg-card p-3" key={dayKey(day)}>
+          <h3 className="flex items-center gap-2 text-sm font-bold">
+            {formatLongDay(day, locale)}
+            {dayKey(day) === dayKey(today) && (
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                {t('gantt.today')}
+              </span>
+            )}
+          </h3>
+          {items.map((item) => (
+            <React.Fragment key={item.key}>
+              {render ? render(item) : <CalChip full item={item} />}
+            </React.Fragment>
+          ))}
+        </section>
+      ))}
+    </div>
+  )
+}

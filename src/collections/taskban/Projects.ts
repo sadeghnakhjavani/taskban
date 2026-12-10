@@ -130,7 +130,7 @@ export const Projects: CollectionConfig = {
     beforeDelete: [
       async ({ id, req }) => {
         const context = { projectCascade: true, skipActivity: true, skipProgress: true }
-        for (const collection of ['comments', 'tasks', 'labels', 'calendar-events', 'activities'] as const) {
+        for (const collection of ['comments', 'tasks', 'labels', 'project-reminders', 'activities'] as const) {
           await req.payload.delete({
             collection,
             where: { project: { equals: id } },

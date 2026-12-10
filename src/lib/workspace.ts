@@ -47,6 +47,8 @@ export type WorkspaceProject = {
   name: string
   progressDone: number
   progressTotal: number
+  /** Last edit of the project itself (not of its cards). */
+  updatedAt: string
 }
 
 const toProject = (p: Project, pinned: Set<string>, avatars: Map<string, string>): WorkspaceProject => ({
@@ -60,6 +62,7 @@ const toProject = (p: Project, pinned: Set<string>, avatars: Map<string, string>
   name: p.name,
   progressDone: p.progressDone ?? 0,
   progressTotal: p.progressTotal ?? 0,
+  updatedAt: p.updatedAt,
 })
 
 const mediaUrl = (value: unknown) =>
@@ -72,6 +75,25 @@ const toSummary = (ws: WorkspaceDoc, role: WorkspaceRole): WorkspaceSummary => (
   name: ws.name,
   role,
 })
+
+/**
+ * Logo URL by media id, for some projects. Looked up on their own: a deeper project read would
+ * also pull in every member.
+ */
+export const projectAvatars = async (user: User, projects: Pick<Project, 'avatar'>[]) => {
+  const ids = projects.map((p) => relId(p.avatar)).filter((id) => id !== null)
+  if (!ids.length) return new Map<string, string>()
+  const payload = await getPayload({ config: configPromise })
+  const { docs } = await payload.find({
+    collection: 'media',
+    depth: 0,
+    overrideAccess: false,
+    pagination: false,
+    user,
+    where: { id: { in: ids } },
+  })
+  return new Map(docs.flatMap((m) => (m.url ? [[String(m.id), m.url] as const] : [])))
+}
 
 /** One creation at a time per user, so parallel requests don't each make a workspace. */
 const creating = new Map<number, Promise<unknown>>()
@@ -158,12 +180,7 @@ export const getWorkspace = cache(async (user: User) => {
   })
   const projectIds = projects.docs.map((p) => p.id)
 
-  // Pictures looked up on their own: a deeper project read would also pull in every member.
-  const avatarIds = projects.docs.map((p) => relId(p.avatar)).filter((id) => id !== null)
-  const avatarDocs = avatarIds.length
-    ? (await payload.find({ collection: 'media', ...asUser, depth: 0, pagination: false, where: { id: { in: avatarIds } } })).docs
-    : []
-  const avatars = new Map(avatarDocs.flatMap((m) => (m.url ? [[String(m.id), m.url] as const] : [])))
+  const avatars = await projectAvatars(user, projects.docs)
 
   const wsDoc = await payload.findByID({
     collection: 'workspaces',

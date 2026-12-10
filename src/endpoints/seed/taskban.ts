@@ -361,12 +361,129 @@ export const seedTaskban = async (payload: Payload): Promise<void> => {
     for (const title of sample(['جلسه هفتگی تیم', 'ارائه نسخه آزمایشی', 'بازبینی طراحی', 'موعد انتشار'], 2)) {
       const start = day(int(-5, 30))
       await payload.create({
-        collection: 'calendar-events',
-        data: { project: projectId, title, start, allDay: true, kind: 'event' },
+        collection: 'project-reminders',
+        data: { project: projectId, title, start, allDay: true, kind: 'reminder' },
         user: as(owner),
         depth: 0,
       })
     }
+  }
+
+  // Card dependencies, also on projects seeded before: some cards wait for an earlier-starting one.
+  const allProjects = await payload.find({
+    collection: 'projects',
+    where: { workspace: { equals: workspace.id } },
+    depth: 0,
+    pagination: false,
+    select: { members: true, name: true },
+  })
+  for (const project of allProjects.docs) {
+    const cards = await payload.find({
+      collection: 'tasks',
+      where: { project: { equals: project.id } },
+      depth: 0,
+      pagination: false,
+      sort: 'startDate',
+      select: { dependsOn: true, startDate: true },
+    })
+    if (cards.docs.some((c) => (c.dependsOn ?? []).length)) continue
+    // Only earlier cards are picked, so no loop can form.
+    for (const [i, card] of cards.docs.entries()) {
+      if (i < 2 || random() > 0.35) continue
+      const before = sample(cards.docs.slice(0, i), int(1, 2)).map((c) => c.id)
+      await payload.update({ collection: 'tasks', id: card.id, data: { dependsOn: before }, depth: 0 })
+    }
+  }
+
+  // Meetings: a few held (with minutes, attendance and action items), today's and upcoming ones.
+  const { totalDocs: meetingCount } = await payload.count({
+    collection: 'meetings',
+    // Keyed on a seeded title, so meetings made by hand don't stop it.
+    where: { and: [{ workspace: { equals: workspace.id } }, { title: { equals: 'جلسه شروع فصل' } }] },
+  })
+  if (!meetingCount) {
+    const at = (dayOffset: number, hour: number, minute = 0) => {
+      const d = new Date(Date.now() + dayOffset * 86_400_000)
+      d.setHours(hour, minute, 0, 0)
+      return d
+    }
+    const now = new Date()
+    const live = new Date(now.getTime() - 20 * 60_000)
+    const later = new Date(now.getTime() + 2 * 60 * 60_000)
+    const plan: { location: string; minutes?: number; start: Date; title: string; withProject: boolean }[] = [
+      { location: 'اتاق جلسه ۲', start: at(-14, 10), title: 'جلسه شروع فصل', withProject: false },
+      { location: 'https://meet.google.com/abc-defg-hij', start: at(-7, 11), title: 'بازبینی اسپرینت', withProject: true },
+      { location: 'اتاق جلسه ۱', start: at(-3, 9, 30), title: 'جلسه هفتگی تیم', withProject: false },
+      { location: 'https://meet.google.com/xyz-uvwx-rst', minutes: 45, start: at(-1, 15), title: 'بازبینی طراحی', withProject: true },
+      { location: 'اتاق جلسه ۲', minutes: 60, start: live, title: 'هماهنگی انتشار نسخه جدید', withProject: true },
+      { location: 'https://meet.google.com/qwe-rtyu-iop', minutes: 30, start: later, title: 'گفتگو با مشتری', withProject: true },
+      { location: 'اتاق جلسه ۱', start: at(2, 10), title: 'جلسه هفتگی تیم', withProject: false },
+      { location: 'دفتر مرکزی', start: at(5, 14), title: 'برنامه‌ریزی فصل بعد', withProject: false },
+      { location: 'https://meet.google.com/lkj-hgfd-sap', start: at(9, 11), title: 'دموی محصول', withProject: true },
+    ]
+    for (const [i, spec] of plan.entries()) {
+      const project = spec.withProject ? allProjects.docs[i % allProjects.docs.length] : undefined
+      const pool = project
+        ? people.filter((p) => project.members?.some((m) => (typeof m.user === 'object' ? m.user.id : m.user) === p.id))
+        : people
+      const attendees = [owner, ...sample(pool.filter((p) => p.id !== owner.id), int(2, 5))]
+      const held = spec.start.getTime() + (spec.minutes ?? 60) * 60_000 < now.getTime()
+      const started = spec.start.getTime() < now.getTime()
+      const items = held
+        ? sample(
+            [
+              'ارسال گزارش جلسه برای همه',
+              'به‌روزرسانی زمان‌بندی پروژه',
+              'هماهنگی با تیم طراحی',
+              'آماده‌سازی نسخه آزمایشی',
+              'پیگیری بازخورد مشتری',
+              'بررسی هزینه‌ها',
+            ],
+            int(2, 4),
+          )
+        : []
+      await payload.create({
+        collection: 'meetings',
+        data: {
+          workspace: workspace.id,
+          project: project?.id ?? null,
+          title: spec.title,
+          start: spec.start.toISOString(),
+          end: new Date(spec.start.getTime() + (spec.minutes ?? 60) * 60_000).toISOString(),
+          location: spec.location,
+          agenda: '۱. مرور کارهای هفته گذشته\n۲. موانع و ریسک‌ها\n۳. اولویت‌های هفته آینده',
+          minutes: held
+            ? 'تصمیم گرفته شد زمان انتشار یک هفته جلوتر برود. مسئول هر بخش تا پایان هفته گزارش پیشرفت می‌دهد.'
+            : '',
+          attendees: attendees.map((p) => ({ user: p.id, present: started && random() < 0.8 })),
+          guests: random() < 0.3 ? [{ name: 'نماینده مشتری' }] : [],
+          actionItems: items.map((text) => ({
+            text,
+            assignee: pick(attendees).id,
+            done: random() < 0.4,
+          })),
+        } as never,
+        user: as(owner),
+        depth: 0,
+      })
+    }
+
+    // A reminder for today that mentions the owner.
+    const first = allProjects.docs[0]
+    if (first)
+      await payload.create({
+        collection: 'project-reminders',
+        data: {
+          project: first.id,
+          title: 'ارسال گزارش هفتگی',
+          start: at(0, 16).toISOString(),
+          allDay: false,
+          kind: 'reminder',
+          mentions: [owner.id],
+        },
+        user: as(people[1] ?? owner),
+        depth: 0,
+      })
   }
 
   const notes = await payload.count({ collection: 'notes', where: { owner: { equals: owner.id } } })

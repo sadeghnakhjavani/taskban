@@ -1,9 +1,11 @@
 'use client'
 
 import { CalendarDays, Check, Loader2, LogOut, RefreshCw } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
+import { prepareOccurrence } from '@/app/(app)/seriesActions'
 import { CardLauncher } from '@/components/board/CardLauncher'
 import { startOfDay } from '@/components/board/DuePicker'
 import { MeetingDialog, type MeetingWorkspace } from '@/components/meetings/MeetingDialog'
@@ -21,6 +23,8 @@ import { useGoogleCalendar } from './useGoogleCalendar'
 /** Items as the server sends them: a task carries its id, a meeting or reminder itself, opened in place. */
 export type MyCalendarItem = Omit<CalItem, 'onOpen'> & {
   meeting?: MeetingRow
+  /** A repeating meeting's session not created yet: opening it prepares it. */
+  plannedMeeting?: { at: string; seriesId: number }
   reminder?: ReminderItem
   taskId?: number
   /** Which calendar it is on: `p<projectId>`, or `w<workspaceId>` for a meeting without a project. */
@@ -76,6 +80,7 @@ export const MyCalendar: React.FC<{
   workspaces: (MeetingWorkspace & { owner: boolean })[]
 }> = ({ calendars, items, meId, reminderProjects, workspaces }) => {
   const { t } = useI18n()
+  const router = useRouter()
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => setNow(new Date()), [])
   const [view, setView] = useState<'month' | 'upcoming'>('month')
@@ -99,14 +104,22 @@ export const MyCalendar: React.FC<{
   const shown: CalItem[] = useMemo(() => {
     const ours: CalItem[] = items
       .filter((item) => !hidden.includes(item.kind) && !hiddenCals.includes(item.calendar))
-      .map(({ calendar: _cal, meeting, reminder, taskId, ...item }) =>
+      .map(({ calendar: _cal, meeting, plannedMeeting, reminder, taskId, ...item }) =>
         taskId
           ? { ...item, onOpen: () => setOpenTask(taskId) }
           : meeting
             ? { ...item, onOpen: () => setOpenMeeting(meeting.id) }
             : reminder
               ? { ...item, onOpen: () => setOpenReminder(reminder) }
-              : item,
+              : plannedMeeting
+                ? {
+                    ...item,
+                    onOpen: () =>
+                      void prepareOccurrence(plannedMeeting.seriesId, plannedMeeting.at).then((result) =>
+                        result.id ? router.push(`/meetings/${result.id}`) : toast.error(result.error ?? t('common.error')),
+                      ),
+                  }
+                : item,
       )
     if (hidden.includes('google')) return ours
     const visible = new Set(

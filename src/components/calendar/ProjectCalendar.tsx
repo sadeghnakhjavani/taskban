@@ -21,6 +21,7 @@ import {
   SquareCheckBig,
   Tag,
   Users,
+  Repeat,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
@@ -47,6 +48,8 @@ import { localizeDigits } from '@/lib/i18n/digits'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
+import type { PlannedRow } from '@/lib/series'
+
 import { ReminderDialog, type ReminderItem } from './ReminderDialog'
 
 export type CalendarProps = ProjectTaskData & {
@@ -54,6 +57,8 @@ export type CalendarProps = ProjectTaskData & {
   canEdit: boolean
   reminders: ReminderItem[]
   isAdmin: boolean
+  /** Repeating tasks' next occurrences, not created yet. */
+  planned?: PlannedRow[]
   projectId: number
 }
 
@@ -64,6 +69,7 @@ const AHEAD_DAYS = 30
 
 type Entry =
   | { key: string; kind: 'birthday'; name: string }
+  | { key: string; kind: 'planned'; planned: PlannedRow }
   | { key: string; kind: 'reminder'; reminder: ReminderItem }
   | { key: string; kind: 'task'; task: ProjectTask }
 
@@ -87,6 +93,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   meId,
   members,
   now,
+  planned,
   projectId,
   reminders,
   tasks,
@@ -137,7 +144,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
         else
           byDay.set(key, [
             ...(byDay.get(key) ?? []),
-            { key: `r${reminder.id}`, kind: 'reminder', reminder },
+            { key: `r${reminder.id}@${reminder.start}`, kind: 'reminder', reminder },
           ])
       }
     for (const task of [...shown].sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))) {
@@ -145,8 +152,15 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
       const key = dayKey(new Date(task.dueDate))
       byDay.set(key, [...(byDay.get(key) ?? []), { key: `t${task.id}`, kind: 'task', task }])
     }
+    for (const p of planned ?? []) {
+      // Filtered like cards: by who it will be assigned to.
+      if (assignee.length && !p.assignees.some((id) => assignee.includes(String(id)))) continue
+      if (stage.length && !stage.includes('todo')) continue
+      const key = dayKey(new Date(p.at))
+      byDay.set(key, [...(byDay.get(key) ?? []), { key: `p${p.seriesId}@${p.at}`, kind: 'planned', planned: p }])
+    }
     return { byDay, holidays }
-  }, [reminders, shown])
+  }, [reminders, shown, planned, assignee, stage])
 
   const entriesOf = (day: Date): Entry[] => [
     ...birthdays
@@ -216,6 +230,19 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
         <span className={cn(base, 'bg-pink-500/10 text-pink-700 dark:text-pink-300')} key={entry.key}>
           <Cake aria-hidden className="size-3.5 shrink-0" />
           <span className="truncate">{t('calendar.birthday', { name: entry.name })}</span>
+        </span>
+      )
+    if (entry.kind === 'planned')
+      return (
+        <span
+          className={cn(base, 'bg-primary/5 text-primary opacity-70 outline-1 -outline-offset-1 outline-dashed outline-primary/40')}
+          key={entry.key}
+          title={t('repeat.series.planned')}
+        >
+          <Repeat aria-hidden className="size-3.5 shrink-0" />
+          <span className="truncate" dir="auto">
+            {entry.planned.title}
+          </span>
         </span>
       )
     if (entry.kind === 'reminder') {
@@ -508,7 +535,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
                 ))}
               </div>
               {/* The outer border draws the last column's and row's lines. */}
-              <div className="-me-px -mb-px grid grid-cols-7">
+              <div className="tb-cells -me-px -mb-px grid grid-cols-7" key={`${month.y}-${month.m}`}>
                 {monthGrid(month.y, month.m, locale).map(cell)}
               </div>
             </div>

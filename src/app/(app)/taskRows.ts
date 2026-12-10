@@ -7,6 +7,7 @@ import { asPriority } from '@/components/board/priority'
 import { asStatus } from '@/components/board/status'
 import { getActiveWorkspace } from '@/lib/workspace'
 import type { User } from '@/payload-types'
+import { ensureDueSeries } from '@/lib/series'
 
 type RichNode = { children?: RichNode[]; text?: string }
 
@@ -31,6 +32,8 @@ export const loadTaskRows = async (
   projectId?: number,
 ): Promise<ProjectTaskData> => {
   const asUser = { overrideAccess: false, user } as const
+  // Repeating tasks whose next occurrence is due appear before the list is read.
+  await ensureDueSeries(payload)
 
   const projects = await payload.find({
     collection: 'projects',

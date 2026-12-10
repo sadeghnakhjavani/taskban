@@ -7,8 +7,8 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   Clock3,
+  Repeat,
   Sun,
   Sunrise,
   Sunset,
@@ -17,26 +17,16 @@ import {
 import { jalaaliMonthLength, toGregorian, toJalaali } from 'jalaali-js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import { MonthGrid, type MonthRef } from '@/components/board/MonthGrid'
+import { RepeatPanel } from '@/components/board/RepeatPanel'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { localizeDigits } from '@/lib/i18n/digits'
 import type { Locale } from '@/lib/i18n/messages'
+import { describeRecurrence, FA_MONTHS, ruleForAnchor, sameRule, type Recurrence } from '@/lib/recurrence'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-export const FA_MONTHS = [
-  'فروردین',
-  'اردیبهشت',
-  'خرداد',
-  'تیر',
-  'مرداد',
-  'شهریور',
-  'مهر',
-  'آبان',
-  'آذر',
-  'دی',
-  'بهمن',
-  'اسفند',
-]
+export { FA_MONTHS }
 export const FA_DAYS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'] // Iranian weeks start on Saturday
 export const EN_DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 const DEFAULT_HOUR = 8
@@ -265,8 +255,8 @@ const TimeButton: React.FC<{
     if (open) setDraft(snap(minutes))
   }, [open, minutes])
   return (
-    // Radix may ask to close (outside click, focus moving); only Escape, Cancel and Done do.
-    <Popover onOpenChange={(next) => next && setOpen(true)} open={open}>
+    // Escape or a click outside closes it without picking.
+    <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
         aria-label={t('card.due.pickTime')}
         className="flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-background px-3 text-xs font-bold tabular-nums shadow-sm transition-colors hover:text-primary"
@@ -282,8 +272,8 @@ const TimeButton: React.FC<{
         className="w-56 p-3"
         dir={dir}
         onClick={(e) => e.stopPropagation()}
-        onEscapeKeyDown={() => setOpen(false)}
-        onInteractOutside={(e) => e.preventDefault()}
+        // Focus moving (a surrounding dialog, a view change) must not close it; clicks and Escape do.
+        onFocusOutside={(e) => e.preventDefault()}
         onPointerDown={(e) => e.stopPropagation()}
       >
         <p className="mb-2 text-center text-sm font-bold">{t('card.due.pickTime')}</p>
@@ -320,17 +310,34 @@ const TimeButton: React.FC<{
  * the card's creation time back on an empty start).
  */
 export const DuePicker: React.FC<{
+  /** Caption of the "clear" button instead of "Clear due date". */
+  clearLabel?: string
   disabled?: boolean
   kind?: 'due' | 'event' | 'start'
   onChange: (value: null | string) => void // eslint-disable-line no-unused-vars
+  /** Header caption instead of the kind's own. */
+  title?: string
+  /** Own trigger (an icon button, say) instead of the chip. */
+  trigger?: React.ReactElement
   value: null | string
-}> = ({ disabled, kind = 'due', onChange, value }) => {
+  /**
+   * Offers a «تکرار» row: the rule is chosen with the date and reported (before `onChange`) when
+   * the date is committed or cleared. Without it the picker has no repeat at all.
+   */
+  repeat?: {
+    onChange: (rule: null | Recurrence) => void // eslint-disable-line no-unused-vars
+    value: null | Recurrence
+  }
+}> = ({ clearLabel, disabled, kind = 'due', onChange, repeat, title, trigger, value }) => {
   const { dir, locale, t } = useI18n()
   const isStart = kind === 'start'
   const isEvent = kind === 'event'
   const ChipIcon = isStart ? CalendarArrowDown : CalendarClock
   const [open, setOpen] = useState(false)
-  const [view, setView] = useState<'custom' | 'quick'>('quick')
+  const [view, setView] = useState<'custom' | 'quick' | 'repeat'>('quick')
+  // Where the repeat view returns to, and the rule chosen so far (committed with the date).
+  const [repeatFrom, setRepeatFrom] = useState<'custom' | 'quick'>('quick')
+  const [draftRepeat, setDraftRepeat] = useState<null | Recurrence>(repeat?.value ?? null)
   const current = value ? new Date(value) : null
 
   // Quick rows: today's default is the next full hour, the other days start at 08:00.
@@ -346,40 +353,76 @@ export const DuePicker: React.FC<{
   // The calendar view keeps a draft until "Done".
   const [draftDay, setDraftDay] = useState<Date | null>(null)
   const [draftTime, setDraftTime] = useState(DEFAULT_HOUR * 60)
-  const [month, setMonth] = useState(() => ymd(new Date(), locale))
+  const [month, setMonth] = useState<MonthRef>(() => ymd(new Date(), locale))
 
   useEffect(() => {
     if (!open) return
     setView('quick')
+    setDraftRepeat(repeat?.value ?? null)
     setDraftDay(current ? startOfDay(current) : null)
     setDraftTime(current ? snap(minutesOf(current)) : DEFAULT_HOUR * 60)
     setMonth(ymd(current ?? new Date(), locale))
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const commit = (date: Date) => {
+    if (repeat) {
+      const rule = draftRepeat && current ? ruleForAnchor(draftRepeat, current, date) : draftRepeat
+      if (!sameRule(rule, repeat.value)) repeat.onChange(rule)
+    }
     onChange(date.toISOString())
     setOpen(false)
   }
 
-  const { days, lead } = useMemo(
-    () => monthDays(month.y, month.m, locale),
-    [month.y, month.m, locale],
-  )
-  const step = (delta: number) =>
-    setMonth((v) => {
-      const m = v.m + delta
-      return m < 1 ? { ...v, m: 12, y: v.y - 1 } : m > 12 ? { ...v, m: 1, y: v.y + 1 } : { ...v, m }
-    })
   const today = startOfDay(new Date())
   const thisMonth = ymd(today, locale)
-  // The previous-month arrow sits at the reading start (right in Persian).
-  const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft
-  const Next = dir === 'rtl' ? ChevronLeft : ChevronRight
+  // The date a rule is described against: the draft in the calendar, else the current value.
+  const anchor =
+    repeatFrom === 'custom' && draftDay
+      ? at(draftDay, draftTime)
+      : (current ?? at(today, DEFAULT_HOUR * 60))
+  const repeatChanged = !!repeat && !sameRule(draftRepeat, repeat.value)
+
+  const repeatRow = repeat && (
+    <button
+      className={cn(
+        'group flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-2xl border px-3 text-start transition-colors',
+        draftRepeat
+          ? 'border-primary/40 bg-primary/10'
+          : 'border-transparent bg-muted/50 hover:border-primary/30 hover:bg-primary/5',
+      )}
+      onClick={() => {
+        setRepeatFrom(view === 'custom' ? 'custom' : 'quick')
+        setView('repeat')
+      }}
+      type="button"
+    >
+      <span
+        className={cn(
+          'grid size-8 shrink-0 place-items-center rounded-xl transition-colors',
+          draftRepeat ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground group-hover:text-primary',
+        )}
+      >
+        <Repeat aria-hidden className="size-4" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm font-bold">{t('repeat.title')}</span>
+        <span className={cn('truncate text-xs', draftRepeat ? 'text-primary' : 'text-muted-foreground')}>
+          {draftRepeat ? describeRecurrence(draftRepeat, anchor, locale, t) : t('repeat.none')}
+        </span>
+      </span>
+      <ChevronLeft aria-hidden className="size-4 text-muted-foreground ltr:rotate-180" />
+    </button>
+  )
 
   return (
-    // Only a choice, Done, Cancel or Escape closes the picker.
-    <Popover onOpenChange={(next) => next && setOpen(true)} open={open}>
-      <PopoverTrigger
+    // Closes on a choice, Done, Cancel, Escape or a click outside.
+    <Popover onOpenChange={setOpen} open={open}>
+{trigger ? (
+        <PopoverTrigger asChild disabled={disabled}>
+          {trigger}
+        </PopoverTrigger>
+      ) : (
+            <PopoverTrigger
         className={cn(
           'flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors disabled:cursor-default',
           current
@@ -390,27 +433,29 @@ export const DuePicker: React.FC<{
       >
         <ChipIcon aria-hidden className="size-4" />
         {current ? dueLabel(current, locale) : t(isEvent ? 'calendar.reminder.date' : isStart ? 'card.new.start' : 'card.new.due')}
+        {repeat?.value && <Repeat aria-label={t('repeat.title')} className="size-3.5" />}
       </PopoverTrigger>
+      )}
       <PopoverContent
         align="start"
         className="w-[22rem] max-w-[calc(100vw-2rem)] p-0"
         dir={dir}
-        onEscapeKeyDown={() => setOpen(false)}
-        onInteractOutside={(e) => e.preventDefault()}
+        // Focus moving (a surrounding dialog, a view change) must not close it; clicks and Escape do.
+        onFocusOutside={(e) => e.preventDefault()}
       >
         <header className="flex items-center gap-2 border-b px-4 py-3">
-          {view === 'custom' && (
+          {view !== 'quick' && (
             <button
               aria-label={t('card.due.back')}
               className="-ms-1.5 grid size-8 cursor-pointer place-items-center rounded-lg hover:bg-muted"
-              onClick={() => setView('quick')}
+              onClick={() => setView(view === 'repeat' ? repeatFrom : 'quick')}
               type="button"
             >
               <ArrowRight aria-hidden className="size-4 ltr:rotate-180" />
             </button>
           )}
           <h3 className="flex-1 text-sm font-bold">
-            {view === 'custom' ? t('card.due.custom') : t(isEvent ? 'calendar.reminder.date' : isStart ? 'card.start.title' : 'card.due.title')}
+            {view === 'repeat' ? t('repeat.title') : view === 'custom' ? t('card.due.custom') : title ?? t(isEvent ? 'calendar.reminder.date' : isStart ? 'card.start.title' : 'card.due.title')}
           </h3>
           {view === 'custom' && (
             <button
@@ -426,7 +471,17 @@ export const DuePicker: React.FC<{
           )}
         </header>
 
-        {view === 'quick' ? (
+        {view === 'repeat' ? (
+          <RepeatPanel
+            anchor={anchor}
+            onCancel={() => setView(repeatFrom)}
+            onPick={(rule) => {
+              setDraftRepeat(rule)
+              setView(repeatFrom)
+            }}
+            value={draftRepeat}
+          />
+        ) : view === 'quick' ? (
           <div className="flex flex-col gap-2 p-3">
             {quick.map(({ day, icon: Icon, label, time }) => {
               const active = current && sameDay(current, day)
@@ -486,6 +541,8 @@ export const DuePicker: React.FC<{
               <ChevronLeft aria-hidden className="size-4 text-muted-foreground ltr:rotate-180" />
             </button>
 
+            {repeatRow}
+
             <div className="mt-1 flex items-center justify-between gap-2">
               {current && !isStart ? (
                 <button
@@ -494,101 +551,41 @@ export const DuePicker: React.FC<{
                     'flex items-center gap-1 px-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
                   )}
                   onClick={() => {
+                    if (repeat?.value) repeat.onChange(null)
                     onChange(null)
                     setOpen(false)
                   }}
                   type="button"
                 >
                   <X aria-hidden className="size-4" />
-                  {t('card.new.clearDue')}
+                  {clearLabel ?? t('card.new.clearDue')}
                 </button>
               ) : (
                 <span />
               )}
-              <button
-                className={cn(footButton, 'hover:bg-muted')}
-                onClick={() => setOpen(false)}
-                type="button"
-              >
-                {t('common.cancel')}
-              </button>
+              <span className="flex gap-1">
+                <button
+                  className={cn(footButton, 'hover:bg-muted')}
+                  onClick={() => setOpen(false)}
+                  type="button"
+                >
+                  {t('common.cancel')}
+                </button>
+                {/* Only the repeat changed: keep the date, save the rule. */}
+                {repeatChanged && current && (
+                  <button className={primaryButton} onClick={() => commit(current)} type="button">
+                    {t('card.due.done')}
+                  </button>
+                )}
+              </span>
             </div>
           </div>
         ) : (
           <div className="flex flex-col">
             <div className="p-3">
-              <div className="mb-2 flex items-center justify-between rounded-xl bg-muted/50 p-1">
-                <button
-                  aria-label={t('card.due.prevMonth')}
-                  className="grid size-8 cursor-pointer place-items-center rounded-lg hover:bg-background"
-                  onClick={() => step(-1)}
-                  type="button"
-                >
-                  <Prev aria-hidden className="size-4" />
-                </button>
-                <span className="text-sm font-bold">{monthTitle(month.y, month.m, locale)}</span>
-                <button
-                  aria-label={t('card.due.nextMonth')}
-                  className="grid size-8 cursor-pointer place-items-center rounded-lg hover:bg-background"
-                  onClick={() => step(1)}
-                  type="button"
-                >
-                  <Next aria-hidden className="size-4" />
-                </button>
-              </div>
-              <div className="grid grid-cols-7 gap-1 text-center">
-                {(locale === 'fa' ? FA_DAYS : EN_DAYS).map((d, i) => (
-                  <span
-                    key={d}
-                    className={cn(
-                      'py-1 text-[0.7rem] font-semibold text-muted-foreground',
-                      // Friday (Persian) is the weekend.
-                      locale === 'fa' && i === 6 && 'text-rose-500/80',
-                    )}
-                  >
-                    {d}
-                  </span>
-                ))}
-                {Array.from({ length: lead }, (_, i) => (
-                  <span key={`b${i}`} />
-                ))}
-                {days.map((day) => {
-                  const selected = draftDay && sameDay(draftDay, day)
-                  const isToday = sameDay(today, day)
-                  const past = day < today
-                  return (
-                    <button
-                      key={day.getTime()}
-                      className={cn(
-                        'relative grid h-9 cursor-pointer place-items-center rounded-xl text-sm tabular-nums transition-colors',
-                        selected
-                          ? 'bg-primary font-bold text-primary-foreground shadow-md shadow-primary/25'
-                          : cn(
-                              'hover:bg-primary/10 hover:text-primary',
-                              past && 'text-muted-foreground/50',
-                              isToday && 'font-bold text-primary',
-                            ),
-                        !selected &&
-                          locale === 'fa' &&
-                          day.getDay() === 5 &&
-                          !past &&
-                          'text-rose-500/90',
-                      )}
-                      onClick={() => setDraftDay(day)}
-                      type="button"
-                    >
-                      {localizeDigits(String(ymd(day, locale).d), locale)}
-                      {isToday && !selected && (
-                        <span
-                          aria-hidden
-                          className="absolute bottom-1 size-1 rounded-full bg-primary"
-                        />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
+              <MonthGrid month={month} onMonth={setMonth} onPick={setDraftDay} value={draftDay} />
             </div>
+            {repeat && <div className="px-3 pb-3">{repeatRow}</div>}
 
             <div className="flex items-center gap-3 border-t px-4 py-2">
               <span className="flex flex-col gap-1">

@@ -24,6 +24,9 @@ export const I18nProvider: React.FC<{ children: React.ReactNode; locale: Locale;
   return <Context.Provider value={{ dir: dirOf(locale), digits, locale, t }}>{children}</Context.Provider>
 }
 
+/** The app's direction, or undefined outside the provider (for shared `ui` primitives). */
+export const useAppDir = () => useContext(Context)?.dir
+
 export const useI18n = () => {
   const value = useContext(Context)
   if (!value) throw new Error('useI18n outside I18nProvider')

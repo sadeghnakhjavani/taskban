@@ -1,6 +1,7 @@
 import { relId } from '@/access/taskban/roles'
 import { asPriority, PRIORITIES, type Priority } from '@/components/board/priority'
 import { asStatus, STATUSES, type TaskStatus } from '@/components/board/status'
+import { DAY, TEHRAN } from '@/lib/recurrence'
 
 /** The Radar report's numbers, computed from the tasks the viewer can read. */
 
@@ -28,9 +29,7 @@ export type ReportTask = {
   updatedAt: string
 }
 
-const DAY = 86_400_000
 // Iran has had no daylight saving since 2022, so days are cut at a fixed offset.
-const TEHRAN = 3.5 * 3_600_000
 
 /** The instant the Tehran day containing `ms` starts. */
 export const dayStart = (ms: number) => Math.floor((ms + TEHRAN) / DAY) * DAY - TEHRAN

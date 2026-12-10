@@ -25,6 +25,7 @@ import React from 'react'
 import { relId } from '@/access/taskban/roles'
 import { PRIORITY_DOT } from '@/components/board/priority'
 import { loadMeetings } from '@/lib/meetings'
+import { ensureDueSeries } from '@/lib/series'
 import { buildReport, dayStart, type ReportTask } from '@/lib/report'
 import { cn } from '@/utilities/cn'
 
@@ -43,6 +44,7 @@ import { getProjectStats } from '@/lib/workspace'
 import { ProjectCard } from './ProjectCard'
 import { ProjectTile } from './ProjectTile'
 import { pageContext } from './session'
+import { occurrences, parseRecurrence } from '@/lib/recurrence'
 
 export const metadata: Metadata = { title: 'Dashboard' }
 
@@ -73,6 +75,7 @@ const SectionHead: React.FC<{ all: string; title: string }> = ({ all, title }) =
 export default async function Dashboard() {
   const { locale, t, user, workspace } = await pageContext()
   const payload = await getPayload({ config: configPromise })
+  await ensureDueSeries(payload)
   const now = Date.now()
   const projectIds = workspace.projects.map((p) => p.id)
   const [mindmaps, tasks] = await Promise.all([
@@ -110,22 +113,46 @@ export default async function Dashboard() {
   // My day across every workspace (as on «تقویم من»): meetings I can see and my reminders.
   const todayFrom = dayStart(now)
   const todayTo = todayFrom + 24 * 60 * 60 * 1000
-  const [meetingsSoon, remindersToday] = await Promise.all([
+  const [meetingsSoon, remindersFound] = await Promise.all([
     loadMeetings(user, { from: new Date(todayFrom).toISOString(), to: new Date(todayTo).toISOString() }),
-    payload.count({
+    // Today's own reminders, and repeating ones still running (counted by their occurrences).
+    payload.find({
       collection: 'project-reminders',
+      depth: 0,
       overrideAccess: false,
+      pagination: false,
+      select: { end: true, exceptions: true, recurrence: true, start: true },
       user,
       where: {
         and: [
           { project: { exists: true } },
-          { start: { greater_than_equal: new Date(todayFrom).toISOString() } },
           { start: { less_than: new Date(todayTo).toISOString() } },
           { or: [{ mentions: { in: [user.id] } }, { createdBy: { equals: user.id } }] },
+          {
+            or: [
+              { start: { greater_than_equal: new Date(todayFrom).toISOString() } },
+              {
+                and: [
+                  { repeats: { equals: true } },
+                  {
+                    or: [
+                      { repeatUntil: { exists: false } },
+                      { repeatUntil: { greater_than_equal: new Date(todayFrom).toISOString() } },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
         ],
       },
     }),
   ])
+  const remindersToday = remindersFound.docs.filter((r) => {
+    const rule = parseRecurrence(r.recurrence)
+    if (!rule) return Date.parse(r.start) >= todayFrom
+    return occurrences(rule, r.start, todayFrom, todayTo, { exceptions: r.exceptions, limit: 1 }).length > 0
+  }).length
   const meetingsToday = meetingsSoon.filter((m) => Date.parse(m.start) < todayTo).length
   // The nearest of today's meetings: one running now, else the next to start today.
   const nextMeeting = meetingsSoon
@@ -266,7 +293,7 @@ export default async function Dashboard() {
       icon: BellRing,
       label: t('dash.stat.reminders'),
       tone: 'from-yellow-500/15 text-yellow-600 dark:text-yellow-400',
-      value: num(remindersToday.totalDocs),
+      value: num(remindersToday),
     },
     {
       href: tasksHref({ assignee: ['me'] }),

@@ -3,7 +3,7 @@ import type { Access, PayloadRequest, Where } from 'payload'
 import { canUseApp } from './projectAccess'
 import { isPanelUser, userId, relId } from './roles'
 
-type SharedCollection = 'notes' | 'mindmaps'
+type SharedCollection = 'mindmaps' | 'notes' | 'whiteboards'
 
 /** Ids of docs shared with the current member with the given permission(s). */
 const sharedIds = async (
@@ -62,5 +62,5 @@ export const ownerOnly: Access = ({ req }) => {
   return uid ? { owner: { equals: uid } } : false
 }
 
-/** Notes and mind maps are personal: any active user has their own, in no workspace. */
+/** Notes, mind maps and whiteboards are personal: any active user has their own, in no workspace. */
 export const userCreate: Access = ({ req }) => canUseApp(req)

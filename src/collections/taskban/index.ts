@@ -10,9 +10,12 @@ export { Activities } from './Activities'
 export { Notifications } from './Notifications'
 export { DeviceTokens } from './DeviceTokens'
 export { Notes } from './Notes'
+export { NoteLabels } from './NoteLabels'
 export { Mindmaps } from './Mindmaps'
 export { ProjectReminders } from './ProjectReminders'
 export { Meetings } from './Meetings'
+export { Series } from './Series'
+export { Whiteboards, WhiteboardFiles } from './Whiteboards'
 
 import { Activities } from './Activities'
 import { ProjectReminders } from './ProjectReminders'
@@ -25,10 +28,13 @@ import { Users } from './Users'
 import { Workspaces } from './Workspaces'
 import { Mindmaps } from './Mindmaps'
 import { Notes } from './Notes'
+import { NoteLabels } from './NoteLabels'
 import { Notifications } from './Notifications'
 import { OtpCodes } from './OtpCodes'
 import { Projects } from './Projects'
+import { Series } from './Series'
 import { Tasks } from './Tasks'
+import { WhiteboardFiles, Whiteboards } from './Whiteboards'
 
 export const taskbanCollections = [
   Users,
@@ -43,7 +49,11 @@ export const taskbanCollections = [
   Notifications,
   DeviceTokens,
   Notes,
+  NoteLabels,
   Mindmaps,
   ProjectReminders,
   Meetings,
+  Series,
+  Whiteboards,
+  WhiteboardFiles,
 ]

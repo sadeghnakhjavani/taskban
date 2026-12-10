@@ -33,6 +33,8 @@ export type CalItem = {
   key: string
   kind: CalKind
   onOpen?: () => void
+  /** An occurrence of a repeating task or meeting not created yet: drawn faintly. */
+  planned?: boolean
   start: string
   /** Second line: its project or workspace. */
   sub?: null | string
@@ -97,6 +99,7 @@ export const CalChip: React.FC<{ full?: boolean; item: CalItem }> = ({ full, ite
     'flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start text-xs font-medium transition-colors hover:brightness-95',
     full ? 'min-h-11 px-3 py-1.5 text-sm' : 'h-6',
     !item.color && style.chip,
+    item.planned && 'opacity-60 outline-1 outline-current/40 outline-dashed -outline-offset-1',
   )
   // A calendar's colour: a light wash of it, and text mixed towards the page's text colour.
   const tint: React.CSSProperties | undefined = item.color
@@ -219,8 +222,8 @@ export const MonthView: React.FC<{
                 </span>
               ))}
             </div>
-            {/* Keyed by month, so a new month fades in. */}
-            <div className="tb-page -me-px -mb-px grid grid-cols-7" key={`${month.y}-${month.m}`}>
+            {/* Keyed by month, so a new month arrives again. */}
+            <div className="tb-cells -me-px -mb-px grid grid-cols-7" key={`${month.y}-${month.m}`}>
               {monthGrid(month.y, month.m, locale).map((day) => {
                 const key = dayKey(day)
                 const entries = days.get(key) ?? []

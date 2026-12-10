@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { userCreate, ownerOnly, sharedRead, sharedUpdate } from '@/access/taskban/shares'
 import { optimisticVersion, ownedShares } from '@/hooks/taskban/ownedShares'
+import { sanitizeMindmap } from '@/lib/mindmapSanitize'
 import { sharesField } from './Notes'
 
 /** Not realtime; concurrent edits are guarded by `version` (optimistic locking). */
@@ -14,7 +15,17 @@ export const Mindmaps: CollectionConfig = {
     update: sharedUpdate('mindmaps'),
     delete: ownerOnly,
   },
-  hooks: { beforeChange: [ownedShares, optimisticVersion] },
+  hooks: {
+    beforeChange: [
+      ownedShares,
+      optimisticVersion,
+      // Node text reaches `innerHTML` in the editor, so nothing unsafe is ever stored.
+      ({ data }) => {
+        if (data.data) data.data = sanitizeMindmap(data.data)
+        return data
+      },
+    ],
+  },
   fields: [
     { name: 'owner', type: 'relationship', relationTo: 'users', index: true, admin: { readOnly: true } },
     { name: 'project', type: 'relationship', relationTo: 'projects', index: true },

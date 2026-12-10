@@ -15,6 +15,7 @@ import {
   EyeOff,
   Plus,
   Tag,
+  Repeat,
 } from 'lucide-react'
 import {
   closestCorners,
@@ -86,6 +87,8 @@ export type BoardTask = {
   labels: number[]
   order: string
   priority: Priority
+  /** An occurrence of a repeating task. */
+  repeats: boolean
   status: TaskStatus
   title: string
   updatedAt: string
@@ -313,6 +316,7 @@ const CardFace: React.FC<{
             >
               <CalendarClock aria-hidden className="size-3.5" />
               <time dateTime={task.dueDate!}>{dueText}</time>
+              {task.repeats && <Repeat aria-label={t('repeat.series.badge')} className="size-3.5 text-primary" />}
             </span>
           )}
           {task.checklist.total > 0 && (
@@ -788,7 +792,6 @@ export const Board: React.FC<{
 
       {card && (
         <CardDialog
-          keepOpenOutside
           key={card.task?.id ?? `new-${card.status}`}
           canEdit={canAddCards}
           isAdmin={isAdmin}

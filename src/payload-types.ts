@@ -90,9 +90,13 @@ export interface Config {
     notifications: Notification;
     'device-tokens': DeviceToken;
     notes: Note;
+    'note-labels': NoteLabel;
     mindmaps: Mindmap;
     'project-reminders': ProjectReminder;
     meetings: Meeting;
+    series: Series;
+    whiteboards: Whiteboard;
+    'whiteboard-files': WhiteboardFile;
     forms: Form;
     'form-submissions': FormSubmission;
     addresses: Address;
@@ -139,9 +143,13 @@ export interface Config {
     notifications: NotificationsSelect<false> | NotificationsSelect<true>;
     'device-tokens': DeviceTokensSelect<false> | DeviceTokensSelect<true>;
     notes: NotesSelect<false> | NotesSelect<true>;
+    'note-labels': NoteLabelsSelect<false> | NoteLabelsSelect<true>;
     mindmaps: MindmapsSelect<false> | MindmapsSelect<true>;
     'project-reminders': ProjectRemindersSelect<false> | ProjectRemindersSelect<true>;
     meetings: MeetingsSelect<false> | MeetingsSelect<true>;
+    series: SeriesSelect<false> | SeriesSelect<true>;
+    whiteboards: WhiteboardsSelect<false> | WhiteboardsSelect<true>;
+    'whiteboard-files': WhiteboardFilesSelect<false> | WhiteboardFilesSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
     addresses: AddressesSelect<false> | AddressesSelect<true>;
@@ -1306,6 +1314,8 @@ export interface Task {
   order: string;
   createdBy?: (number | null) | User;
   archived?: boolean | null;
+  series?: (number | null) | Series;
+  occurrenceAt?: string | null;
   progressDone?: number | null;
   progressTotal?: number | null;
   updatedAt: string;
@@ -1322,6 +1332,51 @@ export interface Label {
   nameKey?: string | null;
   color: string;
   createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "series".
+ */
+export interface Series {
+  id: number;
+  kind: 'task' | 'meeting';
+  workspace: number | Workspace;
+  project?: (number | null) | Project;
+  template:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  people?: (number | User)[] | null;
+  recurrence:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  anchor: string;
+  startOffsetMin?: number | null;
+  exceptions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  active?: boolean | null;
+  nextAt?: string | null;
+  createdBy: number | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -1422,14 +1477,54 @@ export interface Note {
   content?: string | null;
   color?: string | null;
   pinned?: boolean | null;
+  isList?: boolean | null;
   checklist?:
     | {
-        text: string;
+        text?: string | null;
         done?: boolean | null;
         id?: string | null;
       }[]
     | null;
+  images?:
+    | {
+        image: number | Media;
+        id?: string | null;
+      }[]
+    | null;
+  drawing?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  links?:
+    | {
+        url: string;
+        title?: string | null;
+        description?: string | null;
+        image?: string | null;
+        siteName?: string | null;
+        hidden?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  labels?: (number | NoteLabel)[] | null;
+  reminderAt?: string | null;
+  recurrence?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  order?: number | null;
   archived?: boolean | null;
+  trashedAt?: string | null;
   shares?:
     | {
         user: number | User;
@@ -1437,6 +1532,18 @@ export interface Note {
         id?: string | null;
       }[]
     | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "note-labels".
+ */
+export interface NoteLabel {
+  id: number;
+  owner?: (number | null) | User;
+  name: string;
+  nameKey?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1482,6 +1589,26 @@ export interface ProjectReminder {
   end?: string | null;
   allDay?: boolean | null;
   mentions?: (number | User)[] | null;
+  recurrence?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  exceptions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  repeats?: boolean | null;
+  repeatUntil?: string | null;
   kind: 'reminder' | 'holiday';
   createdBy?: (number | null) | User;
   updatedAt: string;
@@ -1526,6 +1653,52 @@ export interface Meeting {
     | null;
   createdBy?: (number | null) | User;
   shareToken?: string | null;
+  series?: (number | null) | Series;
+  occurrenceAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "whiteboards".
+ */
+export interface Whiteboard {
+  id: number;
+  owner?: (number | null) | User;
+  project?: (number | null) | Project;
+  title: string;
+  color?: string | null;
+  scene?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  preview?: string | null;
+  shares?:
+    | {
+        user: number | User;
+        permission: 'view' | 'edit';
+        id?: string | null;
+      }[]
+    | null;
+  shareToken?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "whiteboard-files".
+ */
+export interface WhiteboardFile {
+  id: number;
+  board: number | Whiteboard;
+  fileId: string;
+  mimeType: string;
+  dataURL: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -1639,6 +1812,10 @@ export interface PayloadLockedDocument {
         value: number | Note;
       } | null)
     | ({
+        relationTo: 'note-labels';
+        value: number | NoteLabel;
+      } | null)
+    | ({
         relationTo: 'mindmaps';
         value: number | Mindmap;
       } | null)
@@ -1649,6 +1826,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'meetings';
         value: number | Meeting;
+      } | null)
+    | ({
+        relationTo: 'series';
+        value: number | Series;
+      } | null)
+    | ({
+        relationTo: 'whiteboards';
+        value: number | Whiteboard;
+      } | null)
+    | ({
+        relationTo: 'whiteboard-files';
+        value: number | WhiteboardFile;
       } | null)
     | ({
         relationTo: 'forms';
@@ -2145,6 +2334,8 @@ export interface TasksSelect<T extends boolean = true> {
   order?: T;
   createdBy?: T;
   archived?: T;
+  series?: T;
+  occurrenceAt?: T;
   progressDone?: T;
   progressTotal?: T;
   updatedAt?: T;
@@ -2228,6 +2419,7 @@ export interface NotesSelect<T extends boolean = true> {
   content?: T;
   color?: T;
   pinned?: T;
+  isList?: T;
   checklist?:
     | T
     | {
@@ -2235,7 +2427,30 @@ export interface NotesSelect<T extends boolean = true> {
         done?: T;
         id?: T;
       };
+  images?:
+    | T
+    | {
+        image?: T;
+        id?: T;
+      };
+  drawing?: T;
+  links?:
+    | T
+    | {
+        url?: T;
+        title?: T;
+        description?: T;
+        image?: T;
+        siteName?: T;
+        hidden?: T;
+        id?: T;
+      };
+  labels?: T;
+  reminderAt?: T;
+  recurrence?: T;
+  order?: T;
   archived?: T;
+  trashedAt?: T;
   shares?:
     | T
     | {
@@ -2243,6 +2458,17 @@ export interface NotesSelect<T extends boolean = true> {
         permission?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "note-labels_select".
+ */
+export interface NoteLabelsSelect<T extends boolean = true> {
+  owner?: T;
+  name?: T;
+  nameKey?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2278,6 +2504,10 @@ export interface ProjectRemindersSelect<T extends boolean = true> {
   end?: T;
   allDay?: T;
   mentions?: T;
+  recurrence?: T;
+  exceptions?: T;
+  repeats?: T;
+  repeatUntil?: T;
   kind?: T;
   createdBy?: T;
   updatedAt?: T;
@@ -2321,6 +2551,62 @@ export interface MeetingsSelect<T extends boolean = true> {
       };
   createdBy?: T;
   shareToken?: T;
+  series?: T;
+  occurrenceAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "series_select".
+ */
+export interface SeriesSelect<T extends boolean = true> {
+  kind?: T;
+  workspace?: T;
+  project?: T;
+  template?: T;
+  people?: T;
+  recurrence?: T;
+  anchor?: T;
+  startOffsetMin?: T;
+  exceptions?: T;
+  active?: T;
+  nextAt?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "whiteboards_select".
+ */
+export interface WhiteboardsSelect<T extends boolean = true> {
+  owner?: T;
+  project?: T;
+  title?: T;
+  color?: T;
+  scene?: T;
+  preview?: T;
+  shares?:
+    | T
+    | {
+        user?: T;
+        permission?: T;
+        id?: T;
+      };
+  shareToken?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "whiteboard-files_select".
+ */
+export interface WhiteboardFilesSelect<T extends boolean = true> {
+  board?: T;
+  fileId?: T;
+  mimeType?: T;
+  dataURL?: T;
   updatedAt?: T;
   createdAt?: T;
 }

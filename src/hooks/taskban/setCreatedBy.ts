@@ -8,11 +8,12 @@ import { userId } from '@/access/taskban/roles'
  */
 export const setCreatedBy =
   (field = 'createdBy'): CollectionBeforeChangeHook =>
-  ({ data, operation, originalDoc, req }) => {
+  ({ context, data, operation, originalDoc, req }) => {
     if (operation === 'create') {
       const uid = userId(req.user)
-      // Panel users / system calls (no member) may set it explicitly.
-      if (uid) data[field] = uid
+      // Panel users / system calls (no member) may set it explicitly, as does the series engine
+      // (an occurrence is authored by its series' creator, whoever's action made it).
+      if (uid && !context?.fromSeries) data[field] = uid
     } else if (originalDoc) {
       data[field] = originalDoc[field]
     }

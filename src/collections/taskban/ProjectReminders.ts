@@ -15,6 +15,7 @@ import {
 } from '@/access/taskban/projectAccess'
 import { keepAllowed, projectPeopleIds } from '@/access/taskban/projectPeople'
 import { setCreatedBy } from '@/hooks/taskban/setCreatedBy'
+import { cleanExceptions, ruleEnd, validateRecurrence } from '@/lib/recurrence'
 
 const ids = (list: unknown) =>
   ((Array.isArray(list) ? list : []) as unknown[]).map(relId).filter((id) => id !== null).map(String)
@@ -48,6 +49,28 @@ const movedProject = (data: { project?: unknown }, originalDoc?: { id?: unknown;
   Boolean(originalDoc?.id) &&
   data.project !== undefined &&
   String(relId(data.project)) !== String(relId(originalDoc?.project))
+
+/**
+ * A repeat rule is checked and its last day stored (`repeatUntil`, null = never ends) so range
+ * queries can find repeating reminders. Holidays never repeat: they are entered year by year.
+ */
+const checkRepeat: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
+  const touched = data.recurrence !== undefined || data.start !== undefined || data.kind !== undefined
+  if (!touched) return data
+  const kind = data.kind ?? originalDoc?.kind
+  let rule
+  try {
+    rule = kind === 'holiday' ? null : validateRecurrence(data.recurrence !== undefined ? data.recurrence : originalDoc?.recurrence)
+  } catch (err) {
+    throw new APIError((err as Error).message, 400)
+  }
+  const start = data.start ?? originalDoc?.start
+  data.recurrence = rule
+  data.repeats = Boolean(rule)
+  data.repeatUntil = rule && start ? (ruleEnd(rule, start)?.toISOString() ?? null) : null
+  if (data.exceptions !== undefined || !rule) data.exceptions = rule ? cleanExceptions(data.exceptions) : null
+  return data
+}
 
 /** Moving to another project: the creator or an admin of the old one, into a project they work in. */
 const checkMove: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
@@ -112,6 +135,7 @@ export const ProjectReminders: CollectionConfig = {
   hooks: {
     beforeChange: [
       checkMove,
+      checkRepeat,
       setCreatedBy('createdBy'),
       // Mentions keep only the project's people.
       async ({ data, originalDoc, req }) => {
@@ -138,6 +162,12 @@ export const ProjectReminders: CollectionConfig = {
       ],
     },
     { name: 'mentions', type: 'relationship', relationTo: 'users', hasMany: true },
+    // Repeat: the rule (src/lib/recurrence.ts) relative to `start`, the removed occurrences, and
+    // derived values for queries.
+    { name: 'recurrence', type: 'json' },
+    { name: 'exceptions', type: 'json', admin: { hidden: true } },
+    { name: 'repeats', type: 'checkbox', defaultValue: false, index: true, admin: { readOnly: true } },
+    { name: 'repeatUntil', type: 'date', index: true, admin: { readOnly: true } },
     {
       name: 'kind',
       type: 'select',

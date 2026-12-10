@@ -7,6 +7,7 @@ import { asPriority } from '@/components/board/priority'
 import { asStatus } from '@/components/board/status'
 
 import { loadProject } from './project'
+import { ensureDueSeries } from '@/lib/series'
 
 export const metadata: Metadata = { title: 'Board' }
 
@@ -14,6 +15,7 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
   const { id: rawId } = await params
   const { id, payload, project, role, user } = await loadProject(rawId)
   const asUser = { overrideAccess: false, user } as const
+  await ensureDueSeries(payload)
 
   const memberIds = (project.members ?? [])
     .map((m) => relId(m.user))
@@ -38,6 +40,7 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
         labels: true,
         order: true,
         priority: true,
+        series: true,
         status: true,
         title: true,
         updatedAt: true,
@@ -83,6 +86,7 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
       createdAt: task.createdAt,
       createdBy: relId(task.createdBy) as null | number,
       dueDate: task.dueDate ?? null,
+      repeats: Boolean(task.series),
       id: task.id,
       labels: ids(task.labels),
       order: task.order,

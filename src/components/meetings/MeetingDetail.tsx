@@ -44,8 +44,10 @@ import { formatNumber } from '@/lib/i18n/messages'
 import { type MeetingActionItem, meetingPhase, type MeetingRow } from '@/lib/meetingTypes'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
+import { textDir } from '@/utilities/textDir'
 
 import { MeetingDialog, type MeetingProject, saveMeeting } from './MeetingDialog'
+import { SeriesNav } from './SeriesNav'
 import { PhaseBadge, useTimeRange } from './MeetingsView'
 import { ShareMeeting } from './ShareMeeting'
 
@@ -64,7 +66,7 @@ const NoteText: React.FC<{
   return (
     <Textarea
       className="min-h-32 resize-y rounded-xl border-transparent bg-muted/40 text-[0.9375rem] leading-8 focus-visible:border-input focus-visible:bg-background"
-      dir={value ? 'auto' : dir}
+      dir={textDir(value) ?? dir}
       maxLength={50000}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -403,7 +405,7 @@ export const MeetingDetail: React.FC<{
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <ShareMeeting canShare={canDelete} meetingId={meeting.id} token={shareToken} />
+            <ShareMeeting canShare={canDelete} meetingId={meeting.id} meetingTitle={meeting.title} token={shareToken} />
             <Button className="h-10 rounded-xl" onClick={() => setEditing(true)} type="button" variant="outline">
               <Pencil aria-hidden className="size-4" />
               {t('meetings.edit')}
@@ -414,6 +416,7 @@ export const MeetingDetail: React.FC<{
             </Button>
           </div>
         </div>
+        {meeting.series && <SeriesNav meetingId={meeting.id} seriesId={meeting.series} />}
       </header>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">

@@ -1,0 +1,48 @@
+/*
+ * Whiteboard (Excalidraw); no shape libraries. The canvas stays LTR, but in Persian every panel,
+ * menu and popup over it reads right to left (dialogs are outside this wrapper and already do).
+ */
+.tb-whiteboard[data-lang='fa'] :is(.layer-ui__wrapper, .properties-content, .color-picker-content, .context-menu) {
+  direction: rtl;
+}
+.tb-whiteboard[data-lang='fa'] .excalidraw :is(.dropdown-menu-group-title, .context-menu-item__label) {
+  text-align: right;
+}
+/* The opacity slider positions its bubble and "0" from the left: mirror it whole, then un-mirror the text. */
+.tb-whiteboard[data-lang='fa'] .excalidraw .range-wrapper {
+  direction: ltr;
+  transform: scaleX(-1);
+}
+.tb-whiteboard[data-lang='fa'] .excalidraw .range-wrapper .zero-label {
+  transform: scaleX(-1);
+}
+.tb-whiteboard[data-lang='fa'] .excalidraw .range-wrapper .value-bubble {
+  transform: translateX(-50%) scaleX(-1); /* keeps Excalidraw's own centring */
+}
+.tb-whiteboard :is(label.sidebar-trigger__label-element:has(.default-sidebar-trigger), .sidebar-tab-trigger[id$='-trigger-library'], [data-testid='addToLibrary']) {
+  display: none !important;
+}
+
+/* In the app, one floating toolbar (BoardTools) replaces Excalidraw's top bar, menu button, zoom and undo. */
+.tb-whiteboard[data-bar] .excalidraw :is(.shapes-section, .layer-ui__wrapper__footer-left) {
+  display: none !important;
+}
+.tb-whiteboard[data-bar] .excalidraw [data-testid='main-menu-trigger'] {
+  visibility: hidden;
+}
+.tb-whiteboard[data-bar] .excalidraw .FixedSideContainer_side_top {
+  top: var(--tb-bar);
+}
+
+/* Key combinations stay left to right inside the Persian menus. */
+.tb-whiteboard[data-lang='fa'] .excalidraw :is(.context-menu-item__shortcut, .dropdown-menu-item__shortcut) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Export, clear and the background colour live in the app's toolbar. */
+.tb-whiteboard[data-bar] .excalidraw :is([data-testid='image-export-button'], [data-testid='clear-canvas-button']),
+.tb-whiteboard .excalidraw div:has(> [data-testid='canvas-background-label']),
+.tb-whiteboard .excalidraw .dropdown-menu-container > div:has(+ div > [data-testid='canvas-background-label']) {
+  display: none !important;
+}

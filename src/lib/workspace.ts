@@ -9,7 +9,7 @@ import {
   FREE_PLAN,
   freePlanUsage,
 } from '@/access/taskban/freePlan'
-import { coMemberIds, colleagueIds } from '@/access/taskban/projectAccess'
+import { coMemberIds, shareableIds } from '@/access/taskban/projectAccess'
 import { isWorkspaceOwner, relId, type WorkspaceRole } from '@/access/taskban/roles'
 import { roleInWorkspace } from '@/access/taskban/workspaceAccess'
 import { userReq } from '@/lib/auth/userReq'
@@ -210,7 +210,11 @@ export const getWorkspace = cache(async (user: User) => {
           },
         })
       : { totalDocs: 0 },
-    payload.count({ collection: 'notes', ...asUser, where: { archived: { not_equals: true } } }),
+    payload.count({
+      collection: 'notes',
+      ...asUser,
+      where: { and: [{ archived: { not_equals: true } }, { trashedAt: { exists: false } }] },
+    }),
     payload.find({
       collection: 'users',
       ...asUser,
@@ -327,20 +331,21 @@ export const getProjectStats = cache(async (user: User, projectIds: number[]) =>
 export type Colleague = { avatarUrl: null | string; id: number; mobile: string; name: null | string }
 
 /**
- * Everyone the user works with, across all their workspaces (for sharing personal notes and mind
- * maps), without the user themself.
+ * Everyone the user can share personal notes and mind maps with: the members of all their
+ * workspaces and the people they already share with, without the user themself.
  */
 export const getColleagues = cache(async (user: User): Promise<Colleague[]> => {
   const payload = await getPayload({ config: configPromise })
-  const ids = (await colleagueIds(await userReq(user))).filter((id) => id !== String(user.id))
+  const ids = (await shareableIds(await userReq(user))).filter((id) => id !== String(user.id))
   if (!ids.length) return []
   const { docs } = await payload.find({
     collection: 'users',
     depth: 1,
-    overrideAccess: false,
+    // The ids come from `shareableIds` (the user's own workspaces and shares), wider than the
+    // users collection's read access (colleagues only).
+    overrideAccess: true,
     pagination: false,
     sort: 'name',
-    user,
     where: { and: [{ id: { in: ids } }, { kind: { not_equals: 'bot' } }, { active: { not_equals: false } }] },
   })
   return docs.map((u) => ({ avatarUrl: mediaUrl(u.avatar), id: u.id, mobile: u.mobile, name: u.name ?? null }))

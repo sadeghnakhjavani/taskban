@@ -5,6 +5,7 @@ import { relId } from '@/access/taskban/roles'
 import type { Meeting, User } from '@/payload-types'
 
 import type { MeetingRow } from './meetingTypes'
+import { ensureDueSeries } from '@/lib/series'
 
 export * from './meetingTypes'
 
@@ -26,6 +27,7 @@ export const toMeetingRow = (m: Meeting): MeetingRow => ({
   location: m.location ?? '',
   minutes: m.minutes ?? '',
   project: relId(m.project) as null | number,
+  series: relId(m.series) as null | number,
   start: m.start,
   title: m.title,
   workspace: Number(relId(m.workspace)),
@@ -37,6 +39,7 @@ export const loadMeetings = async (
   opts: { from?: string; to?: string; workspaces?: number[] } = {},
 ): Promise<MeetingRow[]> => {
   const payload = await getPayload({ config: configPromise })
+  await ensureDueSeries(payload)
   const and: Where[] = [
     ...(opts.workspaces ? [{ workspace: { in: opts.workspaces } }] : []),
     ...(opts.from ? [{ start: { greater_than_equal: opts.from } }] : []),

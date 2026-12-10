@@ -7,7 +7,7 @@
  */
 import type { Payload } from 'payload'
 
-import type { User } from '@/payload-types'
+import type { Note, User } from '@/payload-types'
 import { normalizeIranMobile } from '@/lib/mobile/normalize'
 
 /** The first person owns the workspace (set to `pro`, so it can hold more than one project). */
@@ -487,14 +487,93 @@ export const seedTaskban = async (payload: Payload): Promise<void> => {
   }
 
   const notes = await payload.count({ collection: 'notes', where: { owner: { equals: owner.id } } })
-  if (!notes.totalDocs) {
-    for (const [title, content, pinned] of [
-      ['برنامه این هفته', 'پیگیری اپ اکوایران و بازطراحی سایت‌ها.', true],
-      ['ایده‌ها', 'خلاصه خبر صوتی برای سوپر اپ.', false],
-      ['جلسه مدیریت', 'گزارش پیشرفت پروژه‌ها آماده شود.', false],
-    ] as const)
-      await payload.create({ collection: 'notes', data: { owner: owner.id, title, content, pinned }, depth: 0 })
-  }
+  if (!notes.totalDocs) await seedNotes(payload, owner, people)
 
   payload.logger.info('TaskBan seed done.')
+}
+
+/** A landscape-ish picture drawn locally (no network): sky, sun and hills in one palette. */
+const sceneImage = async (name: string, [sky, sun, near, far]: [string, string, string, string], w = 960, h = 640) => {
+  const sharp = (await import('sharp')).default
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
+    <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky}"/><stop offset="1" stop-color="#ffffff" stop-opacity=".85"/></linearGradient></defs>
+    <rect width="${w}" height="${h}" fill="url(#s)"/>
+    <circle cx="${w * 0.72}" cy="${h * 0.32}" r="${h * 0.12}" fill="${sun}"/>
+    <path d="M0 ${h * 0.62} Q ${w * 0.25} ${h * 0.42} ${w * 0.5} ${h * 0.6} T ${w} ${h * 0.55} V ${h} H 0 Z" fill="${far}"/>
+    <path d="M0 ${h * 0.78} Q ${w * 0.3} ${h * 0.62} ${w * 0.6} ${h * 0.8} T ${w} ${h * 0.74} V ${h} H 0 Z" fill="${near}"/>
+  </svg>`
+  const data = await sharp(Buffer.from(svg)).jpeg({ quality: 82 }).toBuffer()
+  return { data, mimetype: 'image/jpeg', name: `${name}.jpg`, size: data.length }
+}
+
+/** Keep-style sample notes: plain text, with one picture, with several, checklists and labels. */
+const seedNotes = async (payload: Payload, owner: User, people: User[]) => {
+  payload.logger.info('— Seeding notes...')
+  const media = async (name: string, alt: string, colors: [string, string, string, string], w?: number, h?: number) =>
+    (await payload.create({ collection: 'media', data: { alt }, file: await sceneImage(name, colors, w, h), depth: 0 })).id
+
+  const label = async (name: string) =>
+    (await payload.create({ collection: 'note-labels', data: { name, owner: owner.id }, depth: 0 })).id
+  const [work, personal, ideas] = [await label('کار'), await label('شخصی'), await label('ایده')]
+
+  const dawn = await media('note-dawn', 'طلوع روی تپه‌ها', ['#ffb38a', '#fff1b8', '#5b7f4a', '#8fb37a'])
+  const sea = await media('note-sea', 'غروب آبی', ['#6aa6d8', '#ffd27a', '#2f5d86', '#4f86b5'], 800, 800)
+  const night = await media('note-night', 'شب کوهستان', ['#24304f', '#f4f1d0', '#1b2338', '#33416a'])
+  const desert = await media('note-desert', 'کویر', ['#f2c98b', '#fff3d6', '#c98a47', '#e0a865'], 640, 900)
+
+  const item = (text: string, done = false) => ({ done, text })
+  const at = (days: number, hour: number) => {
+    const d = new Date()
+    d.setDate(d.getDate() + days)
+    d.setHours(hour, 0, 0, 0)
+    return d.toISOString()
+  }
+  type Seed = Partial<Note> & { title: string }
+  const list: Seed[] = [
+    { title: 'برنامه این هفته', content: 'پیگیری اپ اکوایران و بازطراحی سایت‌ها.', pinned: true, labels: [work], color: 'sand' },
+    { title: 'ایده‌ها', content: 'خلاصه خبر صوتی برای سوپر اپ.', labels: [ideas] },
+    { title: 'جلسه مدیریت', content: 'گزارش پیشرفت پروژه‌ها آماده شود.\nجمع‌بندی بودجه سه‌ماهه را هم ببرم.', labels: [work], reminderAt: at(1, 9) },
+    { title: '', content: 'یادم باشد شارژر لپ‌تاپ را از دفتر بیاورم.' },
+    { title: 'سفر آخر هفته', content: 'عکس‌های طلوع از بالای تپه. دفعه بعد زودتر راه بیفتیم.', images: [{ image: dawn }], labels: [personal], color: 'peach' },
+    { title: 'آلبوم سفر جنوب', content: 'چند عکس از ساحل، کوه و کویر.', images: [{ image: sea }, { image: night }, { image: desert }], labels: [personal], pinned: true },
+    { title: '', content: '', images: [{ image: night }], color: 'storm' },
+    {
+      title: 'خرید خانه',
+      isList: true,
+      checklist: [item('نان'), item('شیر'), item('میوه'), item('پنیر', true), item('چای', true)],
+      labels: [personal],
+      color: 'mint',
+    },
+    {
+      title: 'کارهای انتشار نسخه جدید',
+      isList: true,
+      checklist: [item('نهایی‌کردن تست‌ها'), item('به‌روزرسانی مستندات'), item('آماده‌کردن یادداشت انتشار'), item('بازبینی کد', true)],
+      labels: [work],
+      pinned: true,
+      reminderAt: at(2, 10),
+    },
+    {
+      title: 'کتاب‌هایی که باید بخوانم',
+      isList: true,
+      checklist: [item('صد سال تنهایی'), item('بوف کور', true), item('کلیدر')],
+      images: [{ image: desert }],
+      labels: [ideas],
+      color: 'dusk',
+    },
+    { title: 'لینک‌های مفید', content: 'مستندات Payload: https://payloadcms.com/docs', labels: [work], color: 'fog' },
+    { title: 'قدیمی', content: 'این یادداشت بایگانی شده است.', archived: true },
+  ]
+  const partner = people[1]
+  let order = Date.now()
+  for (const note of list)
+    await payload.create({
+      collection: 'notes',
+      data: {
+        ...note,
+        order: order--,
+        owner: owner.id,
+        ...(partner && note.title === 'کارهای انتشار نسخه جدید' ? { shares: [{ permission: 'edit', user: partner.id }] } : {}),
+      },
+      depth: 0,
+    })
 }

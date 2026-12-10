@@ -8,6 +8,11 @@ import * as migration_20261210_084407_calendar_event_description from './2026121
 import * as migration_20261210_091841_project_reminders from './20261210_091841_project_reminders';
 import * as migration_20261210_092342_meetings from './20261210_092342_meetings';
 import * as migration_20261210_095407_meeting_share from './20261210_095407_meeting_share';
+import * as migration_20261210_115525_keep_notes from './20261210_115525_keep_notes';
+import * as migration_20261210_185724_recurrence from './20261210_185724_recurrence';
+import * as migration_20261210_192008_whiteboards from './20261210_192008_whiteboards';
+import * as migration_20261210_193931_note_drawing from './20261210_193931_note_drawing';
+import * as migration_20261210_213431_whiteboard_color from './20261210_213431_whiteboard_color';
 
 export const migrations = [
   {
@@ -58,6 +63,31 @@ export const migrations = [
   {
     up: migration_20261210_095407_meeting_share.up,
     down: migration_20261210_095407_meeting_share.down,
-    name: '20261210_095407_meeting_share'
+    name: '20261210_095407_meeting_share',
+  },
+  {
+    up: migration_20261210_115525_keep_notes.up,
+    down: migration_20261210_115525_keep_notes.down,
+    name: '20261210_115525_keep_notes',
+  },
+  {
+    up: migration_20261210_185724_recurrence.up,
+    down: migration_20261210_185724_recurrence.down,
+    name: '20261210_185724_recurrence',
+  },
+  {
+    up: migration_20261210_192008_whiteboards.up,
+    down: migration_20261210_192008_whiteboards.down,
+    name: '20261210_192008_whiteboards',
+  },
+  {
+    up: migration_20261210_193931_note_drawing.up,
+    down: migration_20261210_193931_note_drawing.down,
+    name: '20261210_193931_note_drawing',
+  },
+  {
+    up: migration_20261210_213431_whiteboard_color.up,
+    down: migration_20261210_213431_whiteboard_color.down,
+    name: '20261210_213431_whiteboard_color'
   },
 ];

@@ -187,3 +187,51 @@ export const colleagueIds = async (req: PayloadRequest): Promise<string[]> => {
   }
   return [...ids]
 }
+
+/**
+ * Whom the user may share a personal note or mind map with: everyone they work with, plus every
+ * member of every workspace they belong to (any role), plus people they already share with.
+ * Anyone else can still be added by mobile number (see `setShares`).
+ */
+export const shareableIds = async (req: PayloadRequest): Promise<string[]> => {
+  const uid = userId(req.user)
+  if (!uid) return []
+  const ids = new Set(await colleagueIds(req))
+  const wsIds = [...(await getUserWorkspaceRoles(req)).keys()]
+  if (wsIds.length) {
+    const { docs } = await req.payload.find({
+      collection: 'workspaces',
+      where: { id: { in: wsIds } },
+      overrideAccess: true,
+      pagination: false,
+      depth: 0,
+      select: { members: true, owner: true },
+      req,
+    })
+    for (const ws of docs) {
+      const owner = relId(ws.owner)
+      if (owner !== null) ids.add(String(owner))
+      for (const row of ws.members ?? []) {
+        const id = relId(row.user)
+        if (id !== null && roleInWorkspace(ws, id)) ids.add(String(id))
+      }
+    }
+  }
+  for (const collection of ['notes', 'mindmaps'] as const) {
+    const { docs } = await req.payload.find({
+      collection,
+      where: { and: [{ owner: { equals: uid } }, { 'shares.user': { exists: true } }] },
+      overrideAccess: true,
+      pagination: false,
+      depth: 0,
+      select: { shares: true },
+      req,
+    })
+    for (const doc of docs)
+      for (const s of doc.shares ?? []) {
+        const id = relId(s.user)
+        if (id !== null) ids.add(String(id))
+      }
+  }
+  return [...ids]
+}

@@ -379,7 +379,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
         <span
           aria-hidden
           className={cn(
-            'absolute top-1/2 size-3 -translate-y-1/2',
+            'tb-fade absolute top-1/2 size-3 -translate-y-1/2',
             canEdit && 'cursor-grab touch-none',
             moving && 'cursor-grabbing ring-2 ring-foreground/30',
             'rotate-45 rounded-[3px]',
@@ -405,7 +405,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
       <span
         aria-hidden
         className={cn(
-          'group/bar absolute top-1/2 flex h-6 -translate-y-1/2 items-center overflow-hidden rounded-md text-[0.7rem] font-semibold text-white shadow-sm',
+          'tb-grow-x group/bar absolute top-1/2 flex h-6 -translate-y-1/2 items-center overflow-hidden rounded-md text-[0.7rem] font-semibold text-white shadow-sm',
           canEdit && 'cursor-grab touch-none',
           moving && 'cursor-grabbing shadow-md ring-2 ring-foreground/25',
           from < 0 && 'rounded-s-none',
@@ -585,6 +585,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
                         key={task.id}
                         className={cn(
                           ROW,
+                          'tb-fade',
                           // Indented under their group's header.
                           'flex w-full cursor-pointer items-center gap-2 border-b ps-9 pe-3 text-start text-sm transition-colors',
                           hover === task.id ? 'bg-muted/60' : 'hover:bg-muted/60',
@@ -690,7 +691,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
                       g.tasks.map((task) => (
                         <div
                           key={task.id}
-                          className={cn(ROW, 'relative cursor-pointer border-b transition-colors', hover === task.id && 'bg-muted/60')}
+                          className={cn(ROW, 'tb-fade relative cursor-pointer border-b transition-colors', hover === task.id && 'bg-muted/60')}
                           onClick={() => open(task.id)}
                           onMouseEnter={() => setHover(task.id)}
                           onMouseLeave={() => setHover(null)}
@@ -706,7 +707,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
                 {arrows.lines.length > 0 && (
                   <svg
                     aria-hidden
-                    className="pointer-events-none absolute start-0 top-0 overflow-visible rtl:-scale-x-100"
+                    className="tb-fade-late pointer-events-none absolute start-0 top-0 overflow-visible rtl:-scale-x-100"
                     height={arrows.height}
                     width={width}
                   >

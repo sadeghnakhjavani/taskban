@@ -1,6 +1,7 @@
 import configPromise from '@payload-config'
 import { Network, Users } from 'lucide-react'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { getPayload } from 'payload'
 import React from 'react'
 
@@ -40,7 +41,16 @@ export default async function MindmapsPage() {
           {docs.map((map) => {
             const mine = String(relId(map.owner)) === String(user.id)
             return (
-              <li className="flex flex-col gap-3 rounded-3xl border bg-card p-5" key={map.id}>
+              <li
+                className="relative flex flex-col gap-3 rounded-3xl border bg-card p-5 transition-colors focus-within:border-primary/50 hover:border-primary/50"
+                key={map.id}
+              >
+                {/* The whole card opens the map; the buttons sit above this link. */}
+                <Link
+                  aria-label={t('mindmaps.open', { title: map.title })}
+                  className="absolute inset-0 rounded-3xl"
+                  href={`/mindmaps/${map.id}`}
+                />
                 <div className="flex items-start gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-fuchsia-500/10 text-fuchsia-500">
                     <Network aria-hidden className="size-5" />
@@ -49,10 +59,13 @@ export default async function MindmapsPage() {
                     <h2 className="truncate font-bold">{map.title}</h2>
                     <p className="text-xs text-muted-foreground">{when.format(new Date(map.updatedAt))}</p>
                   </div>
-                  {mine && <MindmapActions id={map.id} />}
+                  {mine && (
+                    <span className="relative">
+                      <MindmapActions id={map.id} />
+                    </span>
+                  )}
                 </div>
-                <p className="text-xs text-muted-foreground">{t('mindmaps.editorSoon')}</p>
-                <footer className="flex items-center justify-end">
+                <footer className="relative flex items-center justify-end self-end">
                   {mine ? (
                     <ShareButton
                       collection="mindmaps"
@@ -78,6 +91,14 @@ export default async function MindmapsPage() {
       ) : (
         <EmptyState icon={Network} text={t('mindmaps.empty')} />
       )}
+      {/* Attribution the editor library asks for. */}
+      <p className="mt-6 text-xs text-muted-foreground" dir="ltr">
+        The mind map feature of this product is developed based on the{' '}
+        <a className="underline" href="https://github.com/wanglin2/mind-map" rel="noopener noreferrer" target="_blank">
+          SimpleMindMap
+        </a>{' '}
+        project (MIT).
+      </p>
     </>
   )
 }

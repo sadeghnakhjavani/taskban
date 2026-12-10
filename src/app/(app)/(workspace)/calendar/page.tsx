@@ -12,6 +12,8 @@ import {
 } from '@/components/calendar/MyCalendar'
 import { PageHeader } from '@/components/shell/Page'
 import { loadMeetings } from '@/lib/meetings'
+import { ensureDueSeries, loadPlanned } from '@/lib/series'
+import { expandReminder, reminderItem, repeatWindow } from '@/lib/reminders'
 import { getMemberships, projectAvatars } from '@/lib/workspace'
 import type { Media } from '@/payload-types'
 
@@ -30,6 +32,7 @@ const PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6
 export default async function MyCalendarPage() {
   const { t, user } = await pageContext()
   const payload = await getPayload({ config: configPromise })
+  await ensureDueSeries(payload)
   const asUser = { depth: 0, overrideAccess: false, pagination: false, user } as const
   const workspaces = await getMemberships(user)
   const workspaceById = new Map(workspaces.map((w) => [w.id, w]))
@@ -128,7 +131,35 @@ export default async function MyCalendarPage() {
     }
   }
 
+  // A repeating reminder is listed once per occurrence around today.
+  const window = repeatWindow()
+  // Repeating tasks assigned to me and repeating meetings: what comes next, drawn faintly.
+  const [plannedTasks, plannedMeetings] = await Promise.all([
+    loadPlanned(payload, user, { kind: 'task' }),
+    loadPlanned(payload, user, { kind: 'meeting' }),
+  ])
   const items: MyCalendarItem[] = [
+    ...plannedTasks
+      .filter((p) => p.assignees.includes(user.id))
+      .map((p) => ({
+        key: `p${p.seriesId}@${p.at}`,
+        kind: 'task' as const,
+        planned: true,
+        start: p.at,
+        sub: projectOf(p.project)?.name ?? null,
+        title: p.title,
+        calendar: projectCal(p.project),
+      })),
+    ...plannedMeetings.map((p) => ({
+      key: `p${p.seriesId}@${p.at}`,
+      kind: 'meeting' as const,
+      planned: true,
+      plannedMeeting: { at: p.at, seriesId: p.seriesId },
+      start: p.at,
+      sub: (p.project ? projectOf(p.project)?.name : null) ?? workspaceById.get(p.workspace)?.name ?? null,
+      title: p.title,
+      calendar: p.project ? projectCal(p.project) : `w${p.workspace}`,
+    })),
     ...tasks.docs.map((task) => ({
       done: task.status === 'done' || Boolean(task.completed),
       key: `t${task.id}`,
@@ -149,28 +180,19 @@ export default async function MyCalendarPage() {
       title: m.title,
       calendar: m.project ? projectCal(m.project) : `w${m.workspace}`,
     })),
-    ...reminders.docs.map((r) => ({
-      allDay: Boolean(r.allDay),
-      end: r.end ?? null,
-      key: `r${r.id}`,
-      kind: 'reminder' as const,
-      reminder: {
-        allDay: Boolean(r.allDay),
-        createdBy: relId(r.createdBy) as null | number,
-        description: r.description ?? null,
-        end: r.end ?? null,
-        holiday: false,
-        id: r.id,
-        mentions: (r.mentions ?? []).map((m) => Number(relId(m))),
-        project: Number(relId(r.project)),
-        start: r.start,
-        title: r.title,
-      },
-      start: r.start,
-      sub: projectOf(r.project)?.name ?? null,
-      title: r.title,
-      calendar: projectCal(r.project),
-    })),
+    ...reminders.docs
+      .flatMap((r) => expandReminder(reminderItem(r), window.from, window.to))
+      .map((reminder) => ({
+        allDay: reminder.allDay,
+        end: reminder.end,
+        key: `r${reminder.id}@${reminder.start}`,
+        kind: 'reminder' as const,
+        reminder,
+        start: reminder.start,
+        sub: projectOf(reminder.project)?.name ?? null,
+        title: reminder.title,
+        calendar: projectCal(reminder.project),
+      })),
   ]
 
   // The calendars list: every live project (and any with items), then workspaces holding

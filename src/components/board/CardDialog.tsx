@@ -16,6 +16,7 @@ import {
   Pencil,
   PencilLine,
   Plus,
+  Save,
   TextAlignStart,
   Trash2,
   UploadCloud,
@@ -66,6 +67,16 @@ import {
   TaskComments,
 } from './comments/TaskComments'
 import { DuePicker } from './DuePicker'
+import { SeriesStrip } from './SeriesStrip'
+import {
+  makeTaskRecurring,
+  seriesInfo,
+  stopSeries,
+  updateTaskSeries,
+  type SeriesInfo,
+} from '@/app/(app)/seriesActions'
+import { ScopeChoice } from '@/components/calendar/ReminderDialog'
+import { sameRule, type Recurrence } from '@/lib/recurrence'
 import { LabelIcon, ProjectIcon } from './entityIcons'
 import { LabelPicker } from './LabelPicker'
 import { TaskHistoryDialog } from './TaskHistory'
@@ -391,8 +402,6 @@ export const CardDialog: React.FC<{
   taskId?: number
   /** Due date a new card starts with (e.g. the day picked on the calendar). */
   initialDue?: string
-  /** On the board: a click beside the form leaves it open. */
-  keepOpenOutside?: boolean
 }> = ({
   canEdit,
   isAdmin,
@@ -404,7 +413,6 @@ export const CardDialog: React.FC<{
   status: initialStatus,
   taskId,
   initialDue,
-  keepOpenOutside,
 }) => {
   const { dir, locale, t } = useI18n()
   const router = useRouter()
@@ -439,6 +447,11 @@ export const CardDialog: React.FC<{
   const [deps, setDeps] = useState<number[]>([])
   const [projectCardList, setProjectCardList] = useState<null | ProjectCard[]>(null)
   const [priority, setPriority] = useState<Priority>('medium')
+  // Repeat: the rule as chosen here, the occurrence's series (if any) and, when a change could be
+  // for this occurrence only or for the series, the question.
+  const [rule, setRule] = useState<null | Recurrence>(null)
+  const [series, setSeries] = useState<null | SeriesInfo>(null)
+  const [askScope, setAskScope] = useState(false)
   const [files, setFiles] = useState<Attachment[]>([])
   const [uploading, setUploading] = useState<Uploading[]>([])
   const [renaming, setRenaming] = useState<null | number>(null)
@@ -500,6 +513,13 @@ export const CardDialog: React.FC<{
         setStart((doc.startDate as null | string) ?? null)
         setDeps(relIds(doc.dependsOn))
         setPriority(asPriority(doc.priority))
+        const seriesId = typeof doc.series === 'object' ? (doc.series as { id?: number } | null)?.id : (doc.series as number | undefined)
+        if (seriesId)
+          void seriesInfo(seriesId).then((info) => {
+            if (!live || !info) return
+            setSeries(info)
+            setRule(info.active ? info.rule : null)
+          })
         const creator = doc.createdBy as { id?: number } | null | number | undefined
         setCreatorId(typeof creator === 'object' ? (creator?.id ?? null) : (creator ?? null))
         const names = (doc.attachmentNames ?? {}) as Record<string, string>
@@ -752,7 +772,23 @@ export const CardDialog: React.FC<{
     baseline.current = buildData()
     setBaselineJson(JSON.stringify(baseline.current))
   }, [loading]) // eslint-disable-line react-hooks/exhaustive-deps
-  const dirty = !editing || baselineJson === null || JSON.stringify(buildData()) !== baselineJson
+  const savedRule = series?.active ? series.rule : null
+  const ruleChanged = !sameRule(rule, savedRule)
+  const dirty =
+    !editing || baselineJson === null || ruleChanged || JSON.stringify(buildData()) !== baselineJson
+  /** Fields a repeating task's later occurrences copy (dates included). */
+  const templateOf = (d: ReturnType<typeof buildData>) =>
+    JSON.stringify([
+      d.title,
+      d.description,
+      d.assignees,
+      d.approvers,
+      d.labels,
+      d.priority,
+      d.dueDate,
+      d.startDate,
+      d.checklists.map((c) => c.items.map((i) => i.text)),
+    ])
 
   // Drafts: unsaved edits (and an unsent comment) survive closing the card by accident.
   const draftId = draftKey(meId, editing ? { taskId } : { projectId })
@@ -854,15 +890,30 @@ export const CardDialog: React.FC<{
     }
   }
 
-  const save = async (target?: MoveTarget) => {
+  const save = async (target?: MoveTarget, scope?: 'all' | 'this') => {
     if (!title.trim() || pending || readOnly || uploading.length || (!target && !dirty)) return
     if (status === 'done' && !assignees.length && !approvers.length) {
       setError(t('card.doneNeedsAssignee'))
       return
     }
+    if (rule && !due) {
+      setError(t('repeat.series.needsDue'))
+      return
+    }
+    const data = buildData()
+    // An occurrence's own fields changed: for this one only, or this and the following?
+    const templateChanged =
+      !!series?.active && !!baseline.current && templateOf(data) !== templateOf(baseline.current)
+    if (!scope && !target && templateChanged && series?.canManage && !ruleChanged) {
+      setAskScope(true)
+      return
+    }
+    setAskScope(false)
     setPending(true)
     setError(null)
-    const data = buildData()
+    const check = (result: { error?: string }) => {
+      if (result.error) throw new Error(result.error)
+    }
     try {
       if (editing) {
         await request(`tasks/${taskId}`, json('PATCH', data), t('common.error'))
@@ -870,12 +921,18 @@ export const CardDialog: React.FC<{
           const result = await moveTask(taskId, target.projectId)
           if (result.error) throw new Error(result.error)
         }
-      } else
-        await request(
+        // The series follows: a new or changed rule, a stop, or "this and following".
+        if (series?.active && !rule) check(await stopSeries(series.id))
+        else if (rule && (ruleChanged || !series?.active)) check(await makeTaskRecurring(taskId, rule))
+        else if (series?.active && scope === 'all') check(await updateTaskSeries(series.id, { fromTaskId: taskId }))
+      } else {
+        const created = await request(
           'tasks',
           json('POST', { ...data, project: projectId }),
           t('common.error'),
         )
+        if (rule && created.doc?.id) check(await makeTaskRecurring(Number(created.doc.id), rule))
+      }
       const before = baseline.current
       if (target) toast.success(t('card.move.done', { project: target.label }))
       else if (editing && before)
@@ -905,7 +962,7 @@ export const CardDialog: React.FC<{
 
   return (
     // Radix's own close requests (outside clicks, focus leaving for a picker) are ignored: Save,
-    // Cancel, Escape and (off the board) a click on the backdrop close the form. Escape inside an
+    // Cancel, Escape and a click on the backdrop close the form. Escape inside an
     // open picker closes only that picker.
     <Dialog onOpenChange={() => undefined} open>
       <DialogContent
@@ -925,8 +982,11 @@ export const CardDialog: React.FC<{
         onInteractOutside={(e) => e.preventDefault()}
         // Only the backdrop counts, not a toast or something floating above the form.
         onPointerDownOutside={(e) => {
-          if (keepOpenOutside) return
-          if ((e.target as HTMLElement | null)?.closest?.('[data-slot="dialog-overlay"]')) requestClose()
+          if (!(e.target as HTMLElement | null)?.closest?.('[data-slot="dialog-overlay"]')) return
+          // An open picker closes first; the form stays.
+          if (document.querySelector('[data-radix-popper-content-wrapper] [role=dialog]')) return
+          if (confirmClose) setConfirmClose(false)
+          else requestClose()
         }}
         showCloseButton={false}
         onDragLeave={(e) => {
@@ -973,11 +1033,14 @@ export const CardDialog: React.FC<{
         )}
 
         {confirmClose && (
-          <div className="absolute inset-0 z-30 grid place-items-center bg-background/70 p-4 backdrop-blur-sm">
+          <div
+            className="absolute inset-0 z-30 grid place-items-center bg-background/70 p-4 backdrop-blur-sm"
+            onClick={(e) => e.target === e.currentTarget && setConfirmClose(false)}
+          >
             <div
               aria-labelledby={confirmTitleId}
               aria-modal
-              className="flex w-full max-w-sm flex-col gap-3 rounded-3xl border bg-popover p-5 shadow-2xl"
+              className="flex w-full max-w-md flex-col gap-3 rounded-3xl border bg-popover p-5 shadow-2xl"
               role="alertdialog"
             >
               <h2 className="flex items-center gap-2 text-base font-bold" id={confirmTitleId}>
@@ -987,6 +1050,7 @@ export const CardDialog: React.FC<{
               <p className="text-sm leading-6 text-muted-foreground">{t('draft.body')}</p>
               <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <Button className="h-10 rounded-xl" onClick={() => setConfirmClose(false)} type="button" variant="ghost">
+                  <Pencil aria-hidden />
                   {t('draft.back')}
                 </Button>
                 <Button
@@ -995,9 +1059,11 @@ export const CardDialog: React.FC<{
                   type="button"
                   variant="ghost"
                 >
+                  <Trash2 aria-hidden />
                   {t('draft.discard')}
                 </Button>
                 <Button autoFocus className="h-10 rounded-xl px-5" onClick={keepDraft} type="button">
+                  <Save aria-hidden />
                   {t('draft.keep')}
                 </Button>
               </div>
@@ -1054,6 +1120,44 @@ export const CardDialog: React.FC<{
                 </button>
               )}
             </div>
+            {offer && !readOnly && !loading && (
+              <div
+                className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3 py-2"
+                role="status"
+              >
+                <PencilLine aria-hidden className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span className="min-w-0 flex-1 text-xs font-medium">
+                  {t(editing ? 'draft.found' : 'draft.foundNew', {
+                    time: timeAgo(offer.savedAt, locale),
+                  })}
+                </span>
+                <Button
+                  className="h-8 rounded-lg"
+                  onClick={() => {
+                    applyDraft(offer)
+                    setOffer(null)
+                  }}
+                  size="sm"
+                  type="button"
+                >
+                  <Pencil aria-hidden />
+                  {t('draft.restore')}
+                </Button>
+                <Button
+                  className="h-8 rounded-lg"
+                  onClick={() => {
+                    removeDraft(draftId)
+                    setOffer(null)
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <Trash2 aria-hidden />
+                  {t('draft.discard')}
+                </Button>
+              </div>
+            )}
             <DialogTitle className="sr-only">
               {t(editing ? 'card.edit.title' : 'card.new.title')}
             </DialogTitle>
@@ -1278,9 +1382,34 @@ export const CardDialog: React.FC<{
                 </Field>
 
                 <Field label={t('ptasks.due')}>
-                  <DuePicker disabled={readOnly || loading} onChange={setDue} value={due} />
+                  <DuePicker
+                    disabled={readOnly || loading}
+                    onChange={setDue}
+                    // The rule of a series is changed by its creator or an admin only.
+                    repeat={!series?.active || series.canManage ? { onChange: setRule, value: rule } : undefined}
+                    value={due}
+                  />
                 </Field>
               </div>
+              {series && (
+                <div className="w-full">
+                  <SeriesStrip
+                    currentId={taskId}
+                    info={series}
+                    onStop={async () => {
+                      const result = await stopSeries(series.id)
+                      if (result.error) return void toast.error(result.error)
+                      toast.success(t('repeat.series.stopped'))
+                      setSeries({ ...series, active: false, planned: [] })
+                      setRule(null)
+                      router.refresh()
+                    }}
+                  />
+                  {series.active && !series.canManage && (
+                    <p className="mt-1.5 text-xs text-muted-foreground">{t('repeat.series.onlyManagers')}</p>
+                  )}
+                </div>
+              )}
 
               <Field label={t('card.deps')}>
                 <DropdownMenu
@@ -1385,42 +1514,6 @@ export const CardDialog: React.FC<{
               </p>
             ) : (
               <>
-                {offer && !readOnly && (
-                  <div
-                    className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3 py-2"
-                    role="status"
-                  >
-                    <PencilLine aria-hidden className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                    <span className="min-w-0 flex-1 text-xs font-medium">
-                      {t(editing ? 'draft.found' : 'draft.foundNew', {
-                        time: timeAgo(offer.savedAt, locale),
-                      })}
-                    </span>
-                    <Button
-                      className="h-8 rounded-lg"
-                      onClick={() => {
-                        applyDraft(offer)
-                        setOffer(null)
-                      }}
-                      size="sm"
-                      type="button"
-                    >
-                      {t('draft.restore')}
-                    </Button>
-                    <Button
-                      className="h-8 rounded-lg"
-                      onClick={() => {
-                        removeDraft(draftId)
-                        setOffer(null)
-                      }}
-                      size="sm"
-                      type="button"
-                      variant="ghost"
-                    >
-                      {t('draft.discard')}
-                    </Button>
-                  </div>
-                )}
                 {readOnly && (
                   <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
                     {t('card.edit.readOnly')}
@@ -1659,6 +1752,16 @@ export const CardDialog: React.FC<{
             >
               {error}
             </p>
+          )}
+          {askScope && (
+            <div className="mx-6 mb-2">
+              <ScopeChoice
+                following
+                onCancel={() => setAskScope(false)}
+                onPick={(only) => void save(undefined, only)}
+                title={t('repeat.scope.edit')}
+              />
+            </div>
           )}
           <footer className="flex flex-col-reverse gap-2 border-t bg-muted/20 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-end">
             {editing &&

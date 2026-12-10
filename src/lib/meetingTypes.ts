@@ -21,6 +21,8 @@ export type MeetingRow = {
   location: string
   minutes: string
   project: null | number
+  /** The repeating meeting this is an occurrence of. */
+  series: null | number
   start: string
   title: string
   workspace: number

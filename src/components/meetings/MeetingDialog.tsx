@@ -1,9 +1,9 @@
 'use client'
 
-import { Loader2, MapPin, SquareArrowOutUpRight, Trash2 } from 'lucide-react'
+import { Loader2, MapPin, Repeat, SquareArrowOutUpRight, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 import { DuePicker } from '@/components/board/DuePicker'
@@ -14,7 +14,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  makeMeetingRecurring,
+  seriesInfo,
+  stopSeries,
+  updateMeetingSeries,
+  type SeriesInfo,
+} from '@/app/(app)/seriesActions'
+import { ScopeChoice } from '@/components/calendar/ReminderDialog'
 import type { MeetingRow } from '@/lib/meetingTypes'
+import { describeRecurrence, sameRule, type Recurrence } from '@/lib/recurrence'
 import { useI18n } from '@/providers/I18n'
 
 /** Meeting lengths offered, in minutes. */
@@ -53,7 +62,7 @@ export const MeetingDialog: React.FC<{
   /** Offers moving the meeting between these (for those who may delete it) and links its page. */
   workspaces?: MeetingWorkspace[]
 }> = ({ canDelete, initialStart, meId, meeting, onClose, onDeleted, workspaceId, workspaces, ...own }) => {
-  const { dir, t } = useI18n()
+  const { dir, locale, t } = useI18n()
   const router = useRouter()
   const firstStart = () => {
     if (initialStart) return initialStart
@@ -73,6 +82,23 @@ export const MeetingDialog: React.FC<{
   const [pending, setPending] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [workspace, setWorkspace] = useState(workspaceId)
+  // Repeat: the rule chosen here and the meeting's series (its rule changes with its managers only).
+  const [rule, setRule] = useState<null | Recurrence>(null)
+  const [series, setSeries] = useState<null | SeriesInfo>(null)
+  const [askScope, setAskScope] = useState(false)
+  useEffect(() => {
+    if (!meeting?.series) return
+    let live = true
+    void seriesInfo(meeting.series).then((info) => {
+      if (!live || !info) return
+      setSeries(info)
+      setRule(info.active ? info.rule : null)
+    })
+    return () => {
+      live = false
+    }
+  }, [meeting?.series])
+  const savedRule = series?.active ? series.rule : null
   const chosen = workspaces?.find((w) => w.id === workspace)
   const people = chosen?.people ?? own.people
   const projects = chosen?.projects ?? own.projects
@@ -98,9 +124,16 @@ export const MeetingDialog: React.FC<{
   }
   const durations = DURATIONS.includes(duration) ? DURATIONS : [...DURATIONS, duration].sort((a, b) => a - b)
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const submit = async (e: React.FormEvent | null, scope?: 'all' | 'this') => {
+    e?.preventDefault()
     if (!title.trim() || pending) return
+    const ruleChanged = !sameRule(rule, savedRule)
+    // This meeting's own fields changed: for this one only, or this and the following?
+    const before = meeting && [meeting.title, meeting.start, meeting.end, meeting.location, meeting.project, meeting.attendees.map((a) => a.user)]
+    const after = [title.trim(), start, new Date(Date.parse(start) + duration * 60000).toISOString(), location.trim(), project, attendees]
+    const templateChanged = !!series?.active && JSON.stringify(before) !== JSON.stringify(after)
+    if (!scope && templateChanged && series?.canManage && !ruleChanged) return setAskScope(true)
+    setAskScope(false)
     setPending(true)
     const kept = new Map(meeting?.attendees.map((a) => [a.user, a.present]))
     const data = {
@@ -114,6 +147,15 @@ export const MeetingDialog: React.FC<{
     }
     try {
       const doc = await saveMeeting(meeting?.id ?? null, data)
+      const check = (result: { error?: string }) => {
+        if (result.error) throw new Error(result.error)
+      }
+      const id = meeting?.id ?? doc?.id
+      if (id) {
+        if (series?.active && !rule) check(await stopSeries(series.id))
+        else if (rule && (ruleChanged || !series?.active)) check(await makeMeetingRecurring(id, rule))
+        else if (series?.active && scope === 'all') check(await updateMeetingSeries(series.id, { fromMeetingId: id }))
+      }
       toast.success(t('meetings.saved'))
       if (!meeting && doc) router.push(`/meetings/${doc.id}`)
       else router.refresh()
@@ -200,7 +242,12 @@ export const MeetingDialog: React.FC<{
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium">{t('meetings.form.start')}</span>
               <div className="flex h-10 items-center">
-                <DuePicker kind="event" onChange={(value) => value && setStart(value)} value={start} />
+                <DuePicker
+                  kind="event"
+                  onChange={(value) => value && setStart(value)}
+                  repeat={!series?.active || series.canManage ? { onChange: setRule, value: rule } : undefined}
+                  value={start}
+                />
               </div>
             </div>
             <div className="flex flex-col gap-2">
@@ -219,6 +266,12 @@ export const MeetingDialog: React.FC<{
               </Select>
             </div>
           </div>
+          {rule && (
+            <p className="-mt-1 flex items-center gap-1.5 text-xs font-medium text-primary">
+              <Repeat aria-hidden className="size-3.5" />
+              {describeRecurrence(rule, start, locale, t)}
+            </p>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="meeting-location">{t('meetings.form.location')}</Label>
             <div className="relative">
@@ -253,6 +306,14 @@ export const MeetingDialog: React.FC<{
               <SquareArrowOutUpRight aria-hidden className="size-4" />
               {t('meetings.openPage')}
             </Link>
+          )}
+          {askScope && (
+            <ScopeChoice
+              following
+              onCancel={() => setAskScope(false)}
+              onPick={(only) => void submit(null, only)}
+              title={t('repeat.scope.edit')}
+            />
           )}
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             {meeting && canDelete && (

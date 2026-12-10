@@ -26,7 +26,7 @@ export const NewMindmap: React.FC = () => {
       if (result.error) return void toast.error(result.error)
       setTitle('')
       setOpen(false)
-      router.refresh()
+      router.push(`/mindmaps/${result.id}`)
     })
   }
 

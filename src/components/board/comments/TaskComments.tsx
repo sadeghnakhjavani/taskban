@@ -9,6 +9,7 @@ import { Avatar } from '@/components/shell/Avatar'
 import { timeAgo } from '@/lib/i18n/relative'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
+import { textDir } from '@/utilities/textDir'
 
 import type { BoardMember } from '../CardDialog'
 import { FileBadge } from '../fileKind'
@@ -510,8 +511,8 @@ export const TaskComments: React.FC<{
               ref={textarea}
               aria-label={t('comments.placeholder')}
               className="field-sizing-content max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-start text-sm leading-6 outline-none placeholder:text-muted-foreground/60"
-              // `auto` follows the typed text; while empty, the placeholder follows the panel's language.
-              dir={draft.body ? 'auto' : dir}
+              // Follows the typed text; while empty, the placeholder follows the panel's language.
+              dir={textDir(draft.body) ?? dir}
               maxLength={5000}
               onBlur={() => setMention(null)}
               onChange={(e) => {

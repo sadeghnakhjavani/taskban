@@ -27,6 +27,7 @@ import { immutable, setCreatedBy } from '@/hooks/taskban/setCreatedBy'
 import { logActivityAfterChange, logActivityAfterDelete } from '@/hooks/taskban/logActivity'
 import { dropUnusedMedia } from '@/hooks/taskban/dropUnusedMedia'
 import { orderAfterLast } from '@/lib/order'
+import { occurrenceFields, seriesAfterApproval, seriesAfterDelete } from '@/hooks/taskban/seriesHooks'
 
 /** New cards go to the end of their status column unless an order is given. */
 const appendOrder: CollectionBeforeValidateHook = async ({ data, operation, req }) => {
@@ -176,6 +177,8 @@ export const Tasks: CollectionConfig = {
     defaultColumns: ['title', 'project', 'status', 'priority', 'dueDate', 'approved'],
   },
   defaultSort: 'order',
+  // One record per occurrence of a series (the engine relies on it when runs overlap).
+  indexes: [{ fields: ['series', 'occurrenceAt'], unique: true }],
   access: {
     read: projectScopedRead(),
     // Every project member creates and edits tasks (approvers and file removal are guarded in hooks).
@@ -226,6 +229,7 @@ export const Tasks: CollectionConfig = {
         return doc
       },
       logActivityAfterChange('task'),
+      seriesAfterApproval,
     ],
     // A card's comments (and their files) go with it.
     beforeDelete: [
@@ -240,7 +244,7 @@ export const Tasks: CollectionConfig = {
         })
       },
     ],
-    afterDelete: [projectProgressAfterDelete, deleteAttachments, logActivityAfterDelete('task')],
+    afterDelete: [projectProgressAfterDelete, deleteAttachments, logActivityAfterDelete('task'), seriesAfterDelete],
   },
   fields: [
     {
@@ -356,6 +360,8 @@ export const Tasks: CollectionConfig = {
       admin: { readOnly: true, position: 'sidebar' },
     },
     { name: 'archived', type: 'checkbox', defaultValue: false, index: true },
+    // An occurrence of a repeating task (src/lib/series.ts); approved on its own.
+    ...occurrenceFields,
     {
       type: 'row',
       fields: [

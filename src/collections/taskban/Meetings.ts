@@ -4,6 +4,7 @@ import { canWriteInProject, projectRole } from '@/access/taskban/projectAccess'
 import { isPanelUser, isUser, relId, userId } from '@/access/taskban/roles'
 import { roleInWorkspace, workspaceIdsWithRole, workspaceRole } from '@/access/taskban/workspaceAccess'
 import { setCreatedBy } from '@/hooks/taskban/setCreatedBy'
+import { occurrenceFields, seriesAfterDelete } from '@/hooks/taskban/seriesHooks'
 
 /** Meetings the user may see: their own, those they attend, and all of the workspaces they own. */
 const mine = async (req: Parameters<typeof workspaceRole>[0]): Promise<boolean | Where> => {
@@ -25,6 +26,8 @@ const mine = async (req: Parameters<typeof workspaceRole>[0]): Promise<boolean |
 export const Meetings: CollectionConfig = {
   slug: 'meetings',
   admin: { group: 'TaskBan', useAsTitle: 'title', defaultColumns: ['title', 'start', 'workspace', 'project'] },
+  // One record per occurrence of a series (the engine relies on it when runs overlap).
+  indexes: [{ fields: ['series', 'occurrenceAt'], unique: true }],
   defaultSort: '-start',
   access: {
     read: ({ req }) => mine(req),
@@ -138,6 +141,7 @@ export const Meetings: CollectionConfig = {
         return data
       },
     ],
+    afterDelete: [seriesAfterDelete],
   },
   fields: [
     { name: 'workspace', type: 'relationship', relationTo: 'workspaces', required: true, index: true },
@@ -187,5 +191,7 @@ export const Meetings: CollectionConfig = {
       access: { create: () => false, update: () => false },
       admin: { readOnly: true },
     },
+    // An occurrence of a repeating meeting (src/lib/series.ts), with its own minutes.
+    ...occurrenceFields,
   ],
 }

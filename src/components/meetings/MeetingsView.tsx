@@ -2,10 +2,14 @@
 
 import { CalendarDays, CalendarPlus, FileText, FolderKanban, ListChecks, MapPin } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
 
 import { formatTime } from '@/components/board/DuePicker'
-import { AgendaList, type CalItem, MonthView } from '@/components/calendar/CalendarViews'
+import { prepareOccurrence } from '@/app/(app)/seriesActions'
+import { AgendaList, CalChip, type CalItem, MonthView } from '@/components/calendar/CalendarViews'
+import type { PlannedRow } from '@/lib/series'
 import { EmptyState } from '@/components/shell/Page'
 import { Avatar } from '@/components/shell/Avatar'
 import type { Person } from '@/components/shell/PeoplePicker'
@@ -58,6 +62,8 @@ export const MeetingsView: React.FC<{
   meId: number
   meetings: MeetingRow[]
   people: Person[]
+  /** Sessions of repeating meetings not created yet; opening one prepares it. */
+  planned?: PlannedRow[]
   projects: MeetingProject[]
   workspaceId: number
 }> = (props) => {
@@ -70,6 +76,12 @@ export const MeetingsView: React.FC<{
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people])
   const projectName = (id: null | number) => projects.find((p) => p.id === id)?.name ?? null
   const range = useTimeRange()
+  const router = useRouter()
+  const prepare = async (p: PlannedRow) => {
+    const result = await prepareOccurrence(p.seriesId, p.at)
+    if (result.error || !result.id) return void toast.error(result.error ?? t('common.error'))
+    router.push(`/meetings/${result.id}`)
+  }
 
   if (!now) return <div aria-busy className="h-96 animate-pulse rounded-2xl border bg-card" />
   const ts = now.getTime()
@@ -82,12 +94,22 @@ export const MeetingsView: React.FC<{
     sub: projectName(m.project),
     title: m.title,
   })
+  const plannedItems: CalItem[] = (props.planned ?? []).map((p) => ({
+    key: `p${p.seriesId}@${p.at}`,
+    kind: 'meeting',
+    onOpen: () => void prepare(p),
+    planned: true,
+    start: p.at,
+    sub: projectName(p.project) ?? t('repeat.series.planned'),
+    title: p.title,
+  }))
   // Upcoming keeps meetings still running; past is everything already over.
   const upcoming = meetings.filter((m) => meetingPhase(m, ts) !== 'done')
   const past = meetings.filter((m) => meetingPhase(m, ts) === 'done')
   const byId = new Map(meetings.map((m) => [`m${m.id}`, m]))
 
   const row = (item: CalItem) => {
+    if (item.planned) return <CalChip full item={item} />
     const m = byId.get(item.key)!
     const done = m.actionItems.filter((a) => a.done).length
     return (
@@ -193,7 +215,7 @@ export const MeetingsView: React.FC<{
       <div className="tb-page" key={view}>
         {view === 'calendar' ? (
           <MonthView
-            items={meetings.map(toItem)}
+            items={[...meetings.map(toItem), ...plannedItems]}
             now={now}
             onDay={(day) => {
               const start = new Date(day)
@@ -205,7 +227,7 @@ export const MeetingsView: React.FC<{
           <AgendaList
             direction={view}
             empty={empty(t(view === 'upcoming' ? 'meetings.empty.upcoming' : 'meetings.empty.past'))}
-            items={(view === 'upcoming' ? upcoming : past).map(toItem)}
+            items={view === 'upcoming' ? [...upcoming.map(toItem), ...plannedItems] : past.map(toItem)}
             now={now}
             render={row}
           />

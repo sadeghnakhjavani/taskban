@@ -145,8 +145,8 @@
   --muted-foreground: oklch(71% 0.025 275deg);
   --accent: oklch(27% 0.06 277deg);
   --accent-foreground: oklch(88% 0.08 277deg);
-  --destructive: oklch(45% 0.16 25deg);
-  --destructive-foreground: oklch(70% 0.19 25deg);
+  --destructive: oklch(70% 0.18 25deg);
+  --destructive-foreground: oklch(74% 0.17 25deg);
   --border: oklch(27% 0.028 275deg);
   --input: oklch(30% 0.03 275deg);
   --ring: oklch(66% 0.18 277deg);
@@ -245,10 +245,13 @@ html[data-theme='light'] {
   scrollbar-color: color-mix(in oklch, var(--muted-foreground) 38%, transparent) transparent;
 }
 
-html,
-body,
-[class*='overflow-'] {
-  scrollbar-width: thin;
+/* In the base layer, so a box that asks for no scrollbar (`[scrollbar-width:none]`) gets none. */
+@layer base {
+  html,
+  body,
+  [class*='overflow-'] {
+    scrollbar-width: thin;
+  }
 }
 
 input,
@@ -355,6 +358,24 @@ body {
   :is([data-slot='table-body'], main tbody, .tb-stagger, ul) > :nth-child(7) { animation-delay: 210ms; }
   :is([data-slot='table-body'], main tbody, .tb-stagger, ul) > :nth-child(n + 8) { animation-delay: 245ms; }
 
+  /* Month grids: the days arrive week by week. */
+  .tb-cells > * {
+    animation: tb-slide 340ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .tb-cells > :nth-child(n + 8) { animation-delay: 45ms; }
+  .tb-cells > :nth-child(n + 15) { animation-delay: 90ms; }
+  .tb-cells > :nth-child(n + 22) { animation-delay: 135ms; }
+  .tb-cells > :nth-child(n + 29) { animation-delay: 180ms; }
+  .tb-cells > :nth-child(n + 36) { animation-delay: 225ms; }
+
+  /* Rows and marks that place themselves (Gantt) only fade, so their position is left alone. */
+  .tb-fade {
+    animation: tb-fade 340ms ease-out backwards;
+  }
+  .tb-fade-late {
+    animation: tb-fade 400ms ease-out 600ms backwards;
+  }
+
   /* Bars and rings fill from their start. */
   [role='progressbar'] > :not(svg),
   .tb-grow-x {
@@ -372,6 +393,17 @@ body {
   [role='progressbar'] circle[stroke-dasharray],
   .tb-draw {
     animation: tb-draw 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 150ms backwards;
+  }
+
+  .tb-overdue.tb-grow-x {
+    animation:
+      tb-grow-x 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms backwards,
+      tb-overdue 2.4s ease-in-out 820ms infinite;
+  }
+  .tb-overdue.tb-fade {
+    animation:
+      tb-fade 340ms ease-out backwards,
+      tb-overdue 2.4s ease-in-out 340ms infinite;
   }
 
   /* Cards you can open lift towards the pointer. */
@@ -441,4 +473,43 @@ body {
   100% {
     transform: scale(1);
   }
+}
+
+/* Notes (Keep-style): a note's background comes from --kl / --kd (light / dark), set per note. */
+.keep-note {
+  background-color: var(--kl, var(--card));
+  border-color: var(--kl, var(--border));
+  color: #202124;
+}
+.keep-note:not([style*='--kl']) {
+  color: var(--card-foreground);
+}
+[data-theme='dark'] .keep-note {
+  background-color: var(--kd, var(--background));
+  border-color: var(--kd, #5f6368);
+  color: #e8eaed;
+}
+.keep-swatch {
+  background-color: var(--kl);
+}
+[data-theme='dark'] .keep-swatch {
+  background-color: var(--kd);
+}
+
+/* Mind map editor (simple-mind-map). The library styles its edit boxes inline, hence !important. */
+.mindmap-editor[dir='rtl'] :is(.smm-richtext-node-edit-wrap, .smm-node-edit-wrap, .associative-line-text-edit-warp),
+.mindmap-editor[dir='rtl'] .smm-richtext-node-edit-wrap :is(.ql-editor, p) {
+  direction: rtl;
+  text-align: right !important;
+}
+/* Each paragraph follows its own script, so a Latin title still reads left to right. */
+.mindmap-editor :is(.smm-richtext-node-edit-wrap, .smm-richtext-node-wrap) p {
+  unicode-bidi: plaintext;
+}
+.mindmap-editor .associative-line-text-edit-warp {
+  background: var(--popover) !important;
+  color: var(--popover-foreground) !important;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.35) !important;
 }

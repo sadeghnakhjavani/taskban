@@ -4,6 +4,7 @@ import { Check, Minus, Plus } from 'lucide-react'
 import React, { useMemo, useState } from 'react'
 
 import { MonthGrid, type MonthRef } from '@/components/board/MonthGrid'
+import { NumberInput } from '@/components/ui/number-input'
 import { localizeDigits } from '@/lib/i18n/digits'
 import type { MessageKey } from '@/lib/i18n/messages'
 import {
@@ -244,14 +245,11 @@ export const RepeatPanel: React.FC<{
             </button>
             {ends === 'count' && (
               <span className="flex items-center gap-1.5 text-sm">
-                <input
-                  className="h-9 w-16 rounded-full border bg-background px-3 text-center tabular-nums"
-                  dir="ltr"
-                  inputMode="numeric"
+                <NumberInput
+                  className="h-9 w-16 rounded-full text-center tabular-nums"
                   max={999}
                   min={1}
-                  onChange={(e) => set({ count: Math.max(1, Math.min(999, Number(e.target.value) || 1)) })}
-                  type="number"
+                  onValueChange={(count) => set({ count })}
                   value={draft.count ?? 10}
                 />
                 {t('repeat.times')}

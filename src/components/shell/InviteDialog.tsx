@@ -9,13 +9,14 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NativeSelect } from '@/components/ui/native-select'
 import { toAsciiDigits } from '@/lib/i18n/digits'
 import { useI18n } from '@/providers/I18n'
 
 const ROLES = ['project_member', 'admin'] as const
 
 const selectClass =
-  'h-11 w-full cursor-pointer rounded-xl border border-input bg-background px-3 text-sm shadow-xs transition-shadow'
+  'h-11 rounded-xl shadow-xs transition-shadow'
 
 /**
  * Invite by mobile into one of the projects the caller administers (`POST /api/invitations/send`).
@@ -98,7 +99,7 @@ export const InviteDialog: React.FC<{
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1.4fr_1fr]">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="invite-project">{t('invite.project')}</Label>
-                <select
+                <NativeSelect
                   className={selectClass}
                   id="invite-project"
                   onChange={(e) => setProjectId(e.target.value)}
@@ -109,11 +110,11 @@ export const InviteDialog: React.FC<{
                       {p.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="invite-role">{t('invite.role')}</Label>
-                <select
+                <NativeSelect
                   className={selectClass}
                   id="invite-role"
                   onChange={(e) => setRole(e.target.value as (typeof ROLES)[number])}
@@ -124,7 +125,7 @@ export const InviteDialog: React.FC<{
                       {t(`invite.role.${r}`)}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
             </div>
             {error && (

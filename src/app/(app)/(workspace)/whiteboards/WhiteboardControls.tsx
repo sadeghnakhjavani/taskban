@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NativeSelect } from '@/components/ui/native-select'
 import { WhiteboardLinkDialog } from '@/components/whiteboard/WhiteboardLinkDialog'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
@@ -53,8 +54,8 @@ export const NewWhiteboard: React.FC<{ projects: Array<{ id: number; name: strin
             {projects.length > 0 && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="wb-project">{t('whiteboard.project')}</Label>
-                <select
-                  className="h-10 cursor-pointer rounded-lg border border-input bg-background px-3 text-sm"
+                <NativeSelect
+                  className="h-10"
                   id="wb-project"
                   onChange={(e) => setProject(e.target.value)}
                   value={project}
@@ -65,7 +66,7 @@ export const NewWhiteboard: React.FC<{ projects: Array<{ id: number; name: strin
                       {p.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
             )}
             <Button className="h-11" disabled={pending || !title.trim()} type="submit">

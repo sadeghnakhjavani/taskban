@@ -5,6 +5,8 @@ import React from 'react'
 import type { ConnectionInput } from '@/app/(app)/mcpActions'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
+import { NumberInput } from '@/components/ui/number-input'
 import {
   MCP_ACTIONS,
   MCP_RESOURCES,
@@ -74,13 +76,10 @@ export const ConnectionForm: React.FC<{
   const limitInput = (key: keyof McpLimits, label: string) => (
     <label className="flex flex-col gap-1 text-sm">
       <span className="text-muted-foreground">{label}</span>
-      <Input
-        dir="ltr"
-        inputMode="numeric"
+      <NumberInput
         max={caps[key]}
         min={1}
-        onChange={(e) => set({ limits: { ...value.limits, [key]: Math.max(1, Math.min(caps[key], Number(e.target.value) || 1)) } })}
-        type="number"
+        onValueChange={(n) => set({ limits: { ...value.limits, [key]: n } })}
         value={value.limits[key]}
       />
     </label>
@@ -187,8 +186,8 @@ export const ConnectionForm: React.FC<{
       </Field>
 
       <Field label={t('mcp.expiry')}>
-        <select
-          className="h-9 w-full cursor-pointer rounded-lg border border-input bg-background px-2 text-sm sm:w-56"
+        <NativeSelect
+          wrapperClassName="w-full sm:w-56"
           onChange={(e) => {
             const v = e.target.value
             set({ expiresInDays: v === 'keep' ? undefined : v === 'never' ? null : Number(v) })
@@ -202,7 +201,7 @@ export const ConnectionForm: React.FC<{
             </option>
           ))}
           <option value="never">{t('mcp.expiry.never')}</option>
-        </select>
+        </NativeSelect>
       </Field>
     </div>
   )

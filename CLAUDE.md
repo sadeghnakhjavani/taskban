@@ -3,6 +3,11 @@
 This project uses the Payload CMS skill at `.claude/skills/payload/`.
 Start with `.claude/skills/payload/SKILL.md` for a quick reference, then see `.claude/skills/payload/reference/` for detailed docs.
 
+## UI rules
+
+- Dropdown (select) arrows must have padding between the arrow and the edge of the box. Use `NativeSelect` (`src/components/ui/native-select.tsx`), never a bare `<select>`.
+- The Farsi panel must show Farsi digits (۰۱۲۳۴۵۶۷۸۹), including values inside inputs. For number fields use `NumberInput` (`src/components/ui/number-input.tsx`), not `type="number"`; for other text use `localizeDigits` / `toAsciiDigits` (`src/lib/i18n/digits.ts`).
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

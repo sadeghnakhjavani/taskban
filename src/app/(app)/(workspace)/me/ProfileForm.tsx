@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, ImageUp, Loader2, X } from 'lucide-react'
+import { ImageUp, Loader2, X } from 'lucide-react'
 import { jalaaliMonthLength, toGregorian, toJalaali } from 'jalaali-js'
 import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
@@ -12,6 +12,7 @@ import { Avatar } from '@/components/shell/Avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/providers/I18n'
 
 type Parts = { d: string; m: string; y: string }
@@ -211,25 +212,20 @@ export const ProfileForm: React.FC<{ profile: Profile; thisYear: number }> = ({
           <legend className="mb-2 text-sm font-medium">{t('me.birthDate')}</legend>
           <div className="grid grid-cols-3 gap-2">
             {(['d', 'm', 'y'] as const).map((part) => (
-              <div className="relative" key={part}>
-                <select
-                  aria-label={t(`me.birthDate.${part}`)}
-                  className="h-11 w-full cursor-pointer appearance-none rounded-xl border bg-background ps-3 pe-9 text-sm"
-                  onChange={(e) => setBirth((b) => ({ ...b, [part]: e.target.value }))}
-                  value={birth[part]}
-                >
-                  <option value="">{t(`me.birthDate.${part}`)}</option>
-                  {options[part].map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  aria-hidden
-                  className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                />
-              </div>
+              <NativeSelect
+                aria-label={t(`me.birthDate.${part}`)}
+                className="h-11 rounded-xl"
+                key={part}
+                onChange={(e) => setBirth((b) => ({ ...b, [part]: e.target.value }))}
+                value={birth[part]}
+              >
+                <option value="">{t(`me.birthDate.${part}`)}</option>
+                {options[part].map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </NativeSelect>
             ))}
           </div>
         </fieldset>

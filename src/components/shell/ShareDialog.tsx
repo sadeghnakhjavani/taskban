@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { setShares, type ShareInvite, type SharePermission, type ShareRow } from '@/app/(app)/shareActions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { NativeSelect } from '@/components/ui/native-select'
 import { normalizeIranMobile } from '@/lib/mobile/normalize'
 import type { Colleague } from '@/lib/workspace'
 import { useI18n } from '@/providers/I18n'
@@ -23,16 +24,15 @@ const localMobile = (m: string) => m.replace(/^\+98/, '0')
 const PermissionSelect: React.FC<{ onChange: (c: Choice) => void; value: Choice; withNone?: boolean }> = ({ onChange, value, withNone = true }) => { // eslint-disable-line no-unused-vars
   const { t } = useI18n()
   return (
-    <select
+    <NativeSelect
       aria-label={t('share.permission')}
-      className="h-9 cursor-pointer rounded-lg border border-input bg-background px-2 text-sm"
       onChange={(e) => onChange(e.target.value as Choice)}
       value={value}
     >
       {withNone && <option value="none">{t('share.none')}</option>}
       <option value="view">{t('share.view')}</option>
       <option value="edit">{t('share.edit')}</option>
-    </select>
+    </NativeSelect>
   )
 }
 

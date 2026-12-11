@@ -87,7 +87,8 @@
     "sonner": "^1.7.2",
     "stripe": "18.5.0",
     "tailwind-merge": "^3.4.0",
-    "ws": "^8.23.1"
+    "ws": "^8.23.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",

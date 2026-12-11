@@ -4,6 +4,9 @@ import { z } from 'zod'
 import { relId, sameId } from '@/access/taskban/roles'
 
 import type { McpCaller } from './auth'
+import { parseDrawing } from '@/lib/drawing'
+
+import { drawingToPng } from './drawingImage'
 import { lexicalToText, textToLexical } from './lexical'
 import type { CallKind } from './limits'
 import { can, type McpAction, type McpResource } from './permissions'
@@ -30,7 +33,7 @@ export type ToolDef = {
   name: string
   /** Null: always available (context only). */
   resource: McpResource | null
-  run: (args: Doc, ctx: ToolContext) => Promise<{ result: unknown; target?: string }>
+  run: (args: Doc, ctx: ToolContext) => Promise<{ images?: { data: string; mimeType: string }[]; result: unknown; target?: string }>
   title: string
 }
 
@@ -465,6 +468,7 @@ const taskTools: ToolDef[] = [
 
 const noteOut = (n: Doc, full = false) => ({
   archived: Boolean(n.archived),
+  handwritten: Boolean(parseDrawing(n.drawing)),
   id: n.id,
   mine: undefined as boolean | undefined,
   pinned: Boolean(n.pinned),
@@ -513,7 +517,8 @@ const noteTools: ToolDef[] = [
   },
   {
     action: 'read',
-    description: 'One note in full.',
+    description:
+      'One note in full. A handwritten note (handwritten: true) is also returned as an image of the page, since its text content is empty.',
     input: { id },
     kind: 'read',
     name: 'get_note',
@@ -521,7 +526,9 @@ const noteTools: ToolDef[] = [
     run: async (args, ctx) => {
       const n = await readOne(ctx, 'notes', args.id)
       if (n.trashedAt) throw new ToolError(`Note ${args.id} is in the trash.`)
-      return { result: { ...noteOut(n, true), mine: sameId(n.owner, ctx.caller.user.id) }, target: `notes:${n.id}` }
+      const drawing = parseDrawing(n.drawing)
+      const images = drawing ? [{ data: (await drawingToPng(drawing)).toString('base64'), mimeType: 'image/png' }] : undefined
+      return { images, result: { ...noteOut(n, true), mine: sameId(n.owner, ctx.caller.user.id) }, target: `notes:${n.id}` }
     },
     title: 'Get note',
   },
@@ -642,7 +649,7 @@ const meetingTools: ToolDef[] = [
     run: async (args, ctx) => {
       const ws = args.workspaceId ? [await ctx.scope.workspace(args.workspaceId)] : await ctx.scope.workspaces()
       if (!ws.length) return { result: paged({ docs: [], totalDocs: 0 }, []) }
-      const and: Where[] = [{ workspace: { in: ws.map((w) => w.id) } }]
+      const and: Where[] = [{ workspace: { in: ws.map((w) => w.id) } }, { trashedAt: { exists: false } }]
       if (args.projectId) and.push({ project: { equals: (await ctx.scope.project(args.projectId)).id } })
       if (args.from) and.push({ start: { greater_than_equal: iso(args.from) } })
       if (args.to) and.push({ start: { less_than_equal: iso(args.to) } })
@@ -760,7 +767,14 @@ const meetingTools: ToolDef[] = [
     run: async (args, ctx) => {
       const current = await readOne(ctx, 'meetings', args.id)
       await ctx.scope.workspace(relId(current.workspace))
-      await ctx.payload.delete({ collection: 'meetings', id: args.id, ...asUser(ctx) })
+      // To the trash, where the creator or the workspace owner can restore it for 30 days.
+      await ctx.payload.update({
+        collection: 'meetings',
+        data: { trashedAt: new Date().toISOString() },
+        depth: 0,
+        id: args.id,
+        ...asUser(ctx),
+      })
       return { result: { deleted: true, id: args.id }, target: `meetings:${args.id}` }
     },
     title: 'Delete meeting',

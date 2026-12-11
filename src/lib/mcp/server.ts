@@ -72,12 +72,17 @@ const buildServer = async (caller: McpCaller, req: PayloadRequest) => {
         if (!verdict.ok) return { content: [{ text: verdict.message, type: 'text' as const }], isError: true }
         const started = Date.now()
         try {
-          const { result, target } = await tool.run(args, ctx)
+          const { images, result, target } = await tool.run(args, ctx)
           await logCall(req.payload, caller, { durationMs: Date.now() - started, kind: tool.kind, ok: true, target, tool: tool.name })
           let text = JSON.stringify(result)
           if (text.length > MAX_RESULT_CHARS)
             text = `${text.slice(0, MAX_RESULT_CHARS)}… [truncated: narrow the search or use a smaller limit]`
-          return { content: [{ text, type: 'text' as const }] }
+          return {
+            content: [
+              { text, type: 'text' as const },
+              ...(images ?? []).map((i) => ({ data: i.data, mimeType: i.mimeType, type: 'image' as const })),
+            ],
+          }
         } catch (error) {
           const message = errorText(error)
           const status = (error as { status?: number })?.status ?? 500

@@ -16,6 +16,7 @@ export { ProjectReminders } from './ProjectReminders'
 export { Meetings } from './Meetings'
 export { Series } from './Series'
 export { Whiteboards, WhiteboardFiles } from './Whiteboards'
+export { McpCalls, McpConnections, McpOAuthClients, McpOAuthTokens } from './Mcp'
 
 import { Activities } from './Activities'
 import { ProjectReminders } from './ProjectReminders'
@@ -26,6 +27,7 @@ import { Meetings } from './Meetings'
 import { Invitations } from './Invitations'
 import { Users } from './Users'
 import { Workspaces } from './Workspaces'
+import { McpCalls, McpConnections, McpOAuthClients, McpOAuthTokens } from './Mcp'
 import { Mindmaps } from './Mindmaps'
 import { Notes } from './Notes'
 import { NoteLabels } from './NoteLabels'
@@ -56,4 +58,8 @@ export const taskbanCollections = [
   Series,
   Whiteboards,
   WhiteboardFiles,
+  McpConnections,
+  McpOAuthClients,
+  McpOAuthTokens,
+  McpCalls,
 ]

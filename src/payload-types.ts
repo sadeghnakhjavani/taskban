@@ -97,6 +97,10 @@ export interface Config {
     series: Series;
     whiteboards: Whiteboard;
     'whiteboard-files': WhiteboardFile;
+    'mcp-connections': McpConnection;
+    'mcp-oauth-clients': McpOauthClient;
+    'mcp-oauth-tokens': McpOauthToken;
+    'mcp-calls': McpCall;
     forms: Form;
     'form-submissions': FormSubmission;
     addresses: Address;
@@ -150,6 +154,10 @@ export interface Config {
     series: SeriesSelect<false> | SeriesSelect<true>;
     whiteboards: WhiteboardsSelect<false> | WhiteboardsSelect<true>;
     'whiteboard-files': WhiteboardFilesSelect<false> | WhiteboardFilesSelect<true>;
+    'mcp-connections': McpConnectionsSelect<false> | McpConnectionsSelect<true>;
+    'mcp-oauth-clients': McpOauthClientsSelect<false> | McpOauthClientsSelect<true>;
+    'mcp-oauth-tokens': McpOauthTokensSelect<false> | McpOauthTokensSelect<true>;
+    'mcp-calls': McpCallsSelect<false> | McpCallsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
     addresses: AddressesSelect<false> | AddressesSelect<true>;
@@ -1704,6 +1712,97 @@ export interface WhiteboardFile {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcp-connections".
+ */
+export interface McpConnection {
+  id: number;
+  owner: number | User;
+  name: string;
+  enabled?: boolean | null;
+  permissions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  allWorkspaces?: boolean | null;
+  workspaces?: (number | Workspace)[] | null;
+  limits?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  expiresAt?: string | null;
+  apiKeyHash?: string | null;
+  apiKeyHint?: string | null;
+  lastUsedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcp-oauth-clients".
+ */
+export interface McpOauthClient {
+  id: number;
+  clientId: string;
+  name?: string | null;
+  redirectUris:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcp-oauth-tokens".
+ */
+export interface McpOauthToken {
+  id: number;
+  kind: 'code' | 'access' | 'refresh';
+  tokenHash: string;
+  grantId: string;
+  client: number | McpOauthClient;
+  connection: number | McpConnection;
+  redirectUri?: string | null;
+  codeChallenge?: string | null;
+  expiresAt: string;
+  consumedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcp-calls".
+ */
+export interface McpCall {
+  id: number;
+  connection: number | McpConnection;
+  user: number | User;
+  tool: string;
+  kind: 'read' | 'write' | 'delete';
+  target?: string | null;
+  ok?: boolean | null;
+  error?: string | null;
+  durationMs?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "form-submissions".
  */
 export interface FormSubmission {
@@ -1838,6 +1937,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'whiteboard-files';
         value: number | WhiteboardFile;
+      } | null)
+    | ({
+        relationTo: 'mcp-connections';
+        value: number | McpConnection;
+      } | null)
+    | ({
+        relationTo: 'mcp-oauth-clients';
+        value: number | McpOauthClient;
+      } | null)
+    | ({
+        relationTo: 'mcp-oauth-tokens';
+        value: number | McpOauthToken;
+      } | null)
+    | ({
+        relationTo: 'mcp-calls';
+        value: number | McpCall;
       } | null)
     | ({
         relationTo: 'forms';
@@ -2607,6 +2722,69 @@ export interface WhiteboardFilesSelect<T extends boolean = true> {
   fileId?: T;
   mimeType?: T;
   dataURL?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcp-connections_select".
+ */
+export interface McpConnectionsSelect<T extends boolean = true> {
+  owner?: T;
+  name?: T;
+  enabled?: T;
+  permissions?: T;
+  allWorkspaces?: T;
+  workspaces?: T;
+  limits?: T;
+  expiresAt?: T;
+  apiKeyHash?: T;
+  apiKeyHint?: T;
+  lastUsedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcp-oauth-clients_select".
+ */
+export interface McpOauthClientsSelect<T extends boolean = true> {
+  clientId?: T;
+  name?: T;
+  redirectUris?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcp-oauth-tokens_select".
+ */
+export interface McpOauthTokensSelect<T extends boolean = true> {
+  kind?: T;
+  tokenHash?: T;
+  grantId?: T;
+  client?: T;
+  connection?: T;
+  redirectUri?: T;
+  codeChallenge?: T;
+  expiresAt?: T;
+  consumedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mcp-calls_select".
+ */
+export interface McpCallsSelect<T extends boolean = true> {
+  connection?: T;
+  user?: T;
+  tool?: T;
+  kind?: T;
+  target?: T;
+  ok?: T;
+  error?: T;
+  durationMs?: T;
   updatedAt?: T;
   createdAt?: T;
 }

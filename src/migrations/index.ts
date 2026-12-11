@@ -13,6 +13,7 @@ import * as migration_20261210_185724_recurrence from './20261210_185724_recurre
 import * as migration_20261210_192008_whiteboards from './20261210_192008_whiteboards';
 import * as migration_20261210_193931_note_drawing from './20261210_193931_note_drawing';
 import * as migration_20261210_213431_whiteboard_color from './20261210_213431_whiteboard_color';
+import * as migration_20261211_131629_mcp from './20261211_131629_mcp';
 
 export const migrations = [
   {
@@ -88,6 +89,11 @@ export const migrations = [
   {
     up: migration_20261210_213431_whiteboard_color.up,
     down: migration_20261210_213431_whiteboard_color.down,
-    name: '20261210_213431_whiteboard_color'
+    name: '20261210_213431_whiteboard_color',
+  },
+  {
+    up: migration_20261211_131629_mcp.up,
+    down: migration_20261211_131629_mcp.down,
+    name: '20261211_131629_mcp'
   },
 ];

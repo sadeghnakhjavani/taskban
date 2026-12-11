@@ -37,6 +37,13 @@ const nextConfig: NextConfig = {
   ...(process.env.NEXT_OUTPUT === 'standalone' ? { output: 'standalone' as const } : {}),
   reactStrictMode: true,
   redirects,
+  // OAuth discovery for MCP clients (RFC 9728, RFC 8414): served by `src/lib/mcp/endpoints.ts`.
+  rewrites: async () => [
+    { destination: '/api/oauth/protected-resource', source: '/.well-known/oauth-protected-resource/:path*' },
+    { destination: '/api/oauth/protected-resource', source: '/.well-known/oauth-protected-resource' },
+    { destination: '/api/oauth/metadata', source: '/.well-known/oauth-authorization-server/:path*' },
+    { destination: '/api/oauth/metadata', source: '/.well-known/oauth-authorization-server' },
+  ],
   webpack: (webpackConfig) => {
     webpackConfig.resolve.extensionAlias = {
       '.cjs': ['.cts', '.cjs'],

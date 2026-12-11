@@ -278,7 +278,16 @@ export default async function MePage() {
               </span>
               <ArrowUpRight aria-hidden className="size-4 text-muted-foreground rtl:-scale-x-100" />
             </Link>
-            <ComingSoon badge={soon} hint={t('me.mcp.hint')} icon={Bot} title={t('me.mcp')} />
+            <Link className="group flex items-center gap-3 p-5 hover:bg-muted/50 sm:px-6" href="/me/mcp">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-500">
+                <Bot aria-hidden className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold">{t('me.mcp')}</span>
+                <span className="block text-sm leading-6 text-muted-foreground">{t('me.mcp.hint')}</span>
+              </span>
+              <ArrowUpRight aria-hidden className="size-4 text-muted-foreground rtl:-scale-x-100" />
+            </Link>
           </Section>
 
           <Section id="danger" title={t('me.nav.danger')}>

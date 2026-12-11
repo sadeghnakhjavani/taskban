@@ -24,6 +24,7 @@ import { Footer } from '@/globals/Footer'
 import { Header } from '@/globals/Header'
 import { AppSettings } from '@/globals/AppSettings'
 import { authEndpoints } from '@/endpoints/auth'
+import { mcpEndpoints } from '@/lib/mcp/endpoints'
 import { plugins } from './plugins'
 
 const filename = fileURLToPath(import.meta.url)
@@ -92,7 +93,7 @@ export default buildConfig({
     },
   }),
   //email: nodemailerAdapter(),
-  endpoints: authEndpoints,
+  endpoints: [...authEndpoints, ...mcpEndpoints],
   globals: [Header, Footer, AppSettings],
   plugins,
   secret: process.env.PAYLOAD_SECRET || '',

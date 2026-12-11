@@ -649,7 +649,7 @@ const meetingTools: ToolDef[] = [
     run: async (args, ctx) => {
       const ws = args.workspaceId ? [await ctx.scope.workspace(args.workspaceId)] : await ctx.scope.workspaces()
       if (!ws.length) return { result: paged({ docs: [], totalDocs: 0 }, []) }
-      const and: Where[] = [{ workspace: { in: ws.map((w) => w.id) } }]
+      const and: Where[] = [{ workspace: { in: ws.map((w) => w.id) } }, { trashedAt: { exists: false } }]
       if (args.projectId) and.push({ project: { equals: (await ctx.scope.project(args.projectId)).id } })
       if (args.from) and.push({ start: { greater_than_equal: iso(args.from) } })
       if (args.to) and.push({ start: { less_than_equal: iso(args.to) } })
@@ -767,7 +767,14 @@ const meetingTools: ToolDef[] = [
     run: async (args, ctx) => {
       const current = await readOne(ctx, 'meetings', args.id)
       await ctx.scope.workspace(relId(current.workspace))
-      await ctx.payload.delete({ collection: 'meetings', id: args.id, ...asUser(ctx) })
+      // To the trash, where the creator or the workspace owner can restore it for 30 days.
+      await ctx.payload.update({
+        collection: 'meetings',
+        data: { trashedAt: new Date().toISOString() },
+        depth: 0,
+        id: args.id,
+        ...asUser(ctx),
+      })
       return { result: { deleted: true, id: args.id }, target: `meetings:${args.id}` }
     },
     title: 'Delete meeting',

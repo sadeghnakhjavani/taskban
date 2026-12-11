@@ -14,6 +14,9 @@ import * as migration_20261210_192008_whiteboards from './20261210_192008_whiteb
 import * as migration_20261210_193931_note_drawing from './20261210_193931_note_drawing';
 import * as migration_20261210_213431_whiteboard_color from './20261210_213431_whiteboard_color';
 import * as migration_20261211_131629_mcp from './20261211_131629_mcp';
+import * as migration_20261211_201334_personal_trash_calendar_prefs from './20261211_201334_personal_trash_calendar_prefs';
+import * as migration_20261211_201945_mindmap_share_token from './20261211_201945_mindmap_share_token';
+import * as migration_20261211_205029_meetings_trash from './20261211_205029_meetings_trash';
 
 export const migrations = [
   {
@@ -94,6 +97,21 @@ export const migrations = [
   {
     up: migration_20261211_131629_mcp.up,
     down: migration_20261211_131629_mcp.down,
-    name: '20261211_131629_mcp'
+    name: '20261211_131629_mcp',
+  },
+  {
+    up: migration_20261211_201334_personal_trash_calendar_prefs.up,
+    down: migration_20261211_201334_personal_trash_calendar_prefs.down,
+    name: '20261211_201334_personal_trash_calendar_prefs',
+  },
+  {
+    up: migration_20261211_201945_mindmap_share_token.up,
+    down: migration_20261211_201945_mindmap_share_token.down,
+    name: '20261211_201945_mindmap_share_token',
+  },
+  {
+    up: migration_20261211_205029_meetings_trash.up,
+    down: migration_20261211_205029_meetings_trash.down,
+    name: '20261211_205029_meetings_trash'
   },
 ];

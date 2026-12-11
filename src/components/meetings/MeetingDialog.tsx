@@ -13,7 +13,13 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   makeMeetingRecurring,
   seriesInfo,
@@ -29,19 +35,36 @@ import { useI18n } from '@/providers/I18n'
 /** Meeting lengths offered, in minutes. */
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180]
 
-export type MeetingProject = { avatarUrl?: null | string; color?: null | string; id: number; name: string }
+export type MeetingProject = {
+  avatarUrl?: null | string
+  color?: null | string
+  id: number
+  name: string
+}
 /** A workspace a meeting can be moved to, with its people and the user's projects there. */
-export type MeetingWorkspace = { id: number; name: string; people: Person[]; projects: MeetingProject[] }
+export type MeetingWorkspace = {
+  id: number
+  name: string
+  people: Person[]
+  projects: MeetingProject[]
+}
 
 /** Sends a meeting change to the API; throws the server's message. */
-export const saveMeeting = async (id: null | number, data: unknown, method = id ? 'PATCH' : 'POST') => {
+export const saveMeeting = async (
+  id: null | number,
+  data: unknown,
+  method = id ? 'PATCH' : 'POST',
+) => {
   const res = await fetch(`/api/meetings${id ? `/${id}` : ''}`, {
     body: data ? JSON.stringify(data) : undefined,
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     method,
   })
-  const answer = (await res.json().catch(() => ({}))) as { doc?: { id: number }; errors?: { message?: string }[] }
+  const answer = (await res.json().catch(() => ({}))) as {
+    doc?: { id: number }
+    errors?: { message?: string }[]
+  }
   if (!res.ok) throw new Error(answer.errors?.[0]?.message || 'error')
   return answer.doc
 }
@@ -61,7 +84,17 @@ export const MeetingDialog: React.FC<{
   workspaceId: number
   /** Offers moving the meeting between these (for those who may delete it) and links its page. */
   workspaces?: MeetingWorkspace[]
-}> = ({ canDelete, initialStart, meId, meeting, onClose, onDeleted, workspaceId, workspaces, ...own }) => {
+}> = ({
+  canDelete,
+  initialStart,
+  meId,
+  meeting,
+  onClose,
+  onDeleted,
+  workspaceId,
+  workspaces,
+  ...own
+}) => {
   const { dir, locale, t } = useI18n()
   const router = useRouter()
   const firstStart = () => {
@@ -74,11 +107,15 @@ export const MeetingDialog: React.FC<{
   const [title, setTitle] = useState(meeting?.title ?? '')
   const [start, setStart] = useState(meeting?.start ?? firstStart)
   const [duration, setDuration] = useState(() =>
-    meeting?.end ? Math.max(15, Math.round((Date.parse(meeting.end) - Date.parse(meeting.start)) / 60000)) : 60,
+    meeting?.end
+      ? Math.max(15, Math.round((Date.parse(meeting.end) - Date.parse(meeting.start)) / 60000))
+      : 60,
   )
   const [location, setLocation] = useState(meeting?.location ?? '')
   const [project, setProject] = useState<null | number>(meeting?.project ?? null)
-  const [attendees, setAttendees] = useState<number[]>(meeting?.attendees.map((a) => a.user) ?? [meId])
+  const [attendees, setAttendees] = useState<number[]>(
+    meeting?.attendees.map((a) => a.user) ?? [meId],
+  )
   const [pending, setPending] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [workspace, setWorkspace] = useState(workspaceId)
@@ -111,26 +148,46 @@ export const MeetingDialog: React.FC<{
     setWorkspace(id)
     // The project belongs to a workspace; going back restores it.
     setProject(id === workspaceId ? (meeting?.project ?? null) : null)
-    const from = id === workspaceId ? (meeting?.attendees.map((a) => a.user) ?? attendees) : attendees
+    const from =
+      id === workspaceId ? (meeting?.attendees.map((a) => a.user) ?? attendees) : attendees
     setAttendees(from.filter((user) => ids.has(user)))
   }
 
   const durationLabel = (n: number) => {
     const h = Math.floor(n / 60)
     const m = n % 60
-    return [h ? t('meetings.duration.hour', { n: h }) : '', m ? t('meetings.duration.min', { n: m }) : '']
+    return [
+      h ? t('meetings.duration.hour', { n: h }) : '',
+      m ? t('meetings.duration.min', { n: m }) : '',
+    ]
       .filter(Boolean)
       .join(' ')
   }
-  const durations = DURATIONS.includes(duration) ? DURATIONS : [...DURATIONS, duration].sort((a, b) => a - b)
+  const durations = DURATIONS.includes(duration)
+    ? DURATIONS
+    : [...DURATIONS, duration].sort((a, b) => a - b)
 
   const submit = async (e: React.FormEvent | null, scope?: 'all' | 'this') => {
     e?.preventDefault()
     if (!title.trim() || pending) return
     const ruleChanged = !sameRule(rule, savedRule)
     // This meeting's own fields changed: for this one only, or this and the following?
-    const before = meeting && [meeting.title, meeting.start, meeting.end, meeting.location, meeting.project, meeting.attendees.map((a) => a.user)]
-    const after = [title.trim(), start, new Date(Date.parse(start) + duration * 60000).toISOString(), location.trim(), project, attendees]
+    const before = meeting && [
+      meeting.title,
+      meeting.start,
+      meeting.end,
+      meeting.location,
+      meeting.project,
+      meeting.attendees.map((a) => a.user),
+    ]
+    const after = [
+      title.trim(),
+      start,
+      new Date(Date.parse(start) + duration * 60000).toISOString(),
+      location.trim(),
+      project,
+      attendees,
+    ]
     const templateChanged = !!series?.active && JSON.stringify(before) !== JSON.stringify(after)
     if (!scope && templateChanged && series?.canManage && !ruleChanged) return setAskScope(true)
     setAskScope(false)
@@ -153,8 +210,10 @@ export const MeetingDialog: React.FC<{
       const id = meeting?.id ?? doc?.id
       if (id) {
         if (series?.active && !rule) check(await stopSeries(series.id))
-        else if (rule && (ruleChanged || !series?.active)) check(await makeMeetingRecurring(id, rule))
-        else if (series?.active && scope === 'all') check(await updateMeetingSeries(series.id, { fromMeetingId: id }))
+        else if (rule && (ruleChanged || !series?.active))
+          check(await makeMeetingRecurring(id, rule))
+        else if (series?.active && scope === 'all')
+          check(await updateMeetingSeries(series.id, { fromMeetingId: id }))
       }
       toast.success(t('meetings.saved'))
       if (!meeting && doc) router.push(`/meetings/${doc.id}`)
@@ -171,8 +230,8 @@ export const MeetingDialog: React.FC<{
     if (!confirming) return setConfirming(true)
     setPending(true)
     try {
-      await saveMeeting(meeting.id, null, 'DELETE')
-      toast.success(t('meetings.deleted'))
+      await saveMeeting(meeting.id, { trashedAt: new Date().toISOString() }, 'PATCH')
+      toast.success(t('list.trash.moved'))
       if (onDeleted) onDeleted()
       else router.push('/meetings')
       router.refresh()
@@ -187,7 +246,9 @@ export const MeetingDialog: React.FC<{
     <Dialog onOpenChange={(open) => !open && !pending && onClose()} open>
       <DialogContent className="rounded-3xl sm:max-w-lg" dir={dir}>
         <DialogHeader>
-          <DialogTitle className="text-start">{t(meeting ? 'meetings.edit' : 'meetings.new')}</DialogTitle>
+          <DialogTitle className="text-start">
+            {t(meeting ? 'meetings.edit' : 'meetings.new')}
+          </DialogTitle>
         </DialogHeader>
         <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
           <div className="flex flex-col gap-2">
@@ -206,7 +267,11 @@ export const MeetingDialog: React.FC<{
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium">{t('meetings.form.workspace')}</span>
               <Select onValueChange={(v) => moveTo(Number(v))} value={String(workspace)}>
-                <SelectTrigger aria-label={t('meetings.form.workspace')} className="mb-0 h-10 rounded-xl" dir={dir}>
+                <SelectTrigger
+                  aria-label={t('meetings.form.workspace')}
+                  className="mb-0 h-10 rounded-xl"
+                  dir={dir}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent dir={dir}>
@@ -218,13 +283,18 @@ export const MeetingDialog: React.FC<{
                 </SelectContent>
               </Select>
               {moved && (
-                <p className="text-xs leading-6 text-muted-foreground">{t('meetings.form.workspace.hint')}</p>
+                <p className="text-xs leading-6 text-muted-foreground">
+                  {t('meetings.form.workspace.hint')}
+                </p>
               )}
             </div>
           )}
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium">{t('meetings.form.project')}</span>
-            <Select onValueChange={(v) => setProject(v === 'none' ? null : Number(v))} value={project ? String(project) : 'none'}>
+            <Select
+              onValueChange={(v) => setProject(v === 'none' ? null : Number(v))}
+              value={project ? String(project) : 'none'}
+            >
               <SelectTrigger className="mb-0 h-10 rounded-xl" dir={dir}>
                 <SelectValue />
               </SelectTrigger>
@@ -245,7 +315,11 @@ export const MeetingDialog: React.FC<{
                 <DuePicker
                   kind="event"
                   onChange={(value) => value && setStart(value)}
-                  repeat={!series?.active || series.canManage ? { onChange: setRule, value: rule } : undefined}
+                  repeat={
+                    !series?.active || series.canManage
+                      ? { onChange: setRule, value: rule }
+                      : undefined
+                  }
                   value={start}
                 />
               </div>
@@ -275,7 +349,10 @@ export const MeetingDialog: React.FC<{
           <div className="flex flex-col gap-2">
             <Label htmlFor="meeting-location">{t('meetings.form.location')}</Label>
             <div className="relative">
-              <MapPin aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <MapPin
+                aria-hidden
+                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
               <Input
                 className="h-11 rounded-xl ps-9"
                 dir={location ? 'auto' : dir}
@@ -317,7 +394,13 @@ export const MeetingDialog: React.FC<{
           )}
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             {meeting && canDelete && (
-              <Button className="me-auto h-11 rounded-xl text-destructive" disabled={pending} onClick={remove} type="button" variant="ghost">
+              <Button
+                className="me-auto h-11 rounded-xl text-destructive"
+                disabled={pending}
+                onClick={remove}
+                type="button"
+                variant="ghost"
+              >
                 <Trash2 aria-hidden className="size-4" />
                 {t(confirming ? 'meetings.deleteConfirm' : 'meetings.delete')}
               </Button>
@@ -325,7 +408,11 @@ export const MeetingDialog: React.FC<{
             <Button className="h-11 rounded-xl" onClick={onClose} type="button" variant="ghost">
               {t('common.cancel')}
             </Button>
-            <Button className="h-11 rounded-xl px-5" disabled={!title.trim() || pending} type="submit">
+            <Button
+              className="h-11 rounded-xl px-5"
+              disabled={!title.trim() || pending}
+              type="submit"
+            >
               {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
               {t('common.save')}
             </Button>

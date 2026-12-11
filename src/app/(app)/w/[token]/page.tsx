@@ -20,7 +20,7 @@ const loadShared = cache(async (token: string) => {
     limit: 1,
     overrideAccess: true,
     select: { color: true, scene: true, title: true },
-    where: { shareToken: { equals: token } },
+    where: { and: [{ shareToken: { equals: token } }, { trashedAt: { exists: false } }] },
   })
   return docs[0] ?? null
 })

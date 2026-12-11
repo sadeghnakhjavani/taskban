@@ -5,9 +5,20 @@ import { useRouter } from 'next/navigation'
 import React, { useMemo, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
-import { setShares, type ShareInvite, type SharePermission, type ShareRow } from '@/app/(app)/shareActions'
+import {
+  setShares,
+  type ShareInvite,
+  type SharePermission,
+  type ShareRow,
+} from '@/app/(app)/shareActions'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { NativeSelect } from '@/components/ui/native-select'
 import { normalizeIranMobile } from '@/lib/mobile/normalize'
 import type { Colleague } from '@/lib/workspace'
@@ -18,10 +29,18 @@ import { Avatar } from './Avatar'
 
 type Choice = 'none' | SharePermission
 
-const toAscii = (v: string) => v.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+const toAscii = (v: string) =>
+  v
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
 const localMobile = (m: string) => m.replace(/^\+98/, '0')
 
-const PermissionSelect: React.FC<{ onChange: (c: Choice) => void; value: Choice; withNone?: boolean }> = ({ onChange, value, withNone = true }) => { // eslint-disable-line no-unused-vars
+const PermissionSelect: React.FC<{
+  onChange: (c: Choice) => void
+  value: Choice
+  withNone?: boolean
+}> = ({ onChange, value, withNone = true }) => {
+  // eslint-disable-line no-unused-vars
   const { t } = useI18n()
   return (
     <NativeSelect
@@ -43,6 +62,8 @@ const PermissionSelect: React.FC<{ onChange: (c: Choice) => void; value: Choice;
  */
 export const ShareButton: React.FC<{
   className?: string
+  /** An icon only (tinted while the item is shared), for table rows. */
+  compact?: boolean
   collection: 'mindmaps' | 'notes' | 'whiteboards'
   colleagues: Colleague[]
   id: number
@@ -52,7 +73,7 @@ export const ShareButton: React.FC<{
   title: string
   /** Own trigger instead of the default "Share" button. */
   trigger?: (open: () => void) => React.ReactNode // eslint-disable-line no-unused-vars
-}> = ({ className, collection, colleagues, id, onSaved, shares, title, trigger }) => {
+}> = ({ className, collection, colleagues, compact, id, onSaved, shares, title, trigger }) => {
   const { digits, dir, t } = useI18n()
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -78,11 +99,16 @@ export const ShareButton: React.FC<{
       ? colleagues.filter(
           (p) =>
             (p.name ?? '').toLocaleLowerCase().includes(q) ||
-            (/^\d+$/.test(qDigits) && (p.mobile.includes(qDigits) || localMobile(p.mobile).includes(qDigits))),
+            (/^\d+$/.test(qDigits) &&
+              (p.mobile.includes(qDigits) || localMobile(p.mobile).includes(qDigits))),
         )
       : colleagues
     // People already shared with come first.
-    return [...list].sort((a, b) => Number(Boolean(choice[b.id] && choice[b.id] !== 'none')) - Number(Boolean(choice[a.id] && choice[a.id] !== 'none')))
+    return [...list].sort(
+      (a, b) =>
+        Number(Boolean(choice[b.id] && choice[b.id] !== 'none')) -
+        Number(Boolean(choice[a.id] && choice[a.id] !== 'none')),
+    )
   }, [colleagues, q, qDigits]) // eslint-disable-line react-hooks/exhaustive-deps
   const known = asMobile ? colleagues.find((p) => p.mobile === asMobile) : undefined
   const canInvite = Boolean(asMobile && !known && !invites.some((i) => i.mobile === asMobile))
@@ -97,7 +123,10 @@ export const ShareButton: React.FC<{
     start(async () => {
       const rows = Object.entries(choice)
         .filter(([, c]) => c !== 'none')
-        .map(([user, permission]) => ({ permission: permission as SharePermission, user: Number(user) }))
+        .map(([user, permission]) => ({
+          permission: permission as SharePermission,
+          user: Number(user),
+        }))
       const result = await setShares(collection, id, rows, invites)
       if (result.error) return void toast.error(result.error)
       toast.success(t('share.saved'))
@@ -119,14 +148,29 @@ export const ShareButton: React.FC<{
         <button
           aria-label={t('share.action')}
           className={cn(
-            'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+            compact &&
+              cn(
+                'grid size-9 min-h-0 place-items-center px-0',
+                count
+                  ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 hover:text-emerald-600 dark:text-emerald-300'
+                  : '',
+              ),
+            'inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
             className,
           )}
           onClick={openDialog}
+          title={
+            compact
+              ? count
+                ? t('share.count', { count: digits(String(count)) })
+                : t('share.action')
+              : undefined
+          }
           type="button"
         >
-          <Users aria-hidden className="size-3.5" />
-          {count ? t('share.count', { count: digits(String(count)) }) : t('share.action')}
+          <Users aria-hidden className={compact ? 'size-4' : 'size-3.5'} />
+          {!compact &&
+            (count ? t('share.count', { count: digits(String(count)) }) : t('share.action'))}
         </button>
       )}
       <Dialog onOpenChange={setOpen} open={open}>
@@ -166,7 +210,9 @@ export const ShareButton: React.FC<{
                   <span className="block font-medium">
                     {t('share.inviteMobile', { mobile: digits(localMobile(asMobile!)) })}
                   </span>
-                  <span className="block text-xs text-muted-foreground">{t('share.inviteHint')}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {t('share.inviteHint')}
+                  </span>
                 </span>
               </button>
             )}
@@ -188,7 +234,13 @@ export const ShareButton: React.FC<{
                   <span className="block text-xs text-muted-foreground">{t('share.invited')}</span>
                 </span>
                 <PermissionSelect
-                  onChange={(c) => setInvites((list) => list.map((i) => (i.mobile === inv.mobile ? { ...i, permission: c as SharePermission } : i)))}
+                  onChange={(c) =>
+                    setInvites((list) =>
+                      list.map((i) =>
+                        i.mobile === inv.mobile ? { ...i, permission: c as SharePermission } : i,
+                      ),
+                    )
+                  }
                   value={inv.permission}
                   withNone={false}
                 />
@@ -203,10 +255,20 @@ export const ShareButton: React.FC<{
               </li>
             ))}
             {shown.map((person) => (
-              <li className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted/60" key={person.id}>
-                <Avatar className="size-8" id={person.id} name={person.name} src={person.avatarUrl} />
+              <li
+                className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted/60"
+                key={person.id}
+              >
+                <Avatar
+                  className="size-8"
+                  id={person.id}
+                  name={person.name}
+                  src={person.avatarUrl}
+                />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{person.name || t('team.noName')}</span>
+                  <span className="block truncate text-sm font-medium">
+                    {person.name || t('team.noName')}
+                  </span>
                   <bdi className="block text-xs text-muted-foreground tabular-nums" dir="ltr">
                     {digits(localMobile(person.mobile))}
                   </bdi>
@@ -219,7 +281,9 @@ export const ShareButton: React.FC<{
             ))}
           </ul>
           {!shown.length && !invites.length && (
-            <p className="text-sm text-muted-foreground">{t(q ? 'share.noMatch' : 'share.noColleagues')}</p>
+            <p className="text-sm text-muted-foreground">
+              {t(q ? 'share.noMatch' : 'share.noColleagues')}
+            </p>
           )}
 
           <div className="flex justify-end gap-2">

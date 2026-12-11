@@ -1,11 +1,11 @@
 'use client'
 
-import { Loader2, Plus, Trash2 } from 'lucide-react'
+import { Loader2, Pencil, Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
-import { createMindmap, deleteMindmap } from '@/app/(app)/shareActions'
+import { createMindmap, renameMindmap } from '@/app/(app)/shareActions'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -32,7 +32,12 @@ export const NewMindmap: React.FC = () => {
 
   return (
     <>
-      <Button className="h-11 rounded-xl" data-shortcut="new" onClick={() => setOpen(true)} type="button">
+      <Button
+        className="h-11 rounded-xl"
+        data-shortcut="new"
+        onClick={() => setOpen(true)}
+        type="button"
+      >
         <Plus aria-hidden className="size-4" />
         {t('mindmaps.new')}
       </Button>
@@ -44,7 +49,13 @@ export const NewMindmap: React.FC = () => {
           <form className="flex flex-col gap-4" onSubmit={submit}>
             <div className="flex flex-col gap-2">
               <Label htmlFor="mindmap-title">{t('mindmaps.titleLabel')}</Label>
-              <Input autoFocus id="mindmap-title" maxLength={120} onChange={(e) => setTitle(e.target.value)} value={title} />
+              <Input
+                autoFocus
+                id="mindmap-title"
+                maxLength={120}
+                onChange={(e) => setTitle(e.target.value)}
+                value={title}
+              />
             </div>
             <Button className="h-11" disabled={pending || !title.trim()} type="submit">
               {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
@@ -57,27 +68,61 @@ export const NewMindmap: React.FC = () => {
   )
 }
 
-export const MindmapActions: React.FC<{ id: number }> = ({ id }) => {
-  const { t } = useI18n()
+/** The pencil of a row: renames the mind map (its owner only). */
+export const RenameMindmap: React.FC<{ id: number; title: string }> = ({ id, title }) => {
+  const { dir, t } = useI18n()
   const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [value, setValue] = useState(title)
   const [pending, start] = useTransition()
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    start(async () => {
+      const result = await renameMindmap(id, value)
+      if (result.error) return void toast.error(result.error)
+      setOpen(false)
+      router.refresh()
+    })
+  }
+
   return (
-    <button
-      aria-label={t('mindmaps.delete')}
-      className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-      disabled={pending}
-      onClick={() => {
-        if (!window.confirm(t('mindmaps.deleteConfirm'))) return
-        start(async () => {
-          const result = await deleteMindmap(id)
-          if (result.error) return void toast.error(result.error)
-          router.refresh()
-        })
-      }}
-      title={t('mindmaps.delete')}
-      type="button"
-    >
-      {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Trash2 aria-hidden className="size-4" />}
-    </button>
+    <>
+      <button
+        aria-label={`${t('mindmaps.rename')}: ${title}`}
+        className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+        onClick={() => {
+          setValue(title)
+          setOpen(true)
+        }}
+        title={t('mindmaps.rename')}
+        type="button"
+      >
+        <Pencil aria-hidden className="size-4" />
+      </button>
+      <Dialog onOpenChange={setOpen} open={open}>
+        <DialogContent dir={dir}>
+          <DialogHeader>
+            <DialogTitle>{t('mindmaps.rename')}</DialogTitle>
+          </DialogHeader>
+          <form className="flex flex-col gap-4" onSubmit={submit}>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`mindmap-rename-${id}`}>{t('mindmaps.titleLabel')}</Label>
+              <Input
+                autoFocus
+                id={`mindmap-rename-${id}`}
+                maxLength={120}
+                onChange={(e) => setValue(e.target.value)}
+                value={value}
+              />
+            </div>
+            <Button className="h-11" disabled={pending || !value.trim()} type="submit">
+              {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
+              {t('common.save')}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

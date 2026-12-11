@@ -25,6 +25,8 @@ export type MeetingRow = {
   series: null | number
   start: string
   title: string
+  /** In the trash since (30 days, then deleted for good). */
+  trashedAt: null | string
   workspace: number
 }
 

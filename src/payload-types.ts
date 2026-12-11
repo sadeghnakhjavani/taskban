@@ -951,6 +951,15 @@ export interface Form {
  */
 export interface User {
   id: number;
+  calendarPrefs?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Canonical format: +989121234567
    */
@@ -1573,6 +1582,7 @@ export interface Mindmap {
     | number
     | boolean
     | null;
+  trashedAt?: string | null;
   shares?:
     | {
         user: number | User;
@@ -1580,6 +1590,7 @@ export interface Mindmap {
         id?: string | null;
       }[]
     | null;
+  shareToken?: string | null;
   version?: number | null;
   updatedAt: string;
   createdAt: string;
@@ -1660,6 +1671,7 @@ export interface Meeting {
       }[]
     | null;
   createdBy?: (number | null) | User;
+  trashedAt?: string | null;
   shareToken?: string | null;
   series?: (number | null) | Series;
   occurrenceAt?: string | null;
@@ -1686,6 +1698,7 @@ export interface Whiteboard {
     | boolean
     | null;
   preview?: string | null;
+  trashedAt?: string | null;
   shares?:
     | {
         user: number | User;
@@ -2302,6 +2315,7 @@ export interface MediaSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  calendarPrefs?: T;
   mobile?: T;
   name?: T;
   email?: T;
@@ -2596,6 +2610,7 @@ export interface MindmapsSelect<T extends boolean = true> {
   project?: T;
   title?: T;
   data?: T;
+  trashedAt?: T;
   shares?:
     | T
     | {
@@ -2603,6 +2618,7 @@ export interface MindmapsSelect<T extends boolean = true> {
         permission?: T;
         id?: T;
       };
+  shareToken?: T;
   version?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -2665,6 +2681,7 @@ export interface MeetingsSelect<T extends boolean = true> {
         id?: T;
       };
   createdBy?: T;
+  trashedAt?: T;
   shareToken?: T;
   series?: T;
   occurrenceAt?: T;
@@ -2702,6 +2719,7 @@ export interface WhiteboardsSelect<T extends boolean = true> {
   color?: T;
   scene?: T;
   preview?: T;
+  trashedAt?: T;
   shares?:
     | T
     | {

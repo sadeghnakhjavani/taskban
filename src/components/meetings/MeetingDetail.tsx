@@ -92,7 +92,17 @@ export const MeetingDetail: React.FC<{
   shareToken: null | string
   tasks: LinkedTask[]
   workspaceName: string
-}> = ({ canDelete, meId, meeting, people, projectMembers, projects, shareToken, tasks, workspaceName }) => {
+}> = ({
+  canDelete,
+  meId,
+  meeting,
+  people,
+  projectMembers,
+  projects,
+  shareToken,
+  tasks,
+  workspaceName,
+}) => {
   const { dir, locale, t } = useI18n()
   const router = useRouter()
   const range = useTimeRange()
@@ -130,7 +140,14 @@ export const MeetingDetail: React.FC<{
   const digits = (n: number) => formatNumber(n, locale)
 
   const strip = (list: MeetingActionItem[]) =>
-    list.map(({ assignee, done, dueDate, id, task, text }) => ({ assignee, done, dueDate, id, task, text }))
+    list.map(({ assignee, done, dueDate, id, task, text }) => ({
+      assignee,
+      done,
+      dueDate,
+      id,
+      task,
+      text,
+    }))
   const form = (list = items) => ({
     actionItems: strip(list),
     agenda: agendaText,
@@ -196,7 +213,10 @@ export const MeetingDetail: React.FC<{
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
-      const answer = (await res.json().catch(() => ({}))) as { doc?: { id: number }; errors?: { message?: string }[] }
+      const answer = (await res.json().catch(() => ({}))) as {
+        doc?: { id: number }
+        errors?: { message?: string }[]
+      }
       if (!res.ok || !answer.doc) throw new Error(answer.errors?.[0]?.message || t('common.error'))
       const next = items.map((it, i) => (i === index ? { ...it, task: answer.doc!.id } : it))
       setItems(next)
@@ -225,13 +245,23 @@ export const MeetingDetail: React.FC<{
   const agenda = (
     <section className={card} key="agenda">
       {heading(ListTodo, t('meetings.agenda'))}
-      <NoteText onChange={setAgendaText} placeholder={t('meetings.agenda.placeholder')} rows={phase === 'upcoming' ? 6 : 3} value={agendaText} />
+      <NoteText
+        onChange={setAgendaText}
+        placeholder={t('meetings.agenda.placeholder')}
+        rows={phase === 'upcoming' ? 6 : 3}
+        value={agendaText}
+      />
     </section>
   )
   const minutes = (
     <section className={cn(card, phase !== 'upcoming' && 'border-emerald-500/30')} key="minutes">
       {heading(FileText, t('meetings.minutes'))}
-      <NoteText onChange={setMinutesText} placeholder={t('meetings.minutes.placeholder')} rows={phase === 'upcoming' ? 3 : 10} value={minutesText} />
+      <NoteText
+        onChange={setMinutesText}
+        placeholder={t('meetings.minutes.placeholder')}
+        rows={phase === 'upcoming' ? 3 : 10}
+        value={minutesText}
+      />
     </section>
   )
   const doneCount = items.filter((i) => i.done).length
@@ -248,8 +278,16 @@ export const MeetingDetail: React.FC<{
         ),
       )}
       {items.length > 0 && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemax={items.length} aria-valuenow={doneCount}>
-          <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${(doneCount / items.length) * 100}%` }} />
+        <div
+          className="h-1.5 overflow-hidden rounded-full bg-muted"
+          role="progressbar"
+          aria-valuemax={items.length}
+          aria-valuenow={doneCount}
+        >
+          <div
+            className="h-full rounded-full bg-emerald-500 transition-[width] duration-500"
+            style={{ width: `${(doneCount / items.length) * 100}%` }}
+          />
         </div>
       )}
       <ul className="flex flex-col gap-1.5">
@@ -257,13 +295,24 @@ export const MeetingDetail: React.FC<{
           const task = item.task ? taskById.get(item.task) : undefined
           const owner = person(item.assignee)
           return (
-            <li className="group flex flex-wrap items-center gap-2 rounded-xl border bg-background/60 px-3 py-2" key={item.id ?? `new${index}`}>
+            <li
+              className="group flex flex-wrap items-center gap-2 rounded-xl border bg-background/60 px-3 py-2"
+              key={item.id ?? `new${index}`}
+            >
               <Checkbox
                 aria-label={item.text}
                 checked={item.done}
-                onCheckedChange={(v) => saveItems(items.map((it, i) => (i === index ? { ...it, done: v === true } : it)))}
+                onCheckedChange={(v) =>
+                  saveItems(items.map((it, i) => (i === index ? { ...it, done: v === true } : it)))
+                }
               />
-              <span className={cn('min-w-0 flex-1 text-sm', item.done && 'text-muted-foreground line-through')} dir="auto">
+              <span
+                className={cn(
+                  'min-w-0 flex-1 text-sm',
+                  item.done && 'text-muted-foreground line-through',
+                )}
+                dir="auto"
+              >
                 {item.text}
               </span>
               <DropdownMenu dir={dir}>
@@ -273,7 +322,12 @@ export const MeetingDetail: React.FC<{
                   title={owner?.display ?? t('meetings.actions.owner')}
                 >
                   {owner ? (
-                    <Avatar className="size-6" id={owner.id} name={owner.name} src={owner.avatarUrl} />
+                    <Avatar
+                      className="size-6"
+                      id={owner.id}
+                      name={owner.name}
+                      src={owner.avatarUrl}
+                    />
                   ) : (
                     <UserRound aria-hidden className="size-4" />
                   )}
@@ -283,11 +337,21 @@ export const MeetingDetail: React.FC<{
                   {people.map((p) => (
                     <DropdownMenuItem
                       key={p.id}
-                      onSelect={() => saveItems(items.map((it, i) => (i === index ? { ...it, assignee: p.id === it.assignee ? null : p.id } : it)))}
+                      onSelect={() =>
+                        saveItems(
+                          items.map((it, i) =>
+                            i === index
+                              ? { ...it, assignee: p.id === it.assignee ? null : p.id }
+                              : it,
+                          ),
+                        )
+                      }
                     >
                       <Avatar className="size-6" id={p.id} name={p.name} src={p.avatarUrl} />
                       <span className="truncate">{p.display}</span>
-                      {p.id === item.assignee && <Check aria-hidden className="ms-auto size-4 text-primary" />}
+                      {p.id === item.assignee && (
+                        <Check aria-hidden className="ms-auto size-4 text-primary" />
+                      )}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -298,8 +362,13 @@ export const MeetingDetail: React.FC<{
                   onClick={() => setOpenTask(item.task)}
                   type="button"
                 >
-                  <span className="size-2 shrink-0 rounded-full" style={{ background: STATUS_COLOR[asStatus(task?.status ?? 'todo')] }} />
-                  <span className="truncate">{task ? t(STATUS_LABEL[asStatus(task.status)]) : t('meetings.actions.openTask')}</span>
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ background: STATUS_COLOR[asStatus(task?.status ?? 'todo')] }}
+                  />
+                  <span className="truncate">
+                    {task ? t(STATUS_LABEL[asStatus(task.status)]) : t('meetings.actions.openTask')}
+                  </span>
                   <SquareArrowOutUpRight aria-hidden className="size-3 shrink-0" />
                 </button>
               ) : (
@@ -312,7 +381,11 @@ export const MeetingDetail: React.FC<{
                     type="button"
                     variant="outline"
                   >
-                    {busy === `task${index}` ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : <Plus aria-hidden className="size-3.5" />}
+                    {busy === `task${index}` ? (
+                      <Loader2 aria-hidden className="size-3.5 animate-spin" />
+                    ) : (
+                      <Plus aria-hidden className="size-3.5" />
+                    )}
                     {t('meetings.actions.toTask')}
                   </Button>
                 )
@@ -329,7 +402,9 @@ export const MeetingDetail: React.FC<{
           )
         })}
       </ul>
-      {!items.length && <p className="text-sm text-muted-foreground">{t('meetings.actions.empty')}</p>}
+      {!items.length && (
+        <p className="text-sm text-muted-foreground">{t('meetings.actions.empty')}</p>
+      )}
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -345,11 +420,19 @@ export const MeetingDetail: React.FC<{
           placeholder={t('meetings.actions.placeholder')}
           value={draft}
         />
-        <Button aria-label={t('common.add')} className="size-11 rounded-xl" disabled={!draft.trim()} size="icon" type="submit">
+        <Button
+          aria-label={t('common.add')}
+          className="size-11 rounded-xl"
+          disabled={!draft.trim()}
+          size="icon"
+          type="submit"
+        >
           <Plus aria-hidden className="size-4" />
         </Button>
       </form>
-      {!meeting.project && <p className="text-xs leading-6 text-muted-foreground">{t('meetings.actions.noProject')}</p>}
+      {!meeting.project && (
+        <p className="text-xs leading-6 text-muted-foreground">{t('meetings.actions.noProject')}</p>
+      )}
     </section>
   )
 
@@ -358,7 +441,10 @@ export const MeetingDetail: React.FC<{
   return (
     <div className="flex flex-col gap-5">
       <header className="tb-rise flex flex-col gap-3">
-        <Link className="flex min-h-8 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary" href="/meetings">
+        <Link
+          className="flex min-h-8 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary"
+          href="/meetings"
+        >
           <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
           {t('meetings.back')}
         </Link>
@@ -375,13 +461,19 @@ export const MeetingDetail: React.FC<{
                 <CalendarClock aria-hidden className="size-4" />
                 {now !== null && (
                   <>
-                    {formatLongDay(new Date(meeting.start), locale)}، <span className="tabular-nums">{range(meeting)}</span>
+                    {formatLongDay(new Date(meeting.start), locale)}،{' '}
+                    <span className="tabular-nums">{range(meeting)}</span>
                   </>
                 )}
               </span>
               {meeting.location &&
                 (isUrl(meeting.location) ? (
-                  <a className="flex items-center gap-1.5 font-medium text-primary hover:underline" href={meeting.location} rel="noreferrer" target="_blank">
+                  <a
+                    className="flex items-center gap-1.5 font-medium text-primary hover:underline"
+                    href={meeting.location}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
                     <ExternalLink aria-hidden className="size-4" />
                     {t('meetings.join')}
                   </a>
@@ -392,7 +484,10 @@ export const MeetingDetail: React.FC<{
                   </span>
                 ))}
               {project ? (
-                <Link className="flex items-center gap-1.5 hover:text-primary" href={`/projects/${project.id}/calendar`}>
+                <Link
+                  className="flex items-center gap-1.5 hover:text-primary"
+                  href={`/projects/${project.id}/calendar`}
+                >
                   <FolderKanban aria-hidden className="size-4" />
                   {project.name}
                 </Link>
@@ -405,13 +500,32 @@ export const MeetingDetail: React.FC<{
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <ShareMeeting canShare={canDelete} meetingId={meeting.id} meetingTitle={meeting.title} token={shareToken} />
-            <Button className="h-10 rounded-xl" onClick={() => setEditing(true)} type="button" variant="outline">
+            <ShareMeeting
+              canShare={canDelete}
+              meetingId={meeting.id}
+              meetingTitle={meeting.title}
+              token={shareToken}
+            />
+            <Button
+              className="h-10 rounded-xl"
+              onClick={() => setEditing(true)}
+              type="button"
+              variant="outline"
+            >
               <Pencil aria-hidden className="size-4" />
               {t('meetings.edit')}
             </Button>
-            <Button className="h-10 rounded-xl px-5" disabled={!dirty || busy !== null} onClick={() => void save().then((ok) => ok && toast.success(t('meetings.saved')))} type="button">
-              {busy === 'save' ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Save aria-hidden className="size-4" />}
+            <Button
+              className="h-10 rounded-xl px-5"
+              disabled={!dirty || busy !== null}
+              onClick={() => void save().then((ok) => ok && toast.success(t('meetings.saved')))}
+              type="button"
+            >
+              {busy === 'save' ? (
+                <Loader2 aria-hidden className="size-4 animate-spin" />
+              ) : (
+                <Save aria-hidden className="size-4" />
+              )}
               {t('common.save')}
             </Button>
           </div>
@@ -430,7 +544,9 @@ export const MeetingDetail: React.FC<{
             <h2 className="flex items-center justify-between gap-2 text-base font-bold">
               {t('meetings.attendees')}
               <span className="text-sm font-medium text-muted-foreground tabular-nums">
-                {phase === 'upcoming' ? digits(attendees.length) : `${digits(presentCount)}/${digits(attendees.length)}`}
+                {phase === 'upcoming'
+                  ? digits(attendees.length)
+                  : `${digits(presentCount)}/${digits(attendees.length)}`}
               </span>
             </h2>
             <ul className="flex flex-col gap-1">
@@ -438,19 +554,33 @@ export const MeetingDetail: React.FC<{
                 const p = person(user)
                 return (
                   <li className="flex items-center gap-2.5 rounded-xl px-1 py-1" key={user}>
-                    <Avatar className={cn('size-8 transition-opacity', phase !== 'upcoming' && !present && 'opacity-50')} id={user} name={p?.name ?? null} src={p?.avatarUrl ?? null} />
+                    <Avatar
+                      className={cn(
+                        'size-8 transition-opacity',
+                        phase !== 'upcoming' && !present && 'opacity-50',
+                      )}
+                      id={user}
+                      name={p?.name ?? null}
+                      src={p?.avatarUrl ?? null}
+                    />
                     <span className="min-w-0 flex-1 truncate text-sm font-medium" dir="auto">
                       {p?.display ?? '—'}
-                      {user === meId && <span className="ms-1 text-xs text-muted-foreground">{t('card.new.me')}</span>}
+                      {user === meId && (
+                        <span className="ms-1 text-xs text-muted-foreground">
+                          {t('card.new.me')}
+                        </span>
+                      )}
                     </span>
                     {phase !== 'upcoming' && (
                       <button
                         aria-pressed={present}
                         className={cn(
                           'h-7 cursor-pointer rounded-full px-2.5 text-xs font-semibold transition-colors',
-                          present ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground hover:bg-muted/70',
+                          present
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-muted text-muted-foreground hover:bg-muted/70',
                         )}
-                                                onClick={() => togglePresent(user)}
+                        onClick={() => togglePresent(user)}
                         title={t('meetings.attendance')}
                         type="button"
                       >
@@ -468,7 +598,10 @@ export const MeetingDetail: React.FC<{
             {guests.length > 0 && (
               <ul className="flex flex-wrap gap-1.5">
                 {guests.map((name, i) => (
-                  <li className="flex h-8 items-center gap-1 rounded-full bg-muted ps-3 pe-1 text-sm" key={`${name}${i}`}>
+                  <li
+                    className="flex h-8 items-center gap-1 rounded-full bg-muted ps-3 pe-1 text-sm"
+                    key={`${name}${i}`}
+                  >
                     <span dir="auto">{name}</span>
                     <button
                       aria-label={t('meetings.guests.remove')}
@@ -491,7 +624,14 @@ export const MeetingDetail: React.FC<{
                 setGuestList([...guests, name])
               }}
             >
-              <Input className="h-10 rounded-xl" dir={guestDraft ? 'auto' : dir} maxLength={80} onChange={(e) => setGuestDraft(e.target.value)} placeholder={t('meetings.guests.placeholder')} value={guestDraft} />
+              <Input
+                className="h-10 rounded-xl"
+                dir={guestDraft ? 'auto' : dir}
+                maxLength={80}
+                onChange={(e) => setGuestDraft(e.target.value)}
+                placeholder={t('meetings.guests.placeholder')}
+                value={guestDraft}
+              />
             </form>
           </section>
         </aside>
@@ -505,11 +645,26 @@ export const MeetingDetail: React.FC<{
             {t('meetings.unsaved')}
           </span>
           <span className="grow" />
-          <Button className="h-10 rounded-xl" disabled={busy !== null} onClick={reset} type="button" variant="ghost">
+          <Button
+            className="h-10 rounded-xl"
+            disabled={busy !== null}
+            onClick={reset}
+            type="button"
+            variant="ghost"
+          >
             {t('meetings.discard')}
           </Button>
-          <Button className="h-10 rounded-xl px-5" disabled={busy !== null} onClick={() => void save().then((ok) => ok && toast.success(t('meetings.saved')))} type="button">
-            {busy === 'save' ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Save aria-hidden className="size-4" />}
+          <Button
+            className="h-10 rounded-xl px-5"
+            disabled={busy !== null}
+            onClick={() => void save().then((ok) => ok && toast.success(t('meetings.saved')))}
+            type="button"
+          >
+            {busy === 'save' ? (
+              <Loader2 aria-hidden className="size-4 animate-spin" />
+            ) : (
+              <Save aria-hidden className="size-4" />
+            )}
             {t('common.save')}
           </Button>
         </div>

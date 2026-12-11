@@ -13,7 +13,6 @@ import {
   Network,
   NotebookPen,
   PenTool,
-  Plus,
   Radar,
   Users,
   type LucideIcon,
@@ -32,7 +31,6 @@ import { cn } from '@/utilities/cn'
 
 import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
-import { SidebarClock } from './SidebarClock'
 import { InviteDialog } from './InviteDialog'
 import { LanguageSwitch } from './LanguageSwitch'
 import { Shortcuts, SHORTCUTS_EVENT } from './Shortcuts'
@@ -101,10 +99,9 @@ const PlanMeter: React.FC<{ label: string; limit: number; used: number }> = ({
 
 const SidebarContent: React.FC<{
   onNavigate?: () => void
-  onInvite: () => void
   user: ShellUser
   workspace: Workspace
-}> = ({ onInvite, onNavigate, user, workspace }) => {
+}> = ({ onNavigate, user, workspace }) => {
   const pathname = usePathname()
   const { digits, t } = useI18n()
 
@@ -146,8 +143,6 @@ const SidebarContent: React.FC<{
   const helpNav: NavItem[] = [
     { href: '/help', icon: CircleHelp, label: 'nav.help', tone: 'text-slate-500 bg-slate-500/10' },
   ]
-
-  const canInvite = workspace.adminProjects.length > 0
 
   const renderNav = (items: NavItem[], label: string) => (
     <nav aria-label={label}>
@@ -225,18 +220,6 @@ const SidebarContent: React.FC<{
             <span id="sidebar-workspace">{t('nav.segment.workspace')}</span>
           </SectionLabel>
           {renderNav(workspaceNav, t('nav.segment.workspace'))}
-          {canInvite && (
-            <button
-              className="mt-2 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed border-sidebar-border px-2.5 text-sm font-medium text-primary transition-colors hover:border-primary/40 hover:bg-primary/5"
-              onClick={onInvite}
-              type="button"
-            >
-              <span className="grid size-8 place-items-center rounded-lg bg-primary/10">
-                <Plus aria-hidden className="size-4" />
-              </span>
-              {t('team.invite')}
-            </button>
-          )}
         </section>
 
         {/* Segment 2: personal, outside any workspace */}
@@ -285,8 +268,6 @@ const SidebarContent: React.FC<{
 
       {/* Account */}
       <div className="border-t border-sidebar-border p-3">
-        <SidebarClock />
-        <div className="my-3 border-t border-sidebar-border" />
         <div className="flex items-center justify-between gap-2 pb-3">
           <LanguageSwitch compact />
           <ThemeSwitch />
@@ -370,7 +351,7 @@ export const AppShell: React.FC<{
   return (
     <div className="min-h-dvh bg-background">
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-72 border-e border-sidebar-border bg-sidebar lg:block">
-        <SidebarContent onInvite={openInvite} user={user} workspace={workspace} />
+        <SidebarContent user={user} workspace={workspace} />
       </aside>
 
       {/* Mobile top bar */}
@@ -395,12 +376,7 @@ export const AppShell: React.FC<{
           side={dir === 'rtl' ? 'right' : 'left'}
         >
           <SheetTitle className="sr-only">{t('nav.main')}</SheetTitle>
-          <SidebarContent
-            onInvite={openInvite}
-            onNavigate={() => setDrawer(false)}
-            user={user}
-            workspace={workspace}
-          />
+          <SidebarContent onNavigate={() => setDrawer(false)} user={user} workspace={workspace} />
         </SheetContent>
       </Sheet>
 

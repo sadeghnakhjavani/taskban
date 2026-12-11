@@ -31,7 +31,21 @@ export const Mindmaps: CollectionConfig = {
     { name: 'project', type: 'relationship', relationTo: 'projects', index: true },
     { name: 'title', type: 'text', required: true },
     { name: 'data', type: 'json' },
+    /** In the trash since (purged after `PERSONAL_TRASH_DAYS`); only the owner sets it. */
+    { name: 'trashedAt', type: 'date', index: true },
     sharesField,
+    /**
+     * The public, view-only link (`/mm/<token>`); empty while off. Set only by `setMindmapLink`
+     * (the owner), never through the API.
+     */
+    {
+      name: 'shareToken',
+      type: 'text',
+      unique: true,
+      index: true,
+      access: { create: () => false, update: () => false },
+      admin: { readOnly: true },
+    },
     { name: 'version', type: 'number', defaultValue: 1, admin: { readOnly: true } },
   ],
 }

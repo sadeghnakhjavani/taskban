@@ -1,9 +1,11 @@
 'use server'
 
 import configPromise from '@payload-config'
+import { randomBytes } from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { getPayload } from 'payload'
 
+import { sameId } from '@/access/taskban/roles'
 import { findOrCreateUserByMobile } from '@/collections/taskban/Workspaces'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { userReq } from '@/lib/auth/userReq'
@@ -172,4 +174,28 @@ export async function deleteMindmap(id: number): Promise<Result> {
   }
   revalidatePath('/mindmaps')
   return { ok: true }
+}
+
+/**
+ * Turns a mind map's view-only public link (`/mm/<token>`) on (a new random token), off, or
+ * replaces it (the old link stops working). Owner only.
+ */
+export async function setMindmapLink(
+  id: number,
+  action: 'off' | 'on' | 'renew',
+): Promise<{ error?: string; token?: null | string }> {
+  const user = await getCurrentUser()
+  const { t } = await getI18n()
+  if (!user || !Number.isInteger(id)) return { error: t('common.error') }
+  const payload = await getPayload({ config: configPromise })
+  const map = await payload
+    .findByID({ collection: 'mindmaps', depth: 0, id, overrideAccess: false, select: { owner: true, shareToken: true, trashedAt: true }, user })
+    .catch(() => null)
+  if (!map || map.trashedAt || !sameId(map.owner, user.id)) return { error: t('mindmaps.link.notAllowed') }
+  const token =
+    action === 'off' ? null : action === 'on' && map.shareToken ? map.shareToken : randomBytes(18).toString('base64url')
+  await payload.update({ collection: 'mindmaps', data: { shareToken: token }, depth: 0, id, overrideAccess: true })
+  revalidatePath(`/mindmaps/${id}`)
+  revalidatePath('/mindmaps')
+  return { token }
 }

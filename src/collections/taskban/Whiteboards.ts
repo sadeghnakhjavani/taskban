@@ -39,6 +39,8 @@ export const Whiteboards: CollectionConfig = {
     { name: 'scene', type: 'json' },
     /** A small SVG preview for the list, refreshed by editors on save. */
     { name: 'preview', type: 'textarea', admin: { hidden: true } },
+    /** In the trash since (purged after `PERSONAL_TRASH_DAYS`); only the owner sets it. */
+    { name: 'trashedAt', type: 'date', index: true },
     sharesField,
     /**
      * The public, view-only link (`/w/<token>`); empty while off. Set only by `setWhiteboardLink`

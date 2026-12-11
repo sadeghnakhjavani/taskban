@@ -17,6 +17,8 @@ export const ownedShares: CollectionBeforeChangeHook = async ({ data, operation,
     if (!isOwner) {
       data.shares = originalDoc.shares
       data.project = originalDoc.project
+      // Only the owner moves it to the trash or back.
+      if ('trashedAt' in originalDoc || 'trashedAt' in data) data.trashedAt = originalDoc.trashedAt
     }
   }
   // Newly shared people must be ones you know (your workspaces' members, people you already share

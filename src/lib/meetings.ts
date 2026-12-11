@@ -30,17 +30,19 @@ export const toMeetingRow = (m: Meeting): MeetingRow => ({
   series: relId(m.series) as null | number,
   start: m.start,
   title: m.title,
+  trashedAt: m.trashedAt ?? null,
   workspace: Number(relId(m.workspace)),
 })
 
 /** The meetings the user may see, in some workspaces (all of theirs without `workspaces`). */
 export const loadMeetings = async (
   user: User,
-  opts: { from?: string; to?: string; workspaces?: number[] } = {},
+  opts: { from?: string; to?: string; trashed?: boolean; workspaces?: number[] } = {},
 ): Promise<MeetingRow[]> => {
   const payload = await getPayload({ config: configPromise })
   await ensureDueSeries(payload)
   const and: Where[] = [
+    { trashedAt: { exists: Boolean(opts.trashed) } },
     ...(opts.workspaces ? [{ workspace: { in: opts.workspaces } }] : []),
     ...(opts.from ? [{ start: { greater_than_equal: opts.from } }] : []),
     ...(opts.to ? [{ start: { less_than: opts.to } }] : []),

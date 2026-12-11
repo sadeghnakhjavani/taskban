@@ -23,7 +23,8 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
   const doc = await payload
     .findByID({ collection: 'meetings', depth: 0, id, overrideAccess: false, user })
     .catch(() => null)
-  if (!doc) notFound()
+  // A meeting in the trash is not opened; restore it from the list first.
+  if (!doc || doc.trashedAt) notFound()
   const meeting = toMeetingRow(doc)
 
   const ws = await payload.findByID({

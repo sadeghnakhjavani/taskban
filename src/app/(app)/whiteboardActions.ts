@@ -33,7 +33,7 @@ async function access(payload: Payload, user: User, id: number) {
   const doc = await payload
     .findByID({ collection: 'whiteboards', depth: 0, id, overrideAccess: false, user })
     .catch(() => null)
-  if (!doc) return null
+  if (!doc || doc.trashedAt) return null
   const isOwner = sameId(doc.owner, user.id)
   const share = (doc.shares ?? []).find((s) => sameId(s.user, user.id))
   return { canEdit: isOwner || share?.permission === 'edit', doc, isOwner }
@@ -47,7 +47,7 @@ async function byToken(payload: Payload, token: string): Promise<null | Whiteboa
     depth: 0,
     limit: 1,
     overrideAccess: true,
-    where: { shareToken: { equals: token } },
+    where: { and: [{ shareToken: { equals: token } }, { trashedAt: { exists: false } }] },
   })
   return docs[0] ?? null
 }

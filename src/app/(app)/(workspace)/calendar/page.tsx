@@ -10,8 +10,8 @@ import {
   type MyCalendarSource,
   type ReminderProject,
 } from '@/components/calendar/MyCalendar'
-import { PageHeader } from '@/components/shell/Page'
 import { loadMeetings } from '@/lib/meetings'
+import { cleanCalendarPrefs } from '@/lib/personalTrash'
 import { ensureDueSeries, loadPlanned } from '@/lib/series'
 import { expandReminder, reminderItem, repeatWindow } from '@/lib/reminders'
 import { getMemberships, projectAvatars } from '@/lib/workspace'
@@ -117,6 +117,21 @@ export default async function MyCalendarPage() {
       },
     ]),
   )
+  const labelRows = projects.docs.length
+    ? await payload.find({
+        collection: 'labels',
+        ...asUser,
+        where: { project: { in: projects.docs.map((p) => p.id) } },
+      })
+    : { docs: [] }
+  const labelsByProject = new Map<number, { color: string; createdBy?: null | number; id: number; name: string }[]>()
+  for (const l of labelRows.docs) {
+    const pid = Number(relId(l.project))
+    labelsByProject.set(pid, [
+      ...(labelsByProject.get(pid) ?? []),
+      { color: l.color, createdBy: l.createdBy as null | number | undefined, id: l.id, name: l.name },
+    ])
+  }
   const reminderProjects: Record<number, ReminderProject> = {}
   for (const project of projects.docs) {
     const row = project.members?.find((m) => Number(relId(m.user)) === user.id)
@@ -124,6 +139,8 @@ export default async function MyCalendarPage() {
     reminderProjects[project.id] = {
       archived: Boolean(project.archived),
       id: project.id,
+      labels: labelsByProject.get(project.id) ?? [],
+      workspace: Number(relId(project.workspace)),
       name: project.name,
       ...logoOf(project),
       isAdmin: owner || row?.role === 'admin',
@@ -224,12 +241,13 @@ export default async function MyCalendarPage() {
 
   return (
     <>
-      <PageHeader subtitle={t('mycal.subtitle')} title={t('nav.calendar')} />
+      <h1 className="sr-only">{t('nav.calendar')}</h1>
       <MyCalendar
         items={items}
         meId={user.id}
         reminderProjects={reminderProjects}
         calendars={calendars}
+        initialPrefs={cleanCalendarPrefs(user.calendarPrefs)}
         workspaces={meetingWorkspaces}
       />
     </>

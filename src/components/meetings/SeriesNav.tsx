@@ -6,7 +6,12 @@ import { useRouter } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
-import { prepareOccurrence, seriesInfo, stopSeries, type SeriesInfo } from '@/app/(app)/seriesActions'
+import {
+  prepareOccurrence,
+  seriesInfo,
+  stopSeries,
+  type SeriesInfo,
+} from '@/app/(app)/seriesActions'
 import { SeriesStrip } from '@/components/board/SeriesStrip'
 import { useI18n } from '@/providers/I18n'
 
@@ -17,7 +22,10 @@ const navButton =
  * A repeating meeting's series on its page: the rule and past sessions, and links to the previous
  * and next session. The next one may not exist yet; opening it prepares it (to write its agenda).
  */
-export const SeriesNav: React.FC<{ meetingId: number; seriesId: number }> = ({ meetingId, seriesId }) => {
+export const SeriesNav: React.FC<{ meetingId: number; seriesId: number }> = ({
+  meetingId,
+  seriesId,
+}) => {
   const { dir, t } = useI18n()
   const router = useRouter()
   const [info, setInfo] = useState<null | SeriesInfo>(null)
@@ -34,7 +42,8 @@ export const SeriesNav: React.FC<{ meetingId: number; seriesId: number }> = ({ m
   const index = info.history.findIndex((o) => o.id === meetingId)
   const prev = index > 0 ? info.history[index - 1] : undefined
   const next = index >= 0 ? info.history[index + 1] : undefined
-  const planned = !next && info.active ? info.planned.find((at) => Date.parse(at) > Date.now()) : undefined
+  const planned =
+    !next && info.active ? info.planned.find((at) => Date.parse(at) > Date.now()) : undefined
   // Reading order: "previous" sits at the start (right in Persian).
   const Back = dir === 'rtl' ? ChevronRight : ChevronLeft
   const Forward = dir === 'rtl' ? ChevronLeft : ChevronRight
@@ -74,9 +83,18 @@ export const SeriesNav: React.FC<{ meetingId: number; seriesId: number }> = ({ m
             <Forward aria-hidden className="size-4" />
           </Link>
         ) : planned ? (
-          <button className={navButton} disabled={opening} onClick={() => void prepare(planned)} type="button">
+          <button
+            className={navButton}
+            disabled={opening}
+            onClick={() => void prepare(planned)}
+            type="button"
+          >
             {t('repeat.series.nextMeeting')}
-            {opening ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Forward aria-hidden className="size-4" />}
+            {opening ? (
+              <Loader2 aria-hidden className="size-4 animate-spin" />
+            ) : (
+              <Forward aria-hidden className="size-4" />
+            )}
           </button>
         ) : null}
       </nav>

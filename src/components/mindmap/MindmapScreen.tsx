@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { deleteMindmap, renameMindmap, saveMindmap, type ShareRow } from '@/app/(app)/shareActions'
+import { setPersonalTrashed } from '@/app/(app)/personalTrashActions'
+import { renameMindmap, saveMindmap, type ShareRow } from '@/app/(app)/shareActions'
+import { MindmapLinkButton } from './MindmapLink'
 import { ShareButton } from '@/components/shell/ShareDialog'
 import type { MindMapDoc } from '@/lib/mindmapDoc'
 import type { Colleague } from '@/lib/workspace'
@@ -32,6 +34,7 @@ export const MindmapScreen: React.FC<{
   doc: MindMapDoc
   id: number
   isOwner: boolean
+  shareToken: null | string
   shares: ShareRow[]
   title: string
   version: number
@@ -41,6 +44,7 @@ export const MindmapScreen: React.FC<{
   doc,
   id,
   isOwner,
+  shareToken,
   shares: initialShares,
   title: initialTitle,
   version,
@@ -128,14 +132,20 @@ export const MindmapScreen: React.FC<{
   }
 
   const remove = async () => {
-    if (!window.confirm(t('mindmaps.deleteConfirm'))) return
     setLeaving(true)
     window.clearTimeout(timer.current)
-    const result = await deleteMindmap(id)
+    const result = await setPersonalTrashed('mindmaps', id, true)
     if (result.error) {
       toast.error(result.error)
       return setLeaving(false)
     }
+    toast(t('list.trash.moved'), {
+      action: {
+        label: t('keep.undo'),
+        onClick: () => void setPersonalTrashed('mindmaps', id, false).then(() => router.refresh()),
+      },
+      duration: 6000,
+    })
     router.push('/mindmaps')
   }
 
@@ -239,16 +249,19 @@ export const MindmapScreen: React.FC<{
         bar={bar}
         barEnd={
           isOwner && (
-            <button
-              aria-label={t('mindmaps.delete')}
-              className={cn(btn, 'hover:bg-destructive/10 hover:text-destructive')}
-              disabled={leaving}
-              onClick={remove}
-              title={t('mindmaps.delete')}
-              type="button"
-            >
-              <Trash2 aria-hidden className="size-[18px]" />
-            </button>
+            <>
+              <MindmapLinkButton id={id} title={title} token={shareToken} />
+              <button
+                aria-label={t('list.trash.move')}
+                className={cn(btn, 'hover:bg-destructive/10 hover:text-destructive')}
+                disabled={leaving}
+                onClick={remove}
+                title={t('list.trash.move')}
+                type="button"
+              >
+                <Trash2 aria-hidden className="size-[18px]" />
+              </button>
+            </>
           )
         }
         handleRef={editor}

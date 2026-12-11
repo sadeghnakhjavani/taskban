@@ -1,104 +1,105 @@
 import configPromise from '@payload-config'
-import { Network, Users } from 'lucide-react'
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { getPayload } from 'payload'
 import React from 'react'
 
 import { relId } from '@/access/taskban/roles'
-import { EmptyState, PageHeader } from '@/components/shell/Page'
-import { ShareButton } from '@/components/shell/ShareDialog'
-import { getColleagues } from '@/lib/workspace'
+import { purgeOldPersonalTrash } from '@/lib/personalTrash'
+import { getColleagues, mediaUrl } from '@/lib/workspace'
 
 import { pageContext } from '../session'
-import { MindmapActions, NewMindmap } from './MindmapControls'
+import { NewMindmap } from './MindmapControls'
+import { type MindmapRow, MindmapsTable } from './MindmapsTable'
 
 export const metadata: Metadata = { title: 'Mind maps' }
 
-/** The user's own mind maps and the ones shared with them: personal, outside any workspace. */
-export default async function MindmapsPage() {
-  const { locale, t, user } = await pageContext()
+/** The user's own mind maps and the ones shared with them (a table), and their trash. */
+export default async function MindmapsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>
+}) {
+  const { user } = await pageContext()
+  const trash = (await searchParams).view === 'trash'
   const payload = await getPayload({ config: configPromise })
-  const [colleagues, { docs }] = await Promise.all([
+  await purgeOldPersonalTrash(payload, user, 'mindmaps')
+  const [colleagues, { docs }, trashed] = await Promise.all([
     getColleagues(user),
     payload.find({
       collection: 'mindmaps',
       depth: 0,
-      limit: 100,
+      limit: 500,
       overrideAccess: false,
-      select: { owner: true, shares: true, title: true, updatedAt: true },
+      select: {
+        createdAt: true,
+        owner: true,
+        shareToken: true,
+        shares: true,
+        title: true,
+        trashedAt: true,
+        updatedAt: true,
+      },
       sort: '-updatedAt',
       user,
+      where: { trashedAt: { exists: trash } },
+    }),
+    payload.count({
+      collection: 'mindmaps',
+      overrideAccess: false,
+      user,
+      where: { and: [{ owner: { equals: user.id } }, { trashedAt: { exists: true } }] },
     }),
   ])
-  const when = new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { dateStyle: 'medium' })
+  // Owners and everyone a map is shared with, for the faces: names and photos only.
+  const ids = [
+    ...new Set(
+      docs
+        .flatMap((d) => [d.owner, ...(d.shares ?? []).map((s) => s.user)])
+        .map((v) => String(relId(v))),
+    ),
+  ]
+  const found = ids.length
+    ? await payload.find({
+        collection: 'users',
+        depth: 1,
+        overrideAccess: true,
+        pagination: false,
+        select: { avatar: true, name: true },
+        where: { id: { in: ids } },
+      })
+    : { docs: [] }
+  const people = new Map(
+    found.docs.map((p) => [
+      String(p.id),
+      { avatarUrl: mediaUrl(p.avatar), id: p.id, name: p.name ?? null },
+    ]),
+  )
+  const rows: MindmapRow[] = docs.map((map) => ({
+    createdAt: map.createdAt,
+    id: map.id,
+    members: [map.owner, ...(map.shares ?? []).map((s) => s.user)].flatMap(
+      (v) => people.get(String(relId(v))) ?? [],
+    ),
+    mine: String(relId(map.owner)) === String(user.id),
+    shareToken: map.shareToken ?? null,
+    shares: (map.shares ?? []).map((s) => ({
+      permission: s.permission === 'edit' ? 'edit' : 'view',
+      user: Number(relId(s.user)),
+    })),
+    title: map.title,
+    trashedAt: map.trashedAt ?? null,
+    updatedAt: map.updatedAt,
+  }))
 
   return (
     <>
-      <PageHeader actions={<NewMindmap />} subtitle={t('mindmaps.subtitle')} title={t('nav.mindmaps')} />
-      {docs.length ? (
-        <ul className="tb-rise grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {docs.map((map) => {
-            const mine = String(relId(map.owner)) === String(user.id)
-            return (
-              <li
-                className="relative flex flex-col gap-3 rounded-3xl border bg-card p-5 transition-colors focus-within:border-primary/50 hover:border-primary/50"
-                key={map.id}
-              >
-                {/* The whole card opens the map; the buttons sit above this link. */}
-                <Link
-                  aria-label={t('mindmaps.open', { title: map.title })}
-                  className="absolute inset-0 rounded-3xl"
-                  href={`/mindmaps/${map.id}`}
-                />
-                <div className="flex items-start gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-fuchsia-500/10 text-fuchsia-500">
-                    <Network aria-hidden className="size-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="truncate font-bold">{map.title}</h2>
-                    <p className="text-xs text-muted-foreground">{when.format(new Date(map.updatedAt))}</p>
-                  </div>
-                  {mine && (
-                    <span className="relative">
-                      <MindmapActions id={map.id} />
-                    </span>
-                  )}
-                </div>
-                <footer className="relative flex items-center justify-end self-end">
-                  {mine ? (
-                    <ShareButton
-                      collection="mindmaps"
-                      colleagues={colleagues}
-                      id={map.id}
-                      shares={(map.shares ?? []).map((s) => ({
-                        permission: s.permission === 'edit' ? 'edit' : 'view',
-                        user: Number(relId(s.user)),
-                      }))}
-                      title={map.title}
-                    />
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Users aria-hidden className="size-3.5" />
-                      {t('share.sharedWithMe')}
-                    </span>
-                  )}
-                </footer>
-              </li>
-            )
-          })}
-        </ul>
-      ) : (
-        <EmptyState icon={Network} text={t('mindmaps.empty')} />
-      )}
-      {/* Attribution the editor library asks for. */}
-      <p className="mt-6 text-xs text-muted-foreground" dir="ltr">
-        The mind map feature of this product is developed based on the{' '}
-        <a className="underline" href="https://github.com/wanglin2/mind-map" rel="noopener noreferrer" target="_blank">
-          SimpleMindMap
-        </a>{' '}
-        project (MIT).
-      </p>
+      <MindmapsTable
+        colleagues={colleagues}
+        create={<NewMindmap />}
+        rows={rows}
+        trash={trash}
+        trashCount={trashed.totalDocs}
+      />
     </>
   )
 }

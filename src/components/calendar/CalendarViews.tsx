@@ -15,6 +15,7 @@ import {
 } from '@/components/board/DuePicker'
 import { GoogleIcon } from '@/components/shell/GoogleIcon'
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { dayKey, eventDays, monthGrid } from '@/lib/calendar'
 import { localizeDigits } from '@/lib/i18n/digits'
 import { useI18n } from '@/providers/I18n'
@@ -72,14 +73,29 @@ export const byDay = (items: CalItem[]) => {
 }
 
 /** One line of a day: icon, time, title (and its project in full rows). */
-export const CalChip: React.FC<{ full?: boolean; item: CalItem }> = ({ full, item }) => {
+export const CalChip: React.FC<{ flat?: boolean; full?: boolean; item: CalItem }> = ({
+  flat,
+  full,
+  item,
+}) => {
   const { locale } = useI18n()
   const style = KIND_STYLE[item.kind]
   const Icon = style.icon
   const d = new Date(item.start)
+  // Flat (Google-like): a timed event is a plain line with a dot; the rest are bars.
+  const line = Boolean(flat && !full && !item.allDay && item.kind !== 'task')
+  const dotColor = item.color || undefined
   const body = (
     <>
-      <Icon aria-hidden className={cn('shrink-0', full ? 'size-4' : 'size-3.5')} />
+      {line ? (
+        <span
+          aria-hidden
+          className={cn('size-2 shrink-0 rounded-full', !dotColor && KIND_STYLE[item.kind].dot)}
+          style={dotColor ? { backgroundColor: dotColor } : undefined}
+        />
+      ) : (
+        <Icon aria-hidden className={cn('shrink-0', full ? 'size-4' : 'size-3.5')} />
+      )}
       {!item.allDay && item.kind !== 'task' && (
         <span className="shrink-0 tabular-nums">
           {formatTime(d.getHours() * 60 + d.getMinutes(), locale)}
@@ -98,16 +114,18 @@ export const CalChip: React.FC<{ full?: boolean; item: CalItem }> = ({ full, ite
   const className = cn(
     'flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start text-xs font-medium transition-colors hover:brightness-95',
     full ? 'min-h-11 px-3 py-1.5 text-sm' : 'h-6',
-    !item.color && style.chip,
+    !line && !item.color && style.chip,
+    line && 'font-normal text-foreground hover:bg-muted',
     item.planned && 'opacity-60 outline-1 outline-current/40 outline-dashed -outline-offset-1',
   )
   // A calendar's colour: a light wash of it, and text mixed towards the page's text colour.
-  const tint: React.CSSProperties | undefined = item.color
-    ? {
-        backgroundColor: `color-mix(in oklch, ${item.color} 16%, transparent)`,
-        color: `color-mix(in oklch, ${item.color} 70%, var(--foreground))`,
-      }
-    : undefined
+  const tint: React.CSSProperties | undefined =
+    item.color && !line
+      ? {
+          backgroundColor: `color-mix(in oklch, ${item.color} 16%, transparent)`,
+          color: `color-mix(in oklch, ${item.color} 70%, var(--foreground))`,
+        }
+      : undefined
   if (item.href)
     return (
       <Link
@@ -134,6 +152,15 @@ export const CalChip: React.FC<{ full?: boolean; item: CalItem }> = ({ full, ite
   )
 }
 
+/** The month a MonthView shows, for a side column that drives it (a mini month). */
+export type MonthCtx = {
+  month: { d: number; m: number; y: number }
+  selected: Date
+  setMonth: (m: { d: number; m: number; y: number }) => void
+  setSelected: (day: Date) => void
+  today: Date
+}
+
 /** Rows a day cell shows before "+n". */
 const CELL_ROWS = 3
 
@@ -147,11 +174,15 @@ export const MonthView: React.FC<{
   onDay?: (day: Date) => void
   /** Right after "today" (e.g. a view switch). */
   controls?: React.ReactNode
-  /** A column beside the grid, its top level with the grid's. */
-  side?: React.ReactNode
+  /** Before the month switcher (e.g. a sidebar toggle). */
+  lead?: React.ReactNode
+  /** Google-like look: plain event lines, a secondary date, no tinted weekends. */
+  flat?: boolean
+  /** A column beside the grid, its top level with the grid's; a function gets the month state. */
+  side?: React.ReactNode | ((ctx: MonthCtx) => React.ReactNode)
   /** At the far end of the header row (e.g. filters). */
   toolbar?: React.ReactNode
-}> = ({ controls, items, now, onDay, side, toolbar }) => {
+}> = ({ controls, flat, items, lead, now, onDay, side, toolbar }) => {
   const { dir, locale, t } = useI18n()
   const today = startOfDay(now)
   const [month, setMonth] = useState(() => ymd(now, locale))
@@ -170,10 +201,14 @@ export const MonthView: React.FC<{
   const iconButton =
     'grid size-10 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted'
   const selectedItems = days.get(dayKey(selected)) ?? []
+  const sideNode =
+    typeof side === 'function' ? side({ month, selected, setMonth, setSelected, today }) : side
+  const other = locale === 'fa' ? 'en' : 'fa'
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cn('flex flex-col gap-3', flat && 'flex-1')}>
       <div className="flex flex-wrap items-center gap-2">
+        {lead}
         <button
           aria-label={t('calendar.prev')}
           className={iconButton}
@@ -215,9 +250,22 @@ export const MonthView: React.FC<{
         <span className="grow" />
         {toolbar}
       </div>
-      <div className={cn('grid items-start gap-3', side && 'lg:grid-cols-[minmax(0,1fr)_auto]')}>
+      <div
+        className={cn(
+          'grid gap-3',
+          flat ? 'md:flex-1' : 'items-start',
+          sideNode &&
+            (flat ? 'lg:grid-cols-[auto_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_auto]'),
+        )}
+      >
+        {flat && sideNode}
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="overflow-hidden rounded-2xl border bg-card">
+          <div
+            className={cn(
+              'overflow-hidden rounded-2xl border bg-card',
+              flat && 'md:flex md:min-h-[28rem] md:flex-1 md:flex-col',
+            )}
+          >
             <div className="grid grid-cols-7 border-b text-center text-xs font-bold text-muted-foreground">
               {(locale === 'fa' ? FA_DAYS : EN_DAYS).map((name) => (
                 <span className="py-2" key={name}>
@@ -226,7 +274,13 @@ export const MonthView: React.FC<{
               ))}
             </div>
             {/* Keyed by month, so a new month arrives again. */}
-            <div className="tb-cells -me-px -mb-px grid grid-cols-7" key={`${month.y}-${month.m}`}>
+            <div
+              className={cn(
+                'tb-cells -me-px -mb-px grid grid-cols-7',
+                flat && 'md:flex-1 md:auto-rows-fr',
+              )}
+              key={`${month.y}-${month.m}`}
+            >
               {monthGrid(month.y, month.m, locale).map((day) => {
                 const key = dayKey(day)
                 const entries = days.get(key) ?? []
@@ -235,7 +289,8 @@ export const MonthView: React.FC<{
                   <div
                     className={cn(
                       'relative flex min-h-14 min-w-0 flex-col gap-1 border-e border-b p-1 transition-colors md:min-h-28',
-                      weekend(day) && 'bg-destructive/5',
+                      flat && 'border-border/60',
+                      !flat && weekend(day) && 'bg-destructive/5',
                       m !== month.m && 'bg-muted/40 text-muted-foreground',
                       key === dayKey(selected) &&
                         'max-md:ring-2 max-md:ring-primary max-md:ring-inset',
@@ -254,25 +309,60 @@ export const MonthView: React.FC<{
                     />
                     <span
                       className={cn(
-                        'pointer-events-none grid size-7 place-items-center rounded-full text-xs font-bold',
-                        weekend(day) && 'text-destructive-foreground',
-                        key === dayKey(today) && 'bg-primary text-primary-foreground',
+                        'pointer-events-none flex items-center gap-1',
+                        flat && 'justify-center',
                       )}
                     >
-                      {digits(d)}
+                      <span
+                        className={cn(
+                          'grid size-7 place-items-center rounded-full text-xs font-bold',
+                          !flat && weekend(day) && 'text-destructive-foreground',
+                          key === dayKey(today) && 'bg-primary text-primary-foreground',
+                        )}
+                      >
+                        {digits(d)}
+                      </span>
+                      {flat && (
+                        <span className="text-xs font-normal text-muted-foreground">
+                          ({digits(ymd(day, other).d)})
+                        </span>
+                      )}
                     </span>
                     <div className="relative hidden flex-col gap-1 md:flex">
                       {entries.slice(0, CELL_ROWS).map((item) => (
-                        <CalChip item={item} key={item.key} />
+                        <CalChip flat={flat} item={item} key={item.key} />
                       ))}
                       {entries.length > CELL_ROWS && (
-                        <button
-                          className="h-6 cursor-pointer rounded-md text-xs font-semibold text-muted-foreground hover:bg-muted"
-                          onClick={() => (onDay ? onDay(day) : setSelected(day))}
-                          type="button"
-                        >
-                          {t('calendar.more', { n: digits(entries.length - CELL_ROWS) })}
-                        </button>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <button
+                              className="h-6 cursor-pointer rounded-md text-xs font-semibold text-muted-foreground hover:bg-muted"
+                              type="button"
+                            >
+                              {t('calendar.more', { n: digits(entries.length - CELL_ROWS) })}
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent align="start" className="w-80 p-2">
+                            <h3 className="px-1.5 pb-2 text-sm font-bold">
+                              {formatLongDay(day, locale)}
+                            </h3>
+                            <div className="flex flex-col gap-1.5">
+                              {entries.map((item) => (
+                                <CalChip full item={item} key={item.key} />
+                              ))}
+                              {onDay && (
+                                <Button
+                                  className="mt-1 h-10 rounded-xl"
+                                  onClick={() => onDay(day)}
+                                  type="button"
+                                  variant="outline"
+                                >
+                                  {t('common.add')}
+                                </Button>
+                              )}
+                            </div>
+                          </PopoverContent>
+                        </Popover>
                       )}
                     </div>
                     {entries.length > 0 && (
@@ -316,7 +406,7 @@ export const MonthView: React.FC<{
             </div>
           </section>
         </div>
-        {side}
+        {!flat && sideNode}
       </div>
     </div>
   )

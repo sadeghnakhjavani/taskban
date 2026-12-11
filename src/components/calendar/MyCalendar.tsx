@@ -1,24 +1,37 @@
 'use client'
 
-import { CalendarDays, Check, Loader2, LogOut, RefreshCw } from 'lucide-react'
+import { CalendarDays, Loader2, LogOut, PanelLeft, Plus, RefreshCw } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
+import { saveCalendarPrefs } from '@/app/(app)/personalTrashActions'
 import { prepareOccurrence } from '@/app/(app)/seriesActions'
+import { useBoolPref } from '@/components/board/boardPrefs'
+import { type BoardLabel, CardDialog } from '@/components/board/CardDialog'
 import { CardLauncher } from '@/components/board/CardLauncher'
 import { startOfDay } from '@/components/board/DuePicker'
 import { MeetingDialog, type MeetingWorkspace } from '@/components/meetings/MeetingDialog'
 import { GoogleIcon } from '@/components/shell/GoogleIcon'
 import { EmptyState } from '@/components/shell/Page'
-import { shiftDays } from '@/lib/calendar'
+import { dueOn, shiftDays } from '@/lib/calendar'
 import type { MeetingRow } from '@/lib/meetingTypes'
+import type { CalendarPrefs } from '@/lib/personalTrash'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { AgendaList, type CalItem, type CalKind, KIND_STYLE, MonthView } from './CalendarViews'
+import {
+  AgendaList,
+  type CalItem,
+  type CalKind,
+  KIND_STYLE,
+  type MonthCtx,
+  MonthView,
+} from './CalendarViews'
 import { ReminderDialog, type ReminderItem, type ReminderTarget } from './ReminderDialog'
-import { SidePanel } from './SidePanel'
+import { CalendarPicker } from './CalendarPicker'
+import { MiniMonth } from './MiniMonth'
+import { CalendarCreate, type CreateKind } from './CalendarCreate'
 import { useGoogleCalendar } from './useGoogleCalendar'
 
 /** Items as the server sends them: a task carries its id, a meeting or reminder itself, opened in place. */
@@ -32,40 +45,18 @@ export type MyCalendarItem = Omit<CalItem, 'onOpen'> & {
   calendar: string
 }
 /** What a reminder's dialog needs from its project. */
-export type ReminderProject = ReminderTarget & { archived: boolean; isAdmin: boolean }
+export type ReminderProject = ReminderTarget & {
+  archived: boolean
+  isAdmin: boolean
+  labels: BoardLabel[]
+  workspace: number
+}
 /** One calendar of the list: a project (or a workspace's meetings without one). */
 export type MyCalendarSource = { color: null | string; key: string; name: string }
 
 const KINDS: CalKind[] = ['task', 'meeting', 'reminder']
 /** How far ahead the "upcoming" list looks. */
 const AHEAD_DAYS = 30
-
-/** A row of the calendars list: a coloured box that is filled while shown. */
-const CalendarToggle: React.FC<{
-  box?: string
-  color?: null | string
-  label: string
-  on: boolean
-  onToggle: () => void
-}> = ({ box, color, label, on, onToggle }) => (
-  <button
-    aria-pressed={on}
-    className="flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-start text-sm transition-colors hover:bg-muted"
-    onClick={onToggle}
-    type="button"
-  >
-    <span
-      className={cn(
-        'grid size-[1.125rem] shrink-0 place-items-center rounded-[5px] border-2 transition-colors',
-        on ? box : 'border-muted-foreground/50 bg-transparent',
-      )}
-      style={color ? { backgroundColor: on ? color : undefined, borderColor: color } : undefined}
-    >
-      {on && <Check aria-hidden className="size-3 text-white" strokeWidth={3.5} />}
-    </span>
-    <span className="truncate">{label}</span>
-  </button>
-)
 
 /**
  * Everything of the user's on one calendar: a month or the next 30 days. A side list (like Google
@@ -77,22 +68,41 @@ export const MyCalendar: React.FC<{
   meId: number
   reminderProjects: Record<number, ReminderProject>
   calendars: MyCalendarSource[]
+  /** Which calendars the account remembers as shown or hidden. */
+  initialPrefs: CalendarPrefs
   /** The user's workspaces, for a meeting's dialog. */
   workspaces: (MeetingWorkspace & { owner: boolean })[]
-}> = ({ calendars, items, meId, reminderProjects, workspaces }) => {
+}> = ({ calendars, initialPrefs, items, meId, reminderProjects, workspaces }) => {
   const { t } = useI18n()
   const router = useRouter()
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => setNow(new Date()), [])
   const [view, setView] = useState<'month' | 'upcoming'>('month')
   const [hidden, setHidden] = useState<CalKind[]>([])
-  const [hiddenCals, setHiddenCals] = useState<string[]>([])
+  const [hiddenCals, setHiddenCals] = useState<string[]>(initialPrefs.hiddenCals)
   const [openTask, setOpenTask] = useState<null | number>(null)
   const [openReminder, setOpenReminder] = useState<null | ReminderItem>(null)
   const [openMeeting, setOpenMeeting] = useState<null | number>(null)
+  const [collapsed, setCollapsed] = useBoolPref('taskban:calendar-panel:calendars', false)
+  const [creating, setCreating] = useState<Date | null>(null)
+  const [adding, setAdding] = useState<null | { day: Date; projectId: number; what: CreateKind }>(
+    null,
+  )
   const google = useGoogleCalendar(t('mycal.google.untitled'))
   // Google calendars start as shown or hidden like in Google; a press here overrides that.
-  const [googleOn, setGoogleOn] = useState<Record<string, boolean>>({})
+  const [googleOn, setGoogleOn] = useState<Record<string, boolean>>(initialPrefs.googleOn)
+  // Every change is saved on the account (after a short pause), so the next visit starts the same.
+  const savedPrefs = React.useRef(JSON.stringify(initialPrefs))
+  useEffect(() => {
+    const prefs = { googleOn, hiddenCals }
+    const json = JSON.stringify(prefs)
+    if (json === savedPrefs.current) return
+    const id = setTimeout(() => {
+      savedPrefs.current = json
+      void saveCalendarPrefs(prefs)
+    }, 600)
+    return () => clearTimeout(id)
+  }, [googleOn, hiddenCals])
   const googleShown = (cal: { id: string; selected: boolean }) => googleOn[cal.id] ?? cal.selected
 
   useEffect(() => {
@@ -116,8 +126,11 @@ export const MyCalendar: React.FC<{
                 ? {
                     ...item,
                     onOpen: () =>
-                      void prepareOccurrence(plannedMeeting.seriesId, plannedMeeting.at).then((result) =>
-                        result.id ? router.push(`/meetings/${result.id}`) : toast.error(result.error ?? t('common.error')),
+                      void prepareOccurrence(plannedMeeting.seriesId, plannedMeeting.at).then(
+                        (result) =>
+                          result.id
+                            ? router.push(`/meetings/${result.id}`)
+                            : toast.error(result.error ?? t('common.error')),
                       ),
                   }
                 : item,
@@ -150,6 +163,9 @@ export const MyCalendar: React.FC<{
   const targets = Object.values(reminderProjects).filter(
     (p) => !p.archived || p.id === openReminder?.project,
   )
+
+  const addingProject = adding ? reminderProjects[adding.projectId] : undefined
+  const addingWorkspace = workspaces.find((w) => w.id === addingProject?.workspace)
 
   const viewSwitch = (
     <div className="flex h-10 items-center gap-0.5 rounded-full border bg-card p-0.5" role="group">
@@ -194,108 +210,150 @@ export const MyCalendar: React.FC<{
       })}
     </div>
   )
-  // The calendars list, at the end side (left in Persian), like Google Calendar's.
-  const panel = (
-    <SidePanel at="lg" className="lg:sticky lg:top-4" id="calendars" title={t('mycal.calendars')}>
-      <div>
-        <h2 className="px-2 pb-1 text-xs font-bold text-muted-foreground">{t('mycal.mine')}</h2>
-        <div className="flex max-h-[22rem] flex-col overflow-y-auto">
-          {calendars.map((cal) => (
-            <CalendarToggle
-              box="bg-primary border-primary"
-              color={cal.color}
-              key={cal.key}
-              label={cal.name}
-              on={!hiddenCals.includes(cal.key)}
-              onToggle={() => setHiddenCals((all) => toggle(all, cal.key))}
-            />
-          ))}
-        </div>
-      </div>
-      {google.status !== 'unavailable' && (
-        <div>
-          <h2 className="flex items-center gap-1.5 px-2 pb-1 text-xs font-bold text-muted-foreground">
-            <GoogleIcon className="size-3.5" />
-            {t('mycal.kind.google')}
-          </h2>
-          {google.status === 'on' ? (
-            <div className="flex flex-col">
-              <div className="flex max-h-[16rem] flex-col overflow-y-auto">
-                {google.calendars.map((cal) => (
-                  <CalendarToggle
-                    color={cal.color}
-                    key={cal.id}
-                    label={cal.name}
-                    on={googleShown(cal)}
-                    onToggle={() => setGoogleOn((all) => ({ ...all, [cal.id]: !googleShown(cal) }))}
+  const lead = (
+    <button
+      aria-expanded={!collapsed}
+      aria-label={t(collapsed ? 'calendar.panel.show' : 'calendar.panel.hide')}
+      className="grid size-10 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted"
+      data-shortcut="panel"
+      onClick={() => setCollapsed(!collapsed)}
+      title={t('mycal.calendars')}
+      type="button"
+    >
+      <PanelLeft aria-hidden className="size-4 rtl:-scale-x-100" />
+    </button>
+  )
+  // Google-like sidebar: Create, a small month, then the calendars. It collapses away.
+  const panel = (ctx?: MonthCtx) =>
+    collapsed ? null : (
+      <aside className="flex w-full shrink-0 lg:self-start flex-col gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:w-64 lg:overflow-y-auto">
+        <button
+          className="flex h-14 w-fit cursor-pointer items-center gap-3 rounded-2xl bg-primary/10 ps-4 pe-6 text-sm font-semibold text-primary shadow-sm transition-shadow hover:shadow-md"
+          data-shortcut="new"
+          onClick={() => setCreating(today)}
+          type="button"
+        >
+          <Plus aria-hidden className="size-6" />
+          {t('mycal.create')}
+        </button>
+        {ctx && <MiniMonth ctx={ctx} />}
+        <CalendarPicker
+          isOn={(key) => !hiddenCals.includes(key)}
+          onSet={(keys, on) =>
+            setHiddenCals((all) =>
+              on ? all.filter((k) => !keys.includes(k)) : [...new Set([...all, ...keys])],
+            )
+          }
+          options={calendars.map((cal) => ({ color: cal.color, key: cal.key, name: cal.name }))}
+          title={t('mycal.mine')}
+        />
+        {google.status !== 'unavailable' && (
+          <div>
+            {google.status === 'on' ? (
+              <div className="flex flex-col gap-1">
+                {google.calendars.length ? (
+                  <CalendarPicker
+                    icon={<GoogleIcon className="size-3.5" />}
+                    isOn={(key) =>
+                      googleShown({
+                        id: key,
+                        selected: !!google.calendars.find((c) => c.id === key)?.selected,
+                      })
+                    }
+                    onSet={(keys, on) =>
+                      setGoogleOn((all) => ({
+                        ...all,
+                        ...Object.fromEntries(keys.map((k) => [k, on])),
+                      }))
+                    }
+                    options={google.calendars.map((cal) => ({
+                      color: cal.color,
+                      key: cal.id,
+                      name: cal.name,
+                    }))}
+                    title={t('mycal.googleCalendars')}
                   />
-                ))}
-                {!google.calendars.length && (
+                ) : (
                   <Loader2
                     aria-hidden
                     className="mx-2 my-2 size-4 animate-spin text-muted-foreground"
                   />
                 )}
+                <button
+                  className="mt-1 flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  onClick={google.disconnect}
+                  type="button"
+                >
+                  <LogOut aria-hidden className="size-3.5" />
+                  {t('mycal.google.disconnect')}
+                </button>
               </div>
-              <button
-                className="mt-1 flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                onClick={google.disconnect}
-                type="button"
-              >
-                <LogOut aria-hidden className="size-3.5" />
-                {t('mycal.google.disconnect')}
-              </button>
-            </div>
-          ) : (
-            <>
-              <button
-                className="mt-1 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed px-2.5 text-sm font-medium text-primary transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:cursor-wait disabled:opacity-70"
-                disabled={google.status === 'connecting'}
-                onClick={google.connect}
-                type="button"
-              >
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background shadow-xs ring-1 ring-border">
-                  {google.status === 'connecting' ? (
-                    <Loader2 aria-hidden className="size-4 animate-spin" />
-                  ) : google.status === 'expired' ? (
-                    <RefreshCw aria-hidden className="size-4" />
-                  ) : (
-                    <GoogleIcon className="size-4" />
+            ) : (
+              <>
+                <h2 className="flex items-center gap-1.5 px-1 pb-1 text-xs font-bold text-muted-foreground">
+                  <GoogleIcon className="size-3.5" />
+                  {t('mycal.googleCalendars')}
+                </h2>
+                <button
+                  className="mt-1 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed px-2.5 text-sm font-medium text-primary transition-colors hover:border-primary/40 hover:bg-primary/5 disabled:cursor-wait disabled:opacity-70"
+                  disabled={google.status === 'connecting'}
+                  onClick={google.connect}
+                  type="button"
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background shadow-xs ring-1 ring-border">
+                    {google.status === 'connecting' ? (
+                      <Loader2 aria-hidden className="size-4 animate-spin" />
+                    ) : google.status === 'expired' ? (
+                      <RefreshCw aria-hidden className="size-4" />
+                    ) : (
+                      <GoogleIcon className="size-4" />
+                    )}
+                  </span>
+                  {t(
+                    google.status === 'expired' ? 'mycal.google.reconnect' : 'mycal.google.connect',
                   )}
-                </span>
-                {t(google.status === 'expired' ? 'mycal.google.reconnect' : 'mycal.google.connect')}
-              </button>
-              {google.status === 'expired' && (
-                <p className="px-2 pt-1.5 text-xs text-muted-foreground">
-                  {t('mycal.google.expired')}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-      )}
-    </SidePanel>
-  )
+                </button>
+                {google.status === 'expired' && (
+                  <p className="px-2 pt-1.5 text-xs text-muted-foreground">
+                    {t('mycal.google.expired')}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </aside>
+    )
 
   return (
-    <section className="tb-rise flex flex-col gap-4">
-      <div className="tb-page" key={view}>
+    <section className="tb-rise flex flex-col gap-4 lg:min-h-[calc(100dvh-3rem)]">
+      <div className="tb-page flex flex-1 flex-col" key={view}>
         {view === 'month' ? (
           <MonthView
             controls={viewSwitch}
             items={shown}
             now={now}
+            flat
+            lead={lead}
+            onDay={setCreating}
             side={panel}
             toolbar={kindChips}
           />
         ) : (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
+              {lead}
               {viewSwitch}
               <span className="grow" />
               {kindChips}
             </div>
-            <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+            <div
+              className={cn(
+                'grid items-start gap-3',
+                !collapsed && 'lg:grid-cols-[auto_minmax(0,1fr)]',
+              )}
+            >
+              {panel()}
               <div className="min-w-0">
                 <AgendaList
                   direction="upcoming"
@@ -304,12 +362,58 @@ export const MyCalendar: React.FC<{
                   now={now}
                 />
               </div>
-              {panel}
             </div>
           </div>
         )}
       </div>
 
+      {creating && (
+        <CalendarCreate
+          day={creating}
+          onClose={() => setCreating(null)}
+          onPick={(what, projectId) => {
+            setAdding({ day: creating, projectId, what })
+            setCreating(null)
+          }}
+          projects={targets.filter((p) => !p.archived)}
+        />
+      )}
+      {adding && addingProject && adding.what === 'task' && (
+        <CardDialog
+          canEdit
+          initialDue={dueOn(adding.day, null)}
+          isAdmin={addingProject.isAdmin}
+          labels={addingProject.labels}
+          meId={meId}
+          members={addingProject.members}
+          onOpenChange={(open) => !open && setAdding(null)}
+          projectId={adding.projectId}
+          status="todo"
+        />
+      )}
+      {adding && addingProject && adding.what === 'reminder' && (
+        <ReminderDialog
+          canDelete={false}
+          canEdit
+          // Noon keeps an all-day reminder on its day in any nearby time zone.
+          initialStart={new Date(new Date(adding.day).setHours(12, 0, 0, 0)).toISOString()}
+          meId={meId}
+          members={addingProject.members}
+          onClose={() => setAdding(null)}
+          projectId={adding.projectId}
+        />
+      )}
+      {adding && addingProject && adding.what === 'meeting' && (
+        <MeetingDialog
+          initialStart={new Date(new Date(adding.day).setHours(10, 0, 0, 0)).toISOString()}
+          meId={meId}
+          onClose={() => setAdding(null)}
+          people={addingWorkspace?.people ?? []}
+          projects={addingWorkspace?.projects ?? []}
+          workspaceId={addingProject.workspace}
+          workspaces={workspaces}
+        />
+      )}
       {openTask !== null && <CardLauncher onClose={() => setOpenTask(null)} taskId={openTask} />}
       {openReminder && reminderProject && (
         <ReminderDialog

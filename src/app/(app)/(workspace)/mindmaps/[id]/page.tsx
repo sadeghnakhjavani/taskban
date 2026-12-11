@@ -16,7 +16,9 @@ const loadMap = cache(async (id: number) => {
   const user = await getCurrentUser()
   if (!user || !Number.isInteger(id)) return null
   const payload = await getPayload({ config: configPromise })
-  return payload.findByID({ collection: 'mindmaps', depth: 0, id, overrideAccess: false, user }).catch(() => null)
+  const map = await payload.findByID({ collection: 'mindmaps', depth: 0, id, overrideAccess: false, user }).catch(() => null)
+  // A map in the trash is not opened; restore it from the list first.
+  return map && !map.trashedAt ? map : null
 })
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -41,6 +43,7 @@ export default async function MindmapPage({ params }: { params: Promise<{ id: st
       id={map.id}
       isOwner={isOwner}
       key={map.id}
+      shareToken={map.shareToken ?? null}
       shares={(map.shares ?? []).map((s) => ({
         permission: s.permission === 'edit' ? 'edit' : 'view',
         user: Number(relId(s.user)),

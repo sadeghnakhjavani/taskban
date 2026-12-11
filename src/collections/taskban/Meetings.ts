@@ -138,6 +138,16 @@ export const Meetings: CollectionConfig = {
             .map((g) => ({ ...g, name: (g.name as string).trim().slice(0, 80) }))
 
         if (data.end && data.start && Date.parse(data.end) < Date.parse(data.start)) data.end = null
+
+        // Only the creator and the workspace owner move a meeting to the trash or back.
+        if (operation === 'create') delete data.trashedAt
+        else if (data.trashedAt !== undefined && originalDoc && !isPanelUser(req.user)) {
+          const uid = userId(req.user)
+          const may =
+            String(relId(originalDoc.createdBy)) === String(uid) ||
+            (await workspaceRole(req, originalDoc.workspace)) === 'owner'
+          if (!may) data.trashedAt = originalDoc.trashedAt
+        }
         return data
       },
     ],
@@ -179,6 +189,8 @@ export const Meetings: CollectionConfig = {
       ],
     },
     { name: 'createdBy', type: 'relationship', relationTo: 'users', admin: { readOnly: true } },
+    /** In the trash since (purged after `PERSONAL_TRASH_DAYS`); only the creator or the owner sets it. */
+    { name: 'trashedAt', type: 'date', index: true },
     /**
      * The public, read-only link (`/m/<token>`); empty while not shared. Set only by
      * `setMeetingShare` (creator or workspace owner), never through the API.

@@ -126,6 +126,16 @@ export const Users: CollectionConfig = {
     ],
   },
   fields: [
+    /**
+     * Which calendars «تقویم من» shows: `{ hiddenCals: string[], googleOn: Record<string, boolean> }`.
+     * Written only by `saveCalendarPrefs`, never through the API.
+     */
+    {
+      name: 'calendarPrefs',
+      type: 'json',
+      access: { create: () => false, update: () => false },
+      admin: { hidden: true },
+    },
     {
       name: 'mobile',
       type: 'text',

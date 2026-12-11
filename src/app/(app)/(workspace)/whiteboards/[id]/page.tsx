@@ -16,7 +16,9 @@ const loadBoard = cache(async (id: number) => {
   const user = await getCurrentUser()
   if (!user || !Number.isInteger(id)) return null
   const payload = await getPayload({ config: configPromise })
-  return payload.findByID({ collection: 'whiteboards', depth: 0, id, overrideAccess: false, user }).catch(() => null)
+  const board = await payload.findByID({ collection: 'whiteboards', depth: 0, id, overrideAccess: false, user }).catch(() => null)
+  // A board in the trash is not opened; restore it from the list first.
+  return board && !board.trashedAt ? board : null
 })
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {

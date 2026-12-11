@@ -79,7 +79,7 @@ export default async function Dashboard() {
   const now = Date.now()
   const projectIds = workspace.projects.map((p) => p.id)
   const [mindmaps, tasks] = await Promise.all([
-    payload.count({ collection: 'mindmaps', overrideAccess: false, user }),
+    payload.count({ collection: 'mindmaps', overrideAccess: false, user, where: { trashedAt: { exists: false } } }),
     // My own work across every project I can read: what is late, what is next, what I finished.
     projectIds.length
       ? payload.find({

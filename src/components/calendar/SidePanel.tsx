@@ -11,19 +11,15 @@ import { cn } from '@/utilities/cn'
 const BREAKPOINT = {
   lg: {
     chevron: 'lg:hidden',
-    closed: 'lg:w-12 lg:items-center lg:p-1.5',
-    header: 'lg:flex-col-reverse',
+    closed: 'lg:w-auto lg:border-0 lg:bg-transparent lg:p-0',
     icon: 'lg:block',
     open: 'lg:w-60',
-    title: 'lg:[writing-mode:vertical-rl]',
   },
   xl: {
     chevron: 'xl:hidden',
-    closed: 'xl:w-12 xl:items-center xl:p-1.5',
-    header: 'xl:flex-col-reverse',
+    closed: 'xl:w-auto xl:border-0 xl:bg-transparent xl:p-0',
     icon: 'xl:block',
     open: 'xl:w-60',
-    title: 'xl:[writing-mode:vertical-rl]',
   },
 }
 
@@ -59,14 +55,14 @@ export const SidePanel: React.FC<{
         aria-label={`${label}: ${title}`}
         className={cn(
           'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg text-start text-sm font-bold hover:text-primary',
-          collapsed && css.header,
+          collapsed && 'h-10 w-auto rounded-xl border bg-card px-3',
         )}
         data-shortcut="panel"
         onClick={() => setCollapsed(!collapsed)}
         title={`${label} ( [ )`}
         type="button"
       >
-        <span className={cn('truncate', collapsed && css.title)}>{title}</span>
+        <span className="truncate">{title}</span>
         <span className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground">
           {/* Side by side: a panel icon pointing at the screen edge. Stacked: a chevron. */}
           {collapsed ? (

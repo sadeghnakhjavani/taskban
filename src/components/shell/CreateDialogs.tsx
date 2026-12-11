@@ -65,7 +65,7 @@ const Trigger: React.FC<{ allowed: boolean; label: MessageKey; limitText: Messag
   const { t } = useI18n()
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <Button className="h-11 rounded-xl px-4 shadow-md shadow-primary/20" disabled={!allowed} onClick={onClick}>
+      <Button data-shortcut="new" className="h-11 rounded-xl px-4 shadow-md shadow-primary/20" disabled={!allowed} onClick={onClick}>
         <Plus aria-hidden className="size-4" />
         {t(label)}
       </Button>

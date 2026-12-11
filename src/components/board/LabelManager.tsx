@@ -120,6 +120,7 @@ export const LabelManager: React.FC<{ labels: ManagedLabel[]; projectId: number 
           <Tag className="size-5" />
         </span>
         <input
+          data-shortcut="new"
           aria-label={t('label.name')}
           className={cn(labelField, 'h-10 md:max-w-sm')}
           maxLength={40}

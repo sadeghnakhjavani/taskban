@@ -44,6 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { LinkPreviews } from '@/components/links/LinkPreviews'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import {
   DropdownMenu,
@@ -1167,12 +1168,14 @@ export const CardDialog: React.FC<{
             <textarea
               aria-label={t('card.new.name')}
               autoFocus={!editing}
+              data-shortcut="title"
               className="field-sizing-content min-h-9 w-full resize-none border-none bg-transparent text-xl leading-8 font-extrabold tracking-tight placeholder:text-muted-foreground/45"
               disabled={loading}
               maxLength={200}
               onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') e.preventDefault()
+                // Ctrl/⌘ + Enter is left to the app's "save" shortcut.
+                if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) e.preventDefault()
               }}
               placeholder={t('card.new.namePlaceholder')}
               readOnly={readOnly}
@@ -1541,11 +1544,13 @@ export const CardDialog: React.FC<{
                 <Section icon={TextAlignStart} label={t('card.new.description')}>
                   <textarea
                     className="field-sizing-content min-h-24 w-full resize-none rounded-2xl bg-muted/50 px-4 py-3 text-sm leading-7 placeholder:text-muted-foreground/60"
+                    data-shortcut="description"
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder={t('card.new.descriptionPlaceholder')}
                     readOnly={readOnly}
                     value={description}
                   />
+                  <LinkPreviews delay={700} text={description} />
                 </Section>
 
                 <Section

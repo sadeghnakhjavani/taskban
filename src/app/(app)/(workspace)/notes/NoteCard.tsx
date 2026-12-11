@@ -9,7 +9,7 @@ import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import { ChecklistPreview } from './Checklist'
-import { LinkCard, Linkified } from './LinkText'
+import { LinkCard, Linkified } from '@/components/links/LinkText'
 import { DrawingPreview, ImageGrid, NoteChips, noteStyle } from './NoteParts'
 import { iconButton, NoteToolbar } from './NoteToolbar'
 import type { OnReminder } from './NoteToolbar'
@@ -62,8 +62,16 @@ export const NoteCard: React.FC<{
         hidden && 'invisible',
         dragging && 'opacity-40',
       )}
+      data-shortcut="item"
       draggable={!trashed && !selecting}
       onClick={() => (selecting ? onSelect() : onOpen())}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.target !== e.currentTarget) return
+        e.preventDefault()
+        if (selecting) onSelect()
+        else onOpen()
+      }}
+      tabIndex={0}
       onDragEnd={onDragEnd}
       onDragOver={(e) => e.preventDefault()}
       onDragStart={(e) => {

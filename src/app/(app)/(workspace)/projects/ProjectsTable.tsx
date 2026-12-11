@@ -106,6 +106,7 @@ export const ProjectsTable: React.FC<{
         accessorKey: 'name',
         cell: ({ row: { original: p } }) => (
           <Link
+            data-shortcut="item"
             className="flex min-w-48 items-center gap-3 font-bold hover:text-primary"
             href={`/projects/${p.id}`}
           >

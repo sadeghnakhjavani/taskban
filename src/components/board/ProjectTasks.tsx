@@ -311,7 +311,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
             .filter((l): l is BoardLabel => Boolean(l))
           return (
             <span className="flex min-w-60 flex-col items-start gap-1">
-              <button
+              <button data-shortcut="item"
                 className={cn(
                   'cursor-pointer text-start leading-6 font-medium [overflow-wrap:anywhere] hover:text-primary focus-visible:text-primary',
                   task.completed && 'text-muted-foreground line-through decoration-foreground/30',

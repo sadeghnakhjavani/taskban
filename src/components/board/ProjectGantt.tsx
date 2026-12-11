@@ -510,7 +510,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {legend}
         <div className="flex items-center gap-2">
-          <button
+          <button data-shortcut="today"
             className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={() => centerToday('smooth')}
             type="button"
@@ -520,7 +520,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
           </button>
           <div aria-label={t('gantt.zoom')} className="flex rounded-xl bg-muted p-1" role="group">
             {ZOOMS.map((z) => (
-              <button
+              <button data-shortcut="view"
                 key={z}
                 aria-pressed={zoom === z}
                 className={cn(

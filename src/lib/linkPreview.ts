@@ -34,36 +34,36 @@ export const extractUrls = (text: string): string[] => {
   return urls
 }
 
-/** Loopback, private, link-local, CGNAT, multicast and other non-public addresses. */
-const isPrivateAddress = (address: string): boolean => {
-  if (net.isIPv4(address)) {
-    const [a, b] = address.split('.').map(Number) as [number, number]
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 192 && b === 0) ||
-      (a === 198 && (b === 18 || b === 19)) ||
-      a >= 224
-    )
-  }
-  const lower = address.toLowerCase()
-  if (lower.startsWith('::ffff:')) return isPrivateAddress(lower.slice(7))
-  return (
-    lower === '::' ||
-    lower === '::1' ||
-    lower.startsWith('fc') ||
-    lower.startsWith('fd') ||
-    lower.startsWith('fe8') ||
-    lower.startsWith('fe9') ||
-    lower.startsWith('fea') ||
-    lower.startsWith('feb') ||
-    lower.startsWith('ff')
-  )
+/** Loopback, private, link-local, CGNAT, multicast and other non-public ranges. */
+const BLOCKED = new net.BlockList()
+for (const [address, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 16],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['224.0.0.0', 3],
+] as const)
+  BLOCKED.addSubnet(address, prefix, 'ipv4')
+for (const [address, prefix] of [
+  ['::', 96], // unspecified, loopback and IPv4-compatible
+  ['64:ff9b::', 96], // NAT64
+  ['100::', 64],
+  ['2002::', 16], // 6to4
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['ff00::', 8],
+] as const)
+  BLOCKED.addSubnet(address, prefix, 'ipv6')
+
+/** IPv4 rules also catch the IPv6 spellings of an IPv4 address (`::ffff:7f00:1`). */
+export const isPrivateAddress = (address: string): boolean => {
+  const family = net.isIP(address)
+  return !family || BLOCKED.check(address, family === 4 ? 'ipv4' : 'ipv6')
 }
 
 /** DNS lookup that refuses non-public addresses; used at connect time so rebinding cannot slip past. */
@@ -94,6 +94,8 @@ const get = (url: URL): Promise<{ location?: string; status: number; body: strin
           'user-agent': 'Mozilla/5.0 (compatible; TaskBanLinkPreview/1.0)',
         },
         lookup: safeLookup,
+        // `timeout` only counts silence; the signal also ends a page that trickles in.
+        signal: AbortSignal.timeout(TIMEOUT_MS),
         timeout: TIMEOUT_MS,
       },
       (res) => {

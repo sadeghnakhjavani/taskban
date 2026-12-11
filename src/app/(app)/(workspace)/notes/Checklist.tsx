@@ -7,7 +7,7 @@ import type { NoteItem } from '@/lib/noteTypes'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { Linkified } from './LinkText'
+import { Linkified } from '@/components/links/LinkText'
 
 export const newItemId = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
 

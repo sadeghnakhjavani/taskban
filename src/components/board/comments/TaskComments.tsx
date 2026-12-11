@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { addComment, type CommentRow, deleteComment, listComments } from '@/app/(app)/commentActions'
+import { LinkPreviews } from '@/components/links/LinkPreviews'
 import { Avatar } from '@/components/shell/Avatar'
 import { timeAgo } from '@/lib/i18n/relative'
 import { useI18n } from '@/providers/I18n'
@@ -349,9 +350,10 @@ export const TaskComments: React.FC<{
                     )}
                     {c.body && (
                       <p className="text-sm leading-7 break-words whitespace-pre-wrap [overflow-wrap:anywhere]" dir="auto">
-                        <MentionText members={members} mentions={c.mentions} text={c.body} />
+                        <MentionText links members={members} mentions={c.mentions} text={c.body} />
                       </p>
                     )}
+                    {c.body && <LinkPreviews text={c.body} />}
                     {c.files.length > 0 && <FileTiles files={c.files} />}
                   </div>
                   <span className="flex gap-1 ps-1 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
@@ -510,6 +512,7 @@ export const TaskComments: React.FC<{
             <textarea
               ref={textarea}
               aria-label={t('comments.placeholder')}
+              data-shortcut="comment"
               className="field-sizing-content max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-start text-sm leading-6 outline-none placeholder:text-muted-foreground/60"
               // Follows the typed text; while empty, the placeholder follows the panel's language.
               dir={textDir(draft.body) ?? dir}

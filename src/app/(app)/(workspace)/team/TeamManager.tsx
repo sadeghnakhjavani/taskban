@@ -87,6 +87,7 @@ export const TeamManager: React.FC<{
       {manage && (
         <form className="tb-rise flex flex-wrap items-center gap-2" onSubmit={invite}>
           <Input
+            data-shortcut="new"
             aria-label={t('team.addTitle')}
             autoComplete="off"
             className="h-10 w-full rounded-xl bg-card text-sm sm:w-64"

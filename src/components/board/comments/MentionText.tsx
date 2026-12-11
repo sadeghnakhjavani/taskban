@@ -2,6 +2,7 @@
 
 import React from 'react'
 
+import { splitLinks } from '@/components/links/LinkText'
 import { Avatar } from '@/components/shell/Avatar'
 
 import { withEmojis } from './emoji'
@@ -10,15 +11,38 @@ type Mentionable = { avatarUrl: null | string; display: string; id: number; name
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+type Props = { members: Mentionable[]; mentions: number[]; text: string }
+
 /**
  * Comment text with emojis drawn as images and each mention as a small badge: the person's avatar
- * and name (their number when they have none) instead of `@…`.
+ * and name (their number when they have none) instead of `@…`. With `links`, web addresses are
+ * clickable (not inside a button, such as a quoted reply).
  */
-export const MentionText: React.FC<{ members: Mentionable[]; mentions: number[]; text: string }> = ({
-  members,
-  mentions,
-  text,
-}) => {
+export const MentionText: React.FC<Props & { links?: boolean }> = ({ links, ...props }) => {
+  if (!links) return <Mentions {...props} />
+  return (
+    <>
+      {splitLinks(props.text).map((part) =>
+        part.url ? (
+          <a
+            className="text-primary underline underline-offset-2"
+            dir="ltr"
+            href={part.text}
+            key={part.start}
+            rel="noopener noreferrer nofollow"
+            target="_blank"
+          >
+            {part.text}
+          </a>
+        ) : (
+          <Mentions {...props} key={part.start} text={part.text} />
+        ),
+      )}
+    </>
+  )
+}
+
+const Mentions: React.FC<Props> = ({ members, mentions, text }) => {
   const mentioned = members
     .filter((m) => mentions.includes(m.id))
     // Longest first, so "@Sara Ahmadi" is not read as "@Sara".

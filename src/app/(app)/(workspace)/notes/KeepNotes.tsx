@@ -592,7 +592,7 @@ export const KeepNotes: React.FC<{
                 </button>
               )}
             </label>
-            <button className={cn(iconButton, 'size-12')} onClick={toggleLayout} title={t(listLayout ? 'keep.gridView' : 'keep.listView')} type="button">
+            <button className={cn(iconButton, 'size-12')} data-shortcut="layout" onClick={toggleLayout} title={t(listLayout ? 'keep.gridView' : 'keep.listView')} type="button">
               {listLayout ? <LayoutGrid aria-hidden className="size-5" /> : <Rows3 aria-hidden className="size-5" />}
             </button>
           </div>
@@ -975,10 +975,10 @@ const Composer: React.FC<{
   if (!draft)
     return (
       <div className="mx-auto flex h-[46px] w-full max-w-[600px] items-center rounded-lg border bg-card ps-4 pe-2 shadow-[0_1px_2px_0_rgba(60,64,67,.3),0_2px_6px_2px_rgba(60,64,67,.15)] dark:shadow-[0_1px_2px_0_rgba(0,0,0,.6),0_2px_6px_2px_rgba(0,0,0,.3)]">
-        <button className="h-full min-w-0 flex-1 cursor-text text-start text-[0.95rem] font-medium text-muted-foreground" onClick={() => start(false)} type="button">
+        <button className="h-full min-w-0 flex-1 cursor-text text-start text-[0.95rem] font-medium text-muted-foreground" data-shortcut="new" onClick={() => start(false)} type="button">
           {t('keep.takeNote')}
         </button>
-        <button className={iconButton} onClick={() => start(true)} title={t('keep.newList')} type="button">
+        <button className={iconButton} data-shortcut="new-list" onClick={() => start(true)} title={t('keep.newList')} type="button">
           <CheckSquare aria-hidden className="size-5" />
         </button>
         <button className={iconButton} onClick={() => file.current?.click()} title={t('keep.newWithImage')} type="button">

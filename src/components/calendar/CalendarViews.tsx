@@ -177,6 +177,7 @@ export const MonthView: React.FC<{
         <button
           aria-label={t('calendar.prev')}
           className={iconButton}
+          data-shortcut="prev"
           onClick={() => step(-1)}
           type="button"
         >
@@ -192,12 +193,14 @@ export const MonthView: React.FC<{
         <button
           aria-label={t('calendar.next')}
           className={iconButton}
+          data-shortcut="next"
           onClick={() => step(1)}
           type="button"
         >
           <Next aria-hidden className="size-4" />
         </button>
         <Button
+          data-shortcut="today"
           className="h-10 rounded-xl"
           onClick={() => {
             setMonth(ymd(today, locale))
@@ -212,7 +215,7 @@ export const MonthView: React.FC<{
         <span className="grow" />
         {toolbar}
       </div>
-      <div className={cn('grid items-start gap-3', side && 'lg:grid-cols-[minmax(0,1fr)_15rem]')}>
+      <div className={cn('grid items-start gap-3', side && 'lg:grid-cols-[minmax(0,1fr)_auto]')}>
         <div className="flex min-w-0 flex-col gap-3">
           <div className="overflow-hidden rounded-2xl border bg-card">
             <div className="grid grid-cols-7 border-b text-center text-xs font-bold text-muted-foreground">

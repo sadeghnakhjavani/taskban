@@ -3,6 +3,8 @@
 import {
   CalendarDays,
   CalendarRange,
+  CircleHelp,
+  Keyboard,
   FolderKanban,
   LayoutDashboard,
   ListChecks,
@@ -33,6 +35,7 @@ import { BrandMark } from './BrandMark'
 import { SidebarClock } from './SidebarClock'
 import { InviteDialog } from './InviteDialog'
 import { LanguageSwitch } from './LanguageSwitch'
+import { Shortcuts, SHORTCUTS_EVENT } from './Shortcuts'
 import { ThemeSwitch } from './ThemeSwitch'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 
@@ -140,6 +143,10 @@ const SidebarContent: React.FC<{
     { href: '/mindmaps', icon: Network, label: 'nav.mindmaps', tone: 'text-fuchsia-500 bg-fuchsia-500/10' },
   ]
 
+  const helpNav: NavItem[] = [
+    { href: '/help', icon: CircleHelp, label: 'nav.help', tone: 'text-slate-500 bg-slate-500/10' },
+  ]
+
   const canInvite = workspace.adminProjects.length > 0
 
   const renderNav = (items: NavItem[], label: string) => (
@@ -238,6 +245,19 @@ const SidebarContent: React.FC<{
             <span id="sidebar-personal">{t('nav.segment.personal')}</span>
           </SectionLabel>
           {renderNav(personalNav, t('nav.segment.personal'))}
+        </section>
+
+        <section className="mt-2 flex items-center gap-1 border-t border-sidebar-border/70 pt-2">
+          <div className="min-w-0 flex-1">{renderNav(helpNav, t('nav.help'))}</div>
+          <button
+            aria-label={t('shortcuts.title')}
+            className="hidden size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground lg:grid"
+            onClick={() => window.dispatchEvent(new Event(SHORTCUTS_EVENT))}
+            title={`${t('shortcuts.title')} ( ? )`}
+            type="button"
+          >
+            <Keyboard aria-hidden className="size-[1.1rem]" />
+          </button>
         </section>
       </div>
 
@@ -391,6 +411,8 @@ export const AppShell: React.FC<{
           {children}
         </div>
       </main>
+
+      <Shortcuts onInvite={workspace.adminProjects.length > 0 ? openInvite : undefined} />
 
       <InviteDialog
         key={workspace.adminProjects.map((p) => p.id).join(',')}

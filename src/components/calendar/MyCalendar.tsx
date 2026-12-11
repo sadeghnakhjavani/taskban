@@ -18,6 +18,7 @@ import { cn } from '@/utilities/cn'
 
 import { AgendaList, type CalItem, type CalKind, KIND_STYLE, MonthView } from './CalendarViews'
 import { ReminderDialog, type ReminderItem, type ReminderTarget } from './ReminderDialog'
+import { SidePanel } from './SidePanel'
 import { useGoogleCalendar } from './useGoogleCalendar'
 
 /** Items as the server sends them: a task carries its id, a meeting or reminder itself, opened in place. */
@@ -159,6 +160,7 @@ export const MyCalendar: React.FC<{
             'h-full cursor-pointer rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors',
             view === value && 'bg-primary/10 text-primary',
           )}
+          data-shortcut="view"
           key={value}
           onClick={() => setView(value)}
           type="button"
@@ -194,7 +196,7 @@ export const MyCalendar: React.FC<{
   )
   // The calendars list, at the end side (left in Persian), like Google Calendar's.
   const panel = (
-    <aside className="tb-stagger flex flex-col gap-4 rounded-2xl border bg-card p-3 lg:sticky lg:top-4">
+    <SidePanel at="lg" className="lg:sticky lg:top-4" id="calendars" title={t('mycal.calendars')}>
       <div>
         <h2 className="px-2 pb-1 text-xs font-bold text-muted-foreground">{t('mycal.mine')}</h2>
         <div className="flex max-h-[22rem] flex-col overflow-y-auto">
@@ -272,7 +274,7 @@ export const MyCalendar: React.FC<{
           )}
         </div>
       )}
-    </aside>
+    </SidePanel>
   )
 
   return (
@@ -293,7 +295,7 @@ export const MyCalendar: React.FC<{
               <span className="grow" />
               {kindChips}
             </div>
-            <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_15rem]">
+            <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
               <div className="min-w-0">
                 <AgendaList
                   direction="upcoming"

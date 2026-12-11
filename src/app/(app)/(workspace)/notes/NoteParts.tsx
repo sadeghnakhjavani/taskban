@@ -11,7 +11,7 @@ import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import { ChecklistEditor } from './Checklist'
-import { LinkCard, LinkTextarea } from './LinkText'
+import { LinkCard, LinkTextarea } from '@/components/links/LinkText'
 import { iconButton, useDateFormat } from './NoteToolbar'
 
 /** Inline style that paints a note in its Keep color (see `.keep-note` in globals.css). */

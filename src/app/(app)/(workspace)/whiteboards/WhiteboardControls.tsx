@@ -36,7 +36,7 @@ export const NewWhiteboard: React.FC<{ projects: Array<{ id: number; name: strin
 
   return (
     <>
-      <Button className="h-11 rounded-xl" onClick={() => setOpen(true)} type="button">
+      <Button className="h-11 rounded-xl" data-shortcut="new" onClick={() => setOpen(true)} type="button">
         <Plus aria-hidden className="size-4" />
         {t('whiteboard.new')}
       </Button>

@@ -51,6 +51,7 @@ export const FilterBar: React.FC<{
               filterPill,
               'border-transparent bg-transparent text-muted-foreground hover:bg-destructive/10 hover:text-destructive-foreground',
             )}
+            data-shortcut="clear"
             onClick={onClear}
             type="button"
           >

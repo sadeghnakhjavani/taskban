@@ -113,7 +113,7 @@ export const MeetingsView: React.FC<{
     const m = byId.get(item.key)!
     const done = m.actionItems.filter((a) => a.done).length
     return (
-      <Link
+      <Link data-shortcut="item"
         className="tb-lift group flex flex-col gap-2 rounded-xl border bg-background/60 p-3 hover:border-orange-500/40 sm:flex-row sm:items-center sm:gap-4"
         href={item.href!}
       >
@@ -186,7 +186,7 @@ export const MeetingsView: React.FC<{
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex h-10 items-center gap-0.5 rounded-full border bg-card p-0.5" role="group">
           {(['upcoming', 'past', 'calendar'] as const).map((value) => (
-            <button
+            <button data-shortcut="view"
               aria-pressed={view === value}
               className={cn(
                 'h-full cursor-pointer rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors',
@@ -206,7 +206,7 @@ export const MeetingsView: React.FC<{
           ))}
         </div>
         <span className="grow" />
-        <Button className="h-10 rounded-xl" onClick={() => setCreating({})} type="button">
+        <Button data-shortcut="new" className="h-10 rounded-xl" onClick={() => setCreating({})} type="button">
           <CalendarPlus aria-hidden className="size-4" />
           {t('meetings.new')}
         </Button>

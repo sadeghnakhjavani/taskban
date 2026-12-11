@@ -380,7 +380,7 @@ const SortableCard: React.FC<{
     <li
       ref={setNodeRef}
       className={cn(
-        'tb-card cursor-pointer touch-manipulation outline-none',
+        'tb-card cursor-pointer touch-manipulation rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary',
         canDrag && 'active:cursor-grabbing',
         isDragging && 'opacity-40',
       )}
@@ -389,6 +389,17 @@ const SortableCard: React.FC<{
       title={canDrag ? t('card.dragHint') : undefined}
       {...attributes}
       {...listeners}
+      data-shortcut="item"
+      onKeyDown={(e) => {
+        listeners?.onKeyDown?.(e)
+        // While dragging, Enter drops the card.
+        if (isDragging || e.defaultPrevented || e.key !== 'Enter' || e.target !== e.currentTarget)
+          return
+        e.preventDefault()
+        onOpen()
+      }}
+      // A card nobody may drag still takes the keyboard.
+      tabIndex={0}
     >
       <CardFace canTick={canDrag} lookup={lookup} onToggle={onToggle} sort={sort} task={task} />
     </li>
@@ -536,7 +547,7 @@ const StatusColumn: React.FC<{
       </SortableContext>
 
       {canAddCards && (
-        <button
+        <button data-shortcut="new"
           className="flex min-h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-muted/40 px-2 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
           onClick={onAddCard}
           type="button"
@@ -620,7 +631,11 @@ export const Board: React.FC<{
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    // Space picks a card up and drops it; Enter is left for opening it.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'], start: ['Space'] },
+    }),
   )
   const [dragging, setDragging] = useState<BoardTask | null>(null)
   const origin = useRef<{ columns: Columns; status: TaskStatus } | null>(null)

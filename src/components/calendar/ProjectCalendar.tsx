@@ -51,6 +51,7 @@ import { cn } from '@/utilities/cn'
 import type { PlannedRow } from '@/lib/series'
 
 import { ReminderDialog, type ReminderItem } from './ReminderDialog'
+import { SidePanel } from './SidePanel'
 
 export type CalendarProps = ProjectTaskData & {
   birthdays: Birthday[]
@@ -457,16 +458,16 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
         <div className="flex flex-wrap items-center gap-2">
           {view === 'month' && (
             <>
-              <button aria-label={t('calendar.prev')} className={iconButton} onClick={() => step(-1)} type="button">
+              <button aria-label={t('calendar.prev')} className={iconButton} data-shortcut="prev" onClick={() => step(-1)} type="button">
                 <Prev aria-hidden className="size-4" />
               </button>
               <h2 aria-live="polite" className="min-w-32 text-center text-base font-bold">
                 {monthTitle(month.y, month.m, locale)}
               </h2>
-              <button aria-label={t('calendar.next')} className={iconButton} onClick={() => step(1)} type="button">
+              <button aria-label={t('calendar.next')} className={iconButton} data-shortcut="next" onClick={() => step(1)} type="button">
                 <Next aria-hidden className="size-4" />
               </button>
-              <Button className="h-10 rounded-xl" onClick={goToday} type="button" variant="outline">
+              <Button className="h-10 rounded-xl" data-shortcut="today" onClick={goToday} type="button" variant="outline">
                 {t('gantt.today')}
               </Button>
             </>
@@ -479,6 +480,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
                   'h-full cursor-pointer rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground',
                   view === value && 'bg-primary/10 text-primary',
                 )}
+                data-shortcut="view"
                 key={value}
                 onClick={() => setView(value)}
                 type="button"
@@ -487,6 +489,10 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
               </button>
             ))}
           </div>
+          {/* The keyboard's way to add to the picked day (see `Shortcuts`). */}
+          {canEdit && (
+            <button aria-hidden className="sr-only" data-shortcut="new" onClick={() => setDayOpen(selected)} tabIndex={-1} type="button" />
+          )}
           <span className="grow" />
           <MultiFilter
             allIcon={<Users aria-hidden className="size-4 text-muted-foreground" />}
@@ -545,11 +551,12 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
               {dayList(selected)}
             </section>
             {unscheduled.length > 0 && (
-              <aside className="flex max-h-[40rem] flex-col gap-1.5 overflow-y-auto rounded-2xl border bg-card p-3 xl:w-60">
-                <h3 className="text-sm font-bold">{t('gantt.noDue')}</h3>
+              <SidePanel at="xl" id="unscheduled" title={t('gantt.noDue')}>
                 {canEdit && <p className="text-xs text-muted-foreground">{t('calendar.unscheduled.hint')}</p>}
-                {unscheduled.map((task) => chip({ key: `t${task.id}`, kind: 'task', task }))}
-              </aside>
+                <div className="flex max-h-[34rem] flex-col gap-1.5 overflow-y-auto">
+                  {unscheduled.map((task) => chip({ key: `t${task.id}`, kind: 'task', task }))}
+                </div>
+              </SidePanel>
             )}
           </div>
         )}

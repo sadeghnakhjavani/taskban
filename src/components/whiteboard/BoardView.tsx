@@ -6,10 +6,10 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 import type { ShareRow } from '@/app/(app)/shareActions'
-import { renameWhiteboard, setWhiteboardLink } from '@/app/(app)/whiteboardActions'
+import { renameWhiteboard } from '@/app/(app)/whiteboardActions'
 import { Avatar } from '@/components/shell/Avatar'
-import { PublicLinkDialog } from '@/components/shell/PublicLinkDialog'
 import { ShareButton } from '@/components/shell/ShareDialog'
+import { WhiteboardLinkDialog } from '@/components/whiteboard/WhiteboardLinkDialog'
 import type { Colleague } from '@/lib/workspace'
 import type { SceneElement } from '@/lib/whiteboard'
 import { useI18n } from '@/providers/I18n'
@@ -90,7 +90,7 @@ export const BoardView: React.FC<{
     setLeaving(true)
     await presence?.flush().catch(() => undefined)
     if (isOwner) await rename()
-    router.push('/whiteboard')
+    router.push('/whiteboards')
   }
 
   const saving = liveRole === 'edit' ? (presence?.saving ?? 'saved') : 'saved'
@@ -167,23 +167,7 @@ export const BoardView: React.FC<{
         <WhiteboardEditor bar={bar} board={board} initialColor={color} initialElements={initialElements} initialRole={role} onPresence={onPresence} />
       </div>
       {isOwner && (
-        <PublicLinkDialog
-          canManage
-          description={t('whiteboard.link.body')}
-          notAllowed={t('whiteboard.link.notAllowed')}
-          offHint={t('whiteboard.link.offHint')}
-          onAction={async (action) => {
-            const result = await setWhiteboardLink(id, action)
-            if (result.error) return { error: result.error }
-            setToken(result.token ?? null)
-            return {}
-          }}
-          onOpenChange={setLinkOpen}
-          open={linkOpen}
-          shareTitle={title}
-          title={t('whiteboard.link.title')}
-          url={token ? `${origin}/w/${token}` : null}
-        />
+        <WhiteboardLinkDialog id={id} onOpenChange={setLinkOpen} onToken={setToken} open={linkOpen} title={title} token={token} />
       )}
     </div>
   )

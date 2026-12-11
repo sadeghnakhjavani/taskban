@@ -51,7 +51,6 @@ describe('radar report', () => {
     // 10 December 2026 is 19 Azar: the month starts on 22 November; 1 November is in Aban.
     expect(new Date(mine.months.at(-1)!.from + 3.5 * 3_600_000).toISOString().slice(0, 10)).toBe('2026-11-22')
     expect(mine.months.at(-2)!.done).toBe(1)
-    expect(buildReport(tasks, { days: 7, me: 5, now }).shares).toEqual([[1, 1]])
   })
 
   it('uses weekly bars for the quarter, covering exactly the range', () => {

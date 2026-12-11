@@ -6,12 +6,13 @@ import { getPayload } from 'payload'
 import React from 'react'
 
 import { relId, sameId } from '@/access/taskban/roles'
+import { AvatarStack } from '@/components/shell/AvatarStack'
 import { EmptyState, PageHeader } from '@/components/shell/Page'
 import { ShareButton } from '@/components/shell/ShareDialog'
-import { getColleagues } from '@/lib/workspace'
+import { getColleagues, mediaUrl } from '@/lib/workspace'
 
 import { pageContext } from '../session'
-import { NewWhiteboard, WhiteboardMenu } from './WhiteboardControls'
+import { NewWhiteboard, WhiteboardCardLink, WhiteboardMenu } from './WhiteboardControls'
 
 export const metadata: Metadata = { title: 'Whiteboard' }
 
@@ -32,18 +33,20 @@ export default async function WhiteboardsPage() {
     }),
   ])
   const when = new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })
-  const owners = new Map<string, string>()
-  const otherOwners = [...new Set(docs.map((d) => String(relId(d.owner))).filter((id) => id !== String(user.id)))]
-  if (otherOwners.length) {
-    const { docs: people } = await payload.find({
+  // Owners and everyone a board is shared with, for the names and faces on the cards. Mobile numbers
+  // are not loaded: people a board is shared with need not know each other.
+  const people = new Map<string, { avatarUrl: null | string; id: number; name: null | string }>()
+  const ids = [...new Set(docs.flatMap((d) => [d.owner, ...(d.shares ?? []).map((s) => s.user)]).map((v) => String(relId(v))))]
+  if (ids.length) {
+    const { docs: found } = await payload.find({
       collection: 'users',
-      depth: 0,
+      depth: 1,
       overrideAccess: true,
       pagination: false,
-      select: { mobile: true, name: true },
-      where: { id: { in: otherOwners } },
+      select: { avatar: true, name: true },
+      where: { id: { in: ids } },
     })
-    for (const p of people) owners.set(String(p.id), p.name || p.mobile)
+    for (const p of found) people.set(String(p.id), { avatarUrl: mediaUrl(p.avatar), id: p.id, name: p.name ?? null })
   }
 
   return (
@@ -63,6 +66,7 @@ export default async function WhiteboardsPage() {
               permission: s.permission === 'edit' ? ('edit' as const) : ('view' as const),
               user: Number(relId(s.user)),
             }))
+            const sharees = shares.flatMap((s) => people.get(String(s.user)) ?? [])
             return (
               <li className="group relative flex flex-col overflow-hidden rounded-3xl border bg-card transition-shadow hover:shadow-md" key={board.id}>
                 <div className="tb-wb-preview relative grid aspect-[16/9] place-items-center overflow-hidden border-b bg-muted/30 p-4">
@@ -78,7 +82,7 @@ export default async function WhiteboardsPage() {
                 <div className="flex items-start gap-3 p-4">
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate font-bold" dir="auto">
-                      <Link className="after:absolute after:inset-0" href={`/whiteboard/${board.id}`}>
+                      <Link className="after:absolute after:inset-0" href={`/whiteboards/${board.id}`}>
                         {board.title}
                       </Link>
                     </h2>
@@ -88,15 +92,20 @@ export default async function WhiteboardsPage() {
                 </div>
                 <footer className="relative z-10 flex items-center justify-between gap-2 px-4 pb-4 text-xs text-muted-foreground">
                   {mine ? (
-                    <ShareButton collection="whiteboards" colleagues={colleagues} id={board.id} shares={shares} title={board.title} />
+                    <span className="flex items-center gap-1">
+                      <ShareButton collection="whiteboards" colleagues={colleagues} id={board.id} shares={shares} title={board.title} />
+                      <WhiteboardCardLink id={board.id} title={board.title} token={board.shareToken ?? null} />
+                    </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5">
                       <Users aria-hidden className="size-3.5" />
-                      {t('whiteboard.sharedBy', { name: owners.get(String(relId(board.owner))) ?? '' })}
+                      {t('whiteboard.sharedBy', { name: people.get(String(relId(board.owner)))?.name ?? t('team.noName') })}
                     </span>
                   )}
-                  {!canEdit && <span className="rounded-full bg-muted px-2 py-0.5">{t('whiteboard.viewOnly')}</span>}
-                  {mine && board.shareToken && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-600 dark:text-emerald-300">{t('whiteboard.link.badge')}</span>}
+                  <span className="ms-auto flex shrink-0 items-center gap-2">
+                    {!canEdit && <span className="rounded-full bg-muted px-2 py-0.5">{t('whiteboard.viewOnly')}</span>}
+                    <AvatarStack people={sharees} />
+                  </span>
                 </footer>
               </li>
             )

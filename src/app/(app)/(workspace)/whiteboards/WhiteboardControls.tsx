@@ -1,8 +1,8 @@
 'use client'
 
-import { Loader2, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Link2, Loader2, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import React, { useState, useTransition } from 'react'
+import React, { useEffect, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 import { createWhiteboard, deleteWhiteboard, renameWhiteboard } from '@/app/(app)/whiteboardActions'
@@ -11,7 +11,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { WhiteboardLinkDialog } from '@/components/whiteboard/WhiteboardLinkDialog'
 import { useI18n } from '@/providers/I18n'
+import { cn } from '@/utilities/cn'
 
 /** "New whiteboard": a title and, optionally, one of the user's projects; opens the new board. */
 export const NewWhiteboard: React.FC<{ projects: Array<{ id: number; name: string }> }> = ({ projects }) => {
@@ -28,7 +30,7 @@ export const NewWhiteboard: React.FC<{ projects: Array<{ id: number; name: strin
       const result = await createWhiteboard(title, project ? Number(project) : null)
       if (result.error || !result.id) return void toast.error(result.error ?? t('common.error'))
       setOpen(false)
-      router.push(`/whiteboard/${result.id}`)
+      router.push(`/whiteboards/${result.id}`)
     })
   }
 
@@ -156,6 +158,32 @@ export const WhiteboardMenu: React.FC<{ canEdit: boolean; id: number; isOwner: b
           </form>
         </DialogContent>
       </Dialog>
+    </>
+  )
+}
+
+/** The public link button on an owned board's card; green while the link is on. */
+export const WhiteboardCardLink: React.FC<{ id: number; title: string; token: null | string }> = ({ id, title, token: initial }) => {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const [token, setToken] = useState(initial)
+  useEffect(() => setToken(initial), [initial])
+  return (
+    <>
+      <button
+        className={cn(
+          'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs transition-colors',
+          token
+            ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-300'
+            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+        )}
+        onClick={() => setOpen(true)}
+        type="button"
+      >
+        <Link2 aria-hidden className="size-3.5" />
+        {t('whiteboard.link.title')}
+      </button>
+      <WhiteboardLinkDialog id={id} onOpenChange={setOpen} onToken={setToken} open={open} title={title} token={token} />
     </>
   )
 }

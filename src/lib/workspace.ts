@@ -65,7 +65,7 @@ const toProject = (p: Project, pinned: Set<string>, avatars: Map<string, string>
   updatedAt: p.updatedAt,
 })
 
-const mediaUrl = (value: unknown) =>
+export const mediaUrl = (value: unknown) =>
   typeof value === 'object' && value ? ((value as Media).url ?? null) : null
 
 const toSummary = (ws: WorkspaceDoc, role: WorkspaceRole): WorkspaceSummary => ({

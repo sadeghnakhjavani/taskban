@@ -135,7 +135,7 @@ const SidebarContent: React.FC<{
   // Personal: belongs to the user, not to any workspace (calendar across all of them; whiteboards, notes and maps shareable).
   const personalNav: NavItem[] = [
     { href: '/calendar', icon: CalendarRange, label: 'nav.calendar', tone: 'text-sky-500 bg-sky-500/10' },
-    { href: '/whiteboard', icon: PenTool, label: 'nav.whiteboardMine', tone: 'text-teal-500 bg-teal-500/10' },
+    { href: '/whiteboards', icon: PenTool, label: 'nav.whiteboardMine', tone: 'text-teal-500 bg-teal-500/10' },
     { href: '/notes', icon: NotebookPen, label: 'nav.notes', tone: 'text-amber-500 bg-amber-500/10' },
     { href: '/mindmaps', icon: Network, label: 'nav.mindmaps', tone: 'text-fuchsia-500 bg-fuchsia-500/10' },
   ]
@@ -272,22 +272,31 @@ const SidebarContent: React.FC<{
           <ThemeSwitch />
         </div>
         <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent/70 p-2.5">
-          <Avatar id={user.id} name={user.name} online src={user.avatarUrl} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-sidebar-accent-foreground">
-              {user.name || digits(user.mobile.replace(/^\+98/, '0'))}
-            </p>
-            <p
-              className={cn(
-                'truncate text-xs',
-                user.plan === 'free'
-                  ? 'font-medium text-amber-600 dark:text-amber-400'
-                  : 'text-muted-foreground',
-              )}
-            >
-              {t(`plan.${user.plan}`)}
-            </p>
-          </div>
+          <Link
+            aria-current={pathname === '/me' ? 'page' : undefined}
+            aria-label={t('me.open')}
+            className="-m-1 flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 transition-colors hover:bg-background/70"
+            href="/me"
+            onClick={onNavigate}
+            title={t('me.open')}
+          >
+            <Avatar id={user.id} name={user.name} online src={user.avatarUrl} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-sidebar-accent-foreground">
+                {user.name || digits(user.mobile.replace(/^\+98/, '0'))}
+              </p>
+              <p
+                className={cn(
+                  'truncate text-xs',
+                  user.plan === 'free'
+                    ? 'font-medium text-amber-600 dark:text-amber-400'
+                    : 'text-muted-foreground',
+                )}
+              >
+                {t(`plan.${user.plan}`)}
+              </p>
+            </div>
+          </Link>
           <Link
             aria-label={t('user.logout')}
             className="grid size-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"

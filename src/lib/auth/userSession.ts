@@ -184,6 +184,24 @@ export const revokeUserSession = async (req: PayloadRequest, userId: number, sid
   )
 }
 
+/** Signs the user out of every session but `keepSid` (this browser). */
+export const revokeOtherSessions = async (req: PayloadRequest, userId: number, keepSid: string) => {
+  const user = await req.payload.findByID({
+    collection: 'users',
+    depth: 0,
+    disableErrors: true,
+    id: userId,
+    overrideAccess: true,
+    req,
+  })
+  if (!user) return
+  await saveSessions(
+    req,
+    userId,
+    activeSessions(user.sessions).filter((session) => session.id === keepSid),
+  )
+}
+
 export const sessionCookie = (token: string, maxAgeSeconds: number) =>
   [
     `${USER_SESSION_COOKIE}=${token}`,

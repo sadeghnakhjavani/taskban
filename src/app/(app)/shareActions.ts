@@ -19,7 +19,7 @@ export type ShareInvite = { mobile: string; permission: SharePermission }
 
 type Result = { error?: string; id?: number; ok?: boolean; people?: Colleague[]; rows?: ShareRow[] }
 
-const PATHS = { mindmaps: '/mindmaps', notes: '/notes', whiteboards: '/whiteboard' } as const
+const PATHS = { mindmaps: '/mindmaps', notes: '/notes', whiteboards: '/whiteboards' } as const
 
 /**
  * Who a personal note, mind map or whiteboard is shared with (its owner only; the collection hook allows

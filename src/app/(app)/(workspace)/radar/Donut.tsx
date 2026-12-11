@@ -13,7 +13,7 @@ export const OTHER_COLOR = 'var(--muted-foreground)'
 
 export type Slice = { color: string; count: number; href?: string; label: string; percent: string; shown: string }
 
-/** Finished work by project: a ring with the total inside, and every slice written out beside it. */
+/** Work by project: a ring with the total inside, and every slice written out beside it. */
 export const Donut: React.FC<{ slices: Slice[]; total: string; unit: string }> = ({ slices, total, unit }) => {
   const sum = slices.reduce((all, s) => all + s.count, 0)
   const gap = slices.length > 1 ? 0.8 : 0

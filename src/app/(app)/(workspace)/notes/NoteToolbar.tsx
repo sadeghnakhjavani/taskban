@@ -20,7 +20,7 @@ import {
   RotateCcw,
   Signature,
   Undo2,
-  UserPlus,
+  Users,
 } from 'lucide-react'
 import React, { useRef, useState } from 'react'
 
@@ -271,14 +271,14 @@ export const NoteToolbar: React.FC<ToolbarProps> = (p) => {
           title={note.title || t('nav.notes')}
           trigger={(open) => (
             <button className={iconButton} onClick={open} title={t('keep.collaborator')} type="button">
-              <UserPlus aria-hidden className="size-[18px]" />
+              <Users aria-hidden className="size-[18px]" />
             </button>
           )}
         />
       ) : (
         p.mode !== 'card' && (
           <button className={iconButton} disabled title={t('keep.collaborator')} type="button">
-            <UserPlus aria-hidden className="size-[18px]" />
+            <Users aria-hidden className="size-[18px]" />
           </button>
         )
       )}

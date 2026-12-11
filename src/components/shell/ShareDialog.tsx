@@ -1,6 +1,6 @@
 'use client'
 
-import { Loader2, Search, Share2, UserPlus, X } from 'lucide-react'
+import { Loader2, Search, UserPlus, Users, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useMemo, useState, useTransition } from 'react'
 import { toast } from 'sonner'
@@ -125,7 +125,7 @@ export const ShareButton: React.FC<{
           onClick={openDialog}
           type="button"
         >
-          <Share2 aria-hidden className="size-3.5" />
+          <Users aria-hidden className="size-3.5" />
           {count ? t('share.count', { count: digits(String(count)) }) : t('share.action')}
         </button>
       )}

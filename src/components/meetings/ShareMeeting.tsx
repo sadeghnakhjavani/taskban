@@ -1,6 +1,6 @@
 'use client'
 
-import { Share2 } from 'lucide-react'
+import { Link2 } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 
 import { setMeetingShare } from '@/app/(app)/meetingActions'
@@ -28,7 +28,7 @@ export const ShareMeeting: React.FC<{ canShare: boolean; meetingId: number; meet
   return (
     <>
       <Button className="relative h-10 rounded-xl" onClick={() => setOpen(true)} type="button" variant="outline">
-        <Share2 aria-hidden className="size-4" />
+        <Link2 aria-hidden className="size-4" />
         {t('meetings.share')}
         {token && <span aria-hidden className="tb-online absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />}
       </Button>

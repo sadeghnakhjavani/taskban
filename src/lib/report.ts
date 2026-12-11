@@ -94,7 +94,6 @@ export const buildReport = (tasks: ReportTask[], { calendar = 'persian', days, m
   const cycles: number[] = []
   const months: Month[] = monthStarts(now, calendar).map((from) => ({ created: 0, done: 0, from }))
   const monthOf = (at: number) => months.findLast((m) => at >= m.from)
-  const shares = new Map<number, number>()
   let lastCreated: Latest | null = null
   let lastDone: Latest | null = null
   let totalCreated = 0
@@ -140,7 +139,6 @@ export const buildReport = (tasks: ReportTask[], { calendar = 'persian', days, m
     if (inRange) {
       done++
       cycles.push(completedAt - createdAt)
-      shares.set(project, (shares.get(project) ?? 0) + 1)
       const bin = binOf(completedAt)
       if (bin) bin.done++
     } else if (completedAt !== null && completedAt >= previous) donePrevious++
@@ -209,8 +207,6 @@ export const buildReport = (tasks: ReportTask[], { calendar = 'persian', days, m
     open,
     overdue,
     priority,
-    /** Tasks finished in the range, per project, most first. */
-    shares: [...shares].sort((a, b) => b[1] - a[1]),
     status,
     totalCreated,
     totalDone,

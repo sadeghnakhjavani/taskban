@@ -67,7 +67,7 @@ export async function createWhiteboard(title: string, projectId?: null | number)
       overrideAccess: false,
       user,
     })
-    revalidatePath('/whiteboard')
+    revalidatePath('/whiteboards')
     return { id: board.id, ok: true }
   } catch (err) {
     const message = err instanceof Error ? err.message : ''
@@ -86,7 +86,7 @@ export async function renameWhiteboard(id: number, title: string): Promise<Resul
   const a = await access(payload, user, id)
   if (!a?.canEdit) return { error: t('workspace.notAllowed') }
   await payload.update({ collection: 'whiteboards', data: { title: clean }, depth: 0, id, overrideAccess: false, user })
-  revalidatePath('/whiteboard')
+  revalidatePath('/whiteboards')
   return { ok: true }
 }
 
@@ -101,7 +101,7 @@ export async function deleteWhiteboard(id: number): Promise<Result> {
   } catch {
     return { error: t('common.error') }
   }
-  revalidatePath('/whiteboard')
+  revalidatePath('/whiteboards')
   return { ok: true }
 }
 
@@ -217,7 +217,8 @@ export async function setWhiteboardLink(id: number, action: 'off' | 'on' | 'rene
   const token =
     action === 'off' ? null : action === 'on' && a.doc.shareToken ? a.doc.shareToken : randomBytes(18).toString('base64url')
   await payload.update({ collection: 'whiteboards', data: { shareToken: token }, depth: 0, id, overrideAccess: true })
-  revalidatePath(`/whiteboard/${id}`)
+  revalidatePath(`/whiteboards/${id}`)
+  revalidatePath('/whiteboards')
   return { token }
 }
 

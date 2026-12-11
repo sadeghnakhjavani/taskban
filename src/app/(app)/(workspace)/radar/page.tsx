@@ -81,6 +81,7 @@ type OwnKey =
   | 'priority'
   | 'projects'
   | 'share'
+  | 'shareNone'
   | 'throughput'
   | 'urgent'
   | `kpi.${'approval' | 'cycle' | 'done' | 'open' | 'overdue'}`
@@ -197,12 +198,16 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
   const loadPeak = Math.max(1, ...report.loads.map((l) => l.open))
   const rangeHint = t('radar.lastDays', { n: num(days) })
 
-  const top = report.shares.slice(0, SLICE_COLORS.length)
-  const rest = report.shares.slice(SLICE_COLORS.length).reduce((sum, [, count]) => sum + count, 0)
+  // What is still to do, by project: a snapshot, whatever the range.
+  const shares = [...report.health]
+    .flatMap(([id, row]): [number, number][] => (row.open ? [[id, row.open]] : []))
+    .sort((a, b) => b[1] - a[1])
+  const top = shares.slice(0, SLICE_COLORS.length)
+  const rest = shares.slice(SLICE_COLORS.length).reduce((sum, [, count]) => sum + count, 0)
   const slices = [
-    ...top.map(([id, count], i) => ({ color: SLICE_COLORS[i]!, count, href: finished({ project: [String(id)] }), label: projectById.get(id)?.name ?? '' })),
+    ...top.map(([id, count], i) => ({ color: SLICE_COLORS[i]!, count, href: open({ project: [String(id)] }), label: projectById.get(id)?.name ?? '' })),
     ...(rest ? [{ color: OTHER_COLOR, count: rest, label: t('radar.other') }] : []),
-  ].map((s) => ({ ...s, percent: asPercent.format(percent(s.count, report.done) / 100), shown: num(s.count) }))
+  ].map((s) => ({ ...s, percent: asPercent.format(percent(s.count, report.open) / 100), shown: num(s.count) }))
 
   const month = date({ month: 'long' })
   const monthYear = date({ month: 'long', year: 'numeric' })
@@ -355,11 +360,11 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
             )}
           </Widget>
 
-          <Widget className={mine ? 'lg:col-span-3' : 'lg:col-span-2'} hint={rangeHint} title={own('share')}>
+          <Widget className={mine ? 'lg:col-span-3' : 'lg:col-span-2'} title={own('share')}>
             {slices.length ? (
-              <Donut slices={slices} total={num(report.done)} unit={t('radar.finished')} />
+              <Donut slices={slices} total={num(report.open)} unit={t('radar.col.open')} />
             ) : (
-              <Nothing text={t('radar.shareNone')} />
+              <Nothing text={own('shareNone')} />
             )}
           </Widget>
 

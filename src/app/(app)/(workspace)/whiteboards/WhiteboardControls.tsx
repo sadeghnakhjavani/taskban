@@ -6,7 +6,8 @@ import React, { useEffect, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 import { createWhiteboard, renameWhiteboard } from '@/app/(app)/whiteboardActions'
-import { CopyLinkButton } from '@/components/shell/CopyLinkButton'
+import { useLinkDialog } from '@/hooks/useLinkDialog'
+import { CopyLinkButton, ShareIconButton } from '@/components/shell/CopyLinkButton'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -158,13 +159,16 @@ export const WhiteboardLinkButton: React.FC<{
   token: null | string
 }> = ({ copyPrefix, id, title, token: initial }) => {
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useLinkDialog(`whiteboard:${id}`)
   const [token, setToken] = useState(initial)
   useEffect(() => setToken(initial), [initial])
   return (
     <>
       {copyPrefix && token ? (
-        <CopyLinkButton path={`${copyPrefix}${token}`} />
+        <>
+          <CopyLinkButton path={`${copyPrefix}${token}`} />
+          <ShareIconButton onClick={() => setOpen(true)} />
+        </>
       ) : (
         <button
           aria-label={t('whiteboard.link.title')}

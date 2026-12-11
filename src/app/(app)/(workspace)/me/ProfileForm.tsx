@@ -23,7 +23,6 @@ export type Profile = {
   birthDate: null | string
   email: string
   id: number
-  mobile: string
   name: string
 }
 
@@ -193,20 +192,6 @@ export const ProfileForm: React.FC<{ profile: Profile; thisYear: number }> = ({
             type="email"
             value={email}
           />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="me-mobile">{t('me.mobile')}</Label>
-          <Input
-            aria-describedby="me-mobile-hint"
-            className="h-11 rounded-xl text-start"
-            dir="ltr"
-            id="me-mobile"
-            readOnly
-            value={digits(profile.mobile.replace(/^\+98/, '0'))}
-          />
-          <p className="text-xs leading-5 text-muted-foreground" id="me-mobile-hint">
-            {t('me.mobile.hint')}
-          </p>
         </div>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">{t('me.birthDate')}</legend>

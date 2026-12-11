@@ -4,7 +4,8 @@ import { Link2 } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 
 import { setMindmapLink } from '@/app/(app)/shareActions'
-import { CopyLinkButton } from '@/components/shell/CopyLinkButton'
+import { useLinkDialog } from '@/hooks/useLinkDialog'
+import { CopyLinkButton, ShareIconButton } from '@/components/shell/CopyLinkButton'
 import { PublicLinkDialog } from '@/components/shell/PublicLinkDialog'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
@@ -19,7 +20,7 @@ export const MindmapLinkButton: React.FC<{
   token: null | string
 }> = ({ className, copyPrefix, id, title, token: initial }) => {
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useLinkDialog(`mindmap:${id}`)
   const [token, setToken] = useState(initial)
   const [origin, setOrigin] = useState('')
   useEffect(() => setOrigin(window.location.origin), [])
@@ -27,7 +28,10 @@ export const MindmapLinkButton: React.FC<{
   return (
     <>
       {copyPrefix && token ? (
-        <CopyLinkButton path={`${copyPrefix}${token}`} />
+        <>
+          <CopyLinkButton path={`${copyPrefix}${token}`} />
+          <ShareIconButton onClick={() => setOpen(true)} />
+        </>
       ) : (
         <button
           aria-label={t('mindmaps.link.title')}

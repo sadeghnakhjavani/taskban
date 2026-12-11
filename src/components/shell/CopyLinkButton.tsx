@@ -1,6 +1,6 @@
 'use client'
 
-import { Copy } from 'lucide-react'
+import { Copy, Share2 } from 'lucide-react'
 import React from 'react'
 import { toast } from 'sonner'
 
@@ -31,6 +31,22 @@ export const CopyLinkButton: React.FC<{ path: null | string }> = ({ path }) => {
       type="button"
     >
       <Copy aria-hidden className="size-4" />
+    </button>
+  )
+}
+
+/** The share icon beside the copy icon: opens the public-link dialog again (send, renew, turn off). */
+export const ShareIconButton: React.FC<{ onClick: () => void }> = ({ onClick }) => {
+  const { t } = useI18n()
+  return (
+    <button
+      aria-label={t('share.action')}
+      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      onClick={onClick}
+      title={t('share.action')}
+      type="button"
+    >
+      <Share2 aria-hidden className="size-4" />
     </button>
   )
 }

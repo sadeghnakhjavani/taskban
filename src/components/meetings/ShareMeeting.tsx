@@ -4,7 +4,8 @@ import { Link2 } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 
 import { setMeetingShare } from '@/app/(app)/meetingActions'
-import { CopyLinkButton } from '@/components/shell/CopyLinkButton'
+import { useLinkDialog } from '@/hooks/useLinkDialog'
+import { CopyLinkButton, ShareIconButton } from '@/components/shell/CopyLinkButton'
 import { PublicLinkDialog } from '@/components/shell/PublicLinkDialog'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/providers/I18n'
@@ -25,7 +26,7 @@ export const ShareMeeting: React.FC<{
   token: null | string
 }> = ({ canShare, compact, copyPrefix, meetingId, meetingTitle, token: initial }) => {
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useLinkDialog(`meeting:${meetingId}`)
   const [token, setToken] = useState(initial)
   const [origin, setOrigin] = useState('')
   useEffect(() => setOrigin(window.location.origin), [])
@@ -34,7 +35,10 @@ export const ShareMeeting: React.FC<{
   return (
     <>
       {compact && copyPrefix && token ? (
-        <CopyLinkButton path={`${copyPrefix}${token}`} />
+        <>
+          <CopyLinkButton path={`${copyPrefix}${token}`} />
+          <ShareIconButton onClick={() => setOpen(true)} />
+        </>
       ) : compact ? (
         <button
           aria-label={t('meetings.share')}

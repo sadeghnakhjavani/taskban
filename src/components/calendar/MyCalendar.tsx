@@ -1,7 +1,7 @@
 'use client'
 
 import { CalendarDays, Loader2, LogOut, PanelLeft, Plus, RefreshCw } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -85,6 +85,16 @@ export const MyCalendar: React.FC<{
   const [openMeeting, setOpenMeeting] = useState<null | number>(null)
   const [collapsed, setCollapsed] = useBoolPref('taskban:calendar-panel:calendars', false)
   const [creating, setCreating] = useState<Date | null>(null)
+  // `?new=task|meeting|reminder` (the quick-create button): ask for the project, then open the form.
+  const [quickKind, setQuickKind] = useState<CreateKind | undefined>()
+  const searchParams = useSearchParams()
+  const wanted = searchParams.get('new')
+  useEffect(() => {
+    if (wanted !== 'task' && wanted !== 'meeting' && wanted !== 'reminder') return
+    setQuickKind(wanted)
+    setCreating(new Date())
+    router.replace('/calendar')
+  }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
   const [adding, setAdding] = useState<null | { day: Date; projectId: number; what: CreateKind }>(
     null,
   )
@@ -370,10 +380,15 @@ export const MyCalendar: React.FC<{
       {creating && (
         <CalendarCreate
           day={creating}
-          onClose={() => setCreating(null)}
+          kind={quickKind}
+          onClose={() => {
+            setCreating(null)
+            setQuickKind(undefined)
+          }}
           onPick={(what, projectId) => {
             setAdding({ day: creating, projectId, what })
             setCreating(null)
+            setQuickKind(undefined)
           }}
           projects={targets.filter((p) => !p.archived)}
         />

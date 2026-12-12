@@ -171,7 +171,8 @@ export default async function MePage({
   return (
     <>
       <PageHeader subtitle={t('me.subtitle')} title={t('me.title')} />
-      <div className="flex w-full flex-col gap-6">
+      {/* The header, tabs and content take 60% of the width from the start side (the right in Farsi) on wide screens. */}
+      <div className="flex w-full flex-col gap-6 lg:w-3/5">
         <div className="tb-stagger flex min-w-0 flex-col gap-6">
           <Card className="flex flex-wrap items-center gap-4 bg-gradient-to-br from-primary/10 to-transparent p-5 sm:p-6">
             <Avatar

@@ -32,6 +32,7 @@ import { cn } from '@/utilities/cn'
 import { Avatar } from './Avatar'
 import { BrandMark } from './BrandMark'
 import { InviteDialog } from './InviteDialog'
+import { QuickCreate } from './QuickCreate'
 import { LanguageSwitch } from './LanguageSwitch'
 import { Shortcuts, SHORTCUTS_EVENT } from './Shortcuts'
 import { ThemeSwitch } from './ThemeSwitch'
@@ -388,6 +389,7 @@ export const AppShell: React.FC<{
         </div>
       </main>
 
+      <QuickCreate />
       <Shortcuts onInvite={workspace.adminProjects.length > 0 ? openInvite : undefined} />
 
       <InviteDialog

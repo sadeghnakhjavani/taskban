@@ -914,6 +914,15 @@ const Composer: React.FC<{
     setDraft(blankDraft(me, isList, { ...defaults, ...extra }))
   }
 
+  // `/notes?new=1` (the quick-create button) starts a note at once.
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (!canCreate || url.searchParams.get('new') !== '1') return
+    url.searchParams.delete('new')
+    window.history.replaceState(window.history.state, '', url)
+    start(false)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const close = useCallback(
     async (extra: Partial<NoteDTO> = {}) => {
       const d = draftRef.current

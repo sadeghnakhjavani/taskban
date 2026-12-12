@@ -4,6 +4,7 @@ import { BellRing, SquareCheckBig, Users } from 'lucide-react'
 import React, { useState } from 'react'
 
 import { formatLongDay } from '@/components/board/DuePicker'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/providers/I18n'
@@ -14,10 +15,12 @@ export type CreateKind = 'meeting' | 'reminder' | 'task'
 /** What to make on a day, and in which project: three big buttons under a project picker. */
 export const CalendarCreate: React.FC<{
   day: Date
+  /** Already chosen (from the quick-create button): only the project is asked. */
+  kind?: CreateKind
   onClose: () => void
   onPick: (what: CreateKind, projectId: number) => void
   projects: { id: number; name: string }[]
-}> = ({ day, onClose, onPick, projects }) => {
+}> = ({ day, kind, onClose, onPick, projects }) => {
   const { dir, locale, t } = useI18n()
   const [projectId, setProjectId] = useState(projects[0]?.id ?? 0)
   const kinds = [
@@ -52,7 +55,12 @@ export const CalendarCreate: React.FC<{
                 ))}
               </NativeSelect>
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            {kind && (
+              <Button className="h-11 rounded-xl" onClick={() => onPick(kind, projectId)} type="button">
+                {t(kinds.find((k) => k[0] === kind)![2])}
+              </Button>
+            )}
+            <div className={cn('grid grid-cols-3 gap-2', kind && 'hidden')}>
               {kinds.map(([what, Icon, label, tone]) => (
                 <button
                   className="tb-lift flex cursor-pointer flex-col items-center gap-2 rounded-2xl border bg-card p-3 text-center text-sm font-semibold hover:border-primary/40"

@@ -14,7 +14,10 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   const [workspace, invitations] = await Promise.all([getWorkspace(user), myPendingInvitations(user)])
 
   const shellUser: ShellUser = {
-    avatarUrl: typeof user.avatar === 'object' && user.avatar ? (user.avatar.url ?? null) : null,
+    // The session user's avatar is only an id; the teammates list (depth-resolved) has its URL.
+    avatarUrl:
+      workspace.teammates.find((p) => p.you)?.avatarUrl ??
+      (typeof user.avatar === 'object' && user.avatar ? (user.avatar.url ?? null) : null),
     id: user.id,
     mobile: user.mobile,
     name: user.name ?? null,

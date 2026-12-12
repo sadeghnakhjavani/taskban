@@ -26,13 +26,13 @@ import {
 import { immutable, setCreatedBy } from '@/hooks/taskban/setCreatedBy'
 import { logActivityAfterChange, logActivityAfterDelete } from '@/hooks/taskban/logActivity'
 import { dropUnusedMedia } from '@/hooks/taskban/dropUnusedMedia'
-import { orderAfterLast } from '@/lib/order'
+import { orderBeforeFirst } from '@/lib/order'
 import { occurrenceFields, seriesAfterApproval, seriesAfterDelete } from '@/hooks/taskban/seriesHooks'
 
-/** New cards go to the end of their status column unless an order is given. */
+/** New cards go to the top of their status column unless an order is given. */
 const appendOrder: CollectionBeforeValidateHook = async ({ data, operation, req }) => {
   if (operation !== 'create' || !data || data.order || relId(data.project) === null) return data
-  data.order = await orderAfterLast(req, 'tasks', {
+  data.order = await orderBeforeFirst(req, 'tasks', {
     and: [{ project: { equals: relId(data.project) } }, { status: { equals: data.status ?? 'todo' } }],
   })
   return data

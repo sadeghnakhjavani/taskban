@@ -5,7 +5,7 @@
  * A connection never gets more than its owner can do in the app: every tool runs as the user with
  * the normal access rules. These switches only narrow it further, and all start off.
  */
-export const MCP_RESOURCES = ['projects', 'tasks', 'notes', 'meetings', 'reminders'] as const
+export const MCP_RESOURCES = ['projects', 'tasks', 'comments', 'labels', 'members', 'notes', 'meetings', 'reminders'] as const
 export type McpResource = (typeof MCP_RESOURCES)[number]
 
 export const MCP_ACTIONS = ['read', 'create', 'update', 'delete'] as const
@@ -14,7 +14,7 @@ export type McpAction = (typeof MCP_ACTIONS)[number]
 export type McpPermissions = Partial<Record<McpResource, McpAction[]>>
 
 /** Resources that live in a workspace (notes are personal and follow their own sharing). */
-export const WORKSPACE_RESOURCES: readonly McpResource[] = ['projects', 'tasks', 'meetings', 'reminders']
+export const WORKSPACE_RESOURCES: readonly McpResource[] = ['projects', 'tasks', 'comments', 'labels', 'members', 'meetings', 'reminders']
 
 /** Keeps only known resources and actions; writing implies reading the same resource. */
 export const normalizePermissions = (value: unknown): McpPermissions => {

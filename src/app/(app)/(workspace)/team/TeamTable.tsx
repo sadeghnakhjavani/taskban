@@ -1,10 +1,13 @@
 'use client'
 
 import type { ColumnDef } from '@tanstack/react-table'
-import { Loader2, Phone, ShieldCheck, UserMinus, Wifi } from 'lucide-react'
+import { FolderPlus, Loader2, Phone, ShieldCheck, UserMinus, Wifi } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState, useTransition } from 'react'
+import { toast } from 'sonner'
+
+import { setProjectMember } from '@/app/(app)/projectMemberActions'
 
 import { MultiFilter } from '@/components/board/MultiFilter'
 import { Avatar } from '@/components/shell/Avatar'
@@ -44,6 +47,52 @@ const ProjectChip: React.FC<{ project: WorkspaceProject }> = ({ project }) => (
     </span>
   </Link>
 )
+
+/** The owner ticks the projects a person belongs to; each tick adds or removes them at once. */
+const AssignProjects: React.FC<{ person: Teammate; projects: WorkspaceProject[] }> = ({ person, projects }) => {
+  const { t } = useI18n()
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const toggle = (project: WorkspaceProject, on: boolean) =>
+    start(async () => {
+      const result = await setProjectMember(project.id, person.id, on ? 'project_member' : null)
+      if (result.error) return void toast.error(result.error)
+      router.refresh()
+    })
+  const title = t('team.assignTitle', { name: person.name || person.mobile })
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label={title}
+        className={cn(iconButton, 'hover:bg-primary/10 hover:text-primary')}
+        title={t('team.assign')}
+      >
+        <FolderPlus aria-hidden className="size-4" />
+      </PopoverTrigger>
+      <PopoverContent className="flex max-h-72 w-64 flex-col gap-1 overflow-y-auto rounded-2xl p-2">
+        <p className="px-2 py-1 text-xs font-bold">{title}</p>
+        {projects.map((project) => (
+          <label
+            key={project.id}
+            className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted"
+          >
+            <input
+              checked={project.memberIds.includes(person.id)}
+              className="size-4 accent-primary"
+              disabled={pending}
+              onChange={(e) => toggle(project, e.target.checked)}
+              type="checkbox"
+            />
+            <ProjectAvatar className="size-5 rounded-md text-[0.55rem]" color={project.color} name={project.name} src={project.avatarUrl} />
+            <span className="truncate" dir="auto">
+              {project.name}
+            </span>
+          </label>
+        ))}
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 /** The workspace's people with their projects in it, as a sortable, filterable table. */
 export const TeamTable: React.FC<{
@@ -159,6 +208,7 @@ export const TeamTable: React.FC<{
       {
         cell: ({ row: { original: p } }) => (
           <span className="flex items-center justify-end gap-1">
+            {manage && projects.length > 0 && <AssignProjects person={p} projects={projects} />}
             {!p.you && (
               <a
                 aria-label={t('team.call', { name: p.name || digits(localMobile(p.mobile)) })}
@@ -193,10 +243,10 @@ export const TeamTable: React.FC<{
         enableSorting: false,
         header: () => <span className="block text-end">{t('team.col.actions')}</span>,
         id: 'actions',
-        meta: { className: 'w-28' },
+        meta: { className: 'w-40' },
       },
     ],
-    [busy, digits, locale, manage, onRemove, pending, projectsOf, t],
+    [busy, digits, locale, manage, onRemove, pending, projects, projectsOf, t],
   )
 
   return (

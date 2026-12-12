@@ -13,6 +13,7 @@ import {
   SquareKanban,
   Tags,
   Trash2,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -268,7 +269,10 @@ export const ProjectNav: React.FC<{
     { href: `${base}/files`, icon: Files, label: 'project.tab.files' },
     // Label management: project admins only (the page and the server check too).
     ...(canEdit
-      ? [{ href: `${base}/labels`, icon: Tags, label: 'project.tab.labels' as const }]
+      ? [
+          { href: `${base}/labels`, icon: Tags, label: 'project.tab.labels' as const },
+          { href: `${base}/members`, icon: Users, label: 'project.tab.members' as const },
+        ]
       : []),
   ]
   const onBoard = pathname === base

@@ -1,6 +1,6 @@
 'use client'
 
-import { CornerUpLeft, Loader2, MessagesSquare, Paperclip, SendHorizontal, Trash2, X } from 'lucide-react'
+import { CornerUpLeft, Link2, Loader2, MessagesSquare, Paperclip, SendHorizontal, Trash2, X } from 'lucide-react'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -123,6 +123,30 @@ export const TaskComments: React.FC<{
       live = false
     }
   }, [taskId])
+
+  // Opened from /task/<id>#comment-<n>: bring that comment to the top of the view once, with a flash.
+  const anchored = useRef(false)
+  useEffect(() => {
+    if (!comments || anchored.current) return
+    const match = /^#comment-(\d+)$/.exec(window.location.hash)
+    if (!match) return
+    anchored.current = true
+    const wanted = Number(match[1])
+    if (!comments.some((c) => c.id === wanted)) return
+    requestAnimationFrame(() => {
+      document.getElementById(`comment-${wanted}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      setFlash(wanted)
+      window.setTimeout(() => setFlash((f) => (f === wanted ? null : f)), 2200)
+    })
+  }, [comments])
+
+  const copyLink = (commentId: number) => {
+    const url = `${window.location.origin}/task/${taskId}#comment-${commentId}`
+    navigator.clipboard
+      .writeText(url)
+      .then(() => toast.success(t('comments.linkCopied')))
+      .catch(() => toast.error(t('common.error')))
+  }
 
   const byId = useMemo(() => new Map((comments ?? []).map((c) => [c.id, c])), [comments])
   const person = (id: null | number) => members.find((m) => m.id === id)
@@ -367,6 +391,14 @@ export const TaskComments: React.FC<{
                         {t('comments.reply')}
                       </button>
                     )}
+                    <button
+                      className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-background hover:text-primary"
+                      onClick={() => copyLink(c.id)}
+                      type="button"
+                    >
+                      <Link2 aria-hidden className="size-3.5" />
+                      {t('comments.copyLink')}
+                    </button>
                     {(mine || isAdmin) && (
                       <button
                         className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive"

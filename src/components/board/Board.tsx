@@ -520,6 +520,22 @@ const StatusColumn: React.FC<{
         </DropdownMenu>
       </header>
 
+      {canAddCards && (
+        <button data-shortcut="new"
+          className="flex min-h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-muted/40 px-2 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+          onClick={onAddCard}
+          type="button"
+        >
+          <Plus aria-hidden className="size-4" />
+          {t('board.card.add')}
+          {hasNewDraft && (
+            <span className="rounded-full bg-amber-500/15 px-1.5 text-[0.65rem] font-bold text-amber-700 dark:text-amber-300">
+              {t('draft.badge')}
+            </span>
+          )}
+        </button>
+      )}
+
       <SortableContext
         items={tasks.map((task) => taskKey(task.id))}
         strategy={verticalListSortingStrategy}
@@ -528,8 +544,6 @@ const StatusColumn: React.FC<{
           className={cn(
             '-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-xl px-1 py-0.5 transition-colors [scrollbar-width:thin]',
             isOver && 'bg-primary/5',
-            // Empty: no space of its own, so the add button lines up with other columns' first card.
-            tasks.length === 0 && '-mb-1.5 py-0',
           )}
         >
           {tasks.map((task) => (
@@ -546,21 +560,6 @@ const StatusColumn: React.FC<{
         </ol>
       </SortableContext>
 
-      {canAddCards && (
-        <button data-shortcut="new"
-          className="flex min-h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-muted/40 px-2 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
-          onClick={onAddCard}
-          type="button"
-        >
-          <Plus aria-hidden className="size-4" />
-          {t('board.card.add')}
-          {hasNewDraft && (
-            <span className="rounded-full bg-amber-500/15 px-1.5 text-[0.65rem] font-bold text-amber-700 dark:text-amber-300">
-              {t('draft.badge')}
-            </span>
-          )}
-        </button>
-      )}
     </section>
   )
 }

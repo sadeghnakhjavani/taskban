@@ -392,7 +392,7 @@ const taskTools: ToolDef[] = [
   },
   {
     action: 'create',
-    description: 'Create a task in a project. It goes to the end of its status column.',
+    description: 'Create a task in a project. It goes to the top of its status column.',
     input: { ...taskFields, projectId: id, title: z.string().min(1).max(500) },
     kind: 'write',
     name: 'create_task',
@@ -461,6 +461,275 @@ const taskTools: ToolDef[] = [
       return { result: { deleted: true, id: args.id }, target: `tasks:${args.id}` }
     },
     title: 'Delete task',
+  },
+]
+
+// ---------------------------------------------------------------- comments
+
+const commentOut = (c: Doc) => ({
+  author: person(c.author),
+  body: c.body ?? '',
+  createdAt: iso(c.createdAt),
+  id: c.id,
+  mentions: people(c.mentions),
+  parent: c.parent ? relId(c.parent) : null,
+  task: relId(c.task),
+})
+
+const commentTools: ToolDef[] = [
+  {
+    action: 'read',
+    description: 'The comments on a card (task), oldest first.',
+    input: { limit, page, taskId: id },
+    kind: 'read',
+    name: 'list_comments',
+    resource: 'comments',
+    run: async (args, ctx) => {
+      const task = await readOne(ctx, 'tasks', args.taskId)
+      await ctx.scope.project(relId(task.project))
+      const res = await ctx.payload.find({
+        collection: 'comments',
+        depth: 1,
+        limit: args.limit ?? 20,
+        page: args.page ?? 1,
+        populate: POPULATE,
+        sort: 'createdAt',
+        where: { task: { equals: args.taskId } },
+        ...asUser(ctx),
+      })
+      return { result: paged(res, res.docs.map(commentOut)) }
+    },
+    title: 'List comments',
+  },
+  {
+    action: 'create',
+    description: 'Comment on a card (task). Reply to a comment with parentId; mention project members by id.',
+    input: {
+      body: z.string().min(1).max(10000),
+      mentionIds: ids.optional().describe('Project member ids to notify.'),
+      parentId: id.optional(),
+      taskId: id,
+    },
+    kind: 'write',
+    name: 'create_comment',
+    resource: 'comments',
+    run: async (args, ctx) => {
+      const task = await readOne(ctx, 'tasks', args.taskId)
+      await ctx.scope.project(relId(task.project))
+      const c = await ctx.payload.create({
+        collection: 'comments',
+        data: defined({ body: args.body, mentions: args.mentionIds, parent: args.parentId, task: args.taskId }) as never,
+        depth: 1,
+        populate: POPULATE,
+        ...asUser(ctx),
+      })
+      return { result: commentOut(c), target: `comments:${c.id}` }
+    },
+    title: 'Create comment',
+  },
+  {
+    action: 'update',
+    description: 'Edit a comment (its author or a project admin, as in the app).',
+    input: { body: z.string().min(1).max(10000), id },
+    kind: 'write',
+    name: 'update_comment',
+    resource: 'comments',
+    run: async (args, ctx) => {
+      const current = await readOne(ctx, 'comments', args.id)
+      await ctx.scope.project(relId(current.project))
+      const c = await ctx.payload.update({
+        collection: 'comments',
+        data: { body: args.body } as never,
+        depth: 1,
+        id: args.id,
+        populate: POPULATE,
+        ...asUser(ctx),
+      })
+      return { result: commentOut(c), target: `comments:${c.id}` }
+    },
+    title: 'Update comment',
+  },
+  {
+    action: 'delete',
+    description: 'Permanently delete a comment (its author or a project admin).',
+    destructive: true,
+    input: { id },
+    kind: 'delete',
+    name: 'delete_comment',
+    resource: 'comments',
+    run: async (args, ctx) => {
+      const current = await readOne(ctx, 'comments', args.id)
+      await ctx.scope.project(relId(current.project))
+      await ctx.payload.delete({ collection: 'comments', id: args.id, ...asUser(ctx) })
+      return { result: { deleted: true, id: args.id }, target: `comments:${args.id}` }
+    },
+    title: 'Delete comment',
+  },
+]
+
+// ---------------------------------------------------------------- labels
+
+const labelOut = (l: Doc) => ({ color: l.color, id: l.id, name: l.name, project: relId(l.project) })
+const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i)
+
+const labelTools: ToolDef[] = [
+  {
+    action: 'read',
+    description: 'The labels of a project.',
+    input: { projectId: id },
+    kind: 'read',
+    name: 'list_labels',
+    resource: 'labels',
+    run: async (args, ctx) => {
+      await ctx.scope.project(args.projectId)
+      const res = await ctx.payload.find({
+        collection: 'labels',
+        depth: 0,
+        pagination: false,
+        sort: 'name',
+        where: { project: { equals: args.projectId } },
+        ...asUser(ctx),
+      })
+      return { result: res.docs.map(labelOut) }
+    },
+    title: 'List labels',
+  },
+  {
+    action: 'create',
+    description: 'Create a label in a project (project admins).',
+    input: { color: hexColor.optional(), name: z.string().min(1).max(40), projectId: id },
+    kind: 'write',
+    name: 'create_label',
+    resource: 'labels',
+    run: async (args, ctx) => {
+      await ctx.scope.project(args.projectId)
+      const l = await ctx.payload.create({
+        collection: 'labels',
+        data: defined({ color: args.color, name: args.name, project: args.projectId }) as never,
+        ...asUser(ctx),
+      })
+      return { result: labelOut(l), target: `labels:${l.id}` }
+    },
+    title: 'Create label',
+  },
+  {
+    action: 'update',
+    description: 'Rename or recolor a label (project admins).',
+    input: { color: hexColor.optional(), id, name: z.string().min(1).max(40).optional() },
+    kind: 'write',
+    name: 'update_label',
+    resource: 'labels',
+    run: async (args, ctx) => {
+      const current = await readOne(ctx, 'labels', args.id)
+      await ctx.scope.project(relId(current.project))
+      const l = await ctx.payload.update({
+        collection: 'labels',
+        data: defined({ color: args.color, name: args.name }) as never,
+        id: args.id,
+        ...asUser(ctx),
+      })
+      return { result: labelOut(l), target: `labels:${l.id}` }
+    },
+    title: 'Update label',
+  },
+  {
+    action: 'delete',
+    description: 'Delete a label (project admins). Cards lose it.',
+    destructive: true,
+    input: { id },
+    kind: 'delete',
+    name: 'delete_label',
+    resource: 'labels',
+    run: async (args, ctx) => {
+      const current = await readOne(ctx, 'labels', args.id)
+      await ctx.scope.project(relId(current.project))
+      await ctx.payload.delete({ collection: 'labels', id: args.id, ...asUser(ctx) })
+      return { result: { deleted: true, id: args.id }, target: `labels:${args.id}` }
+    },
+    title: 'Delete label',
+  },
+]
+
+// ---------------------------------------------------------------- project members
+
+const MEMBER_ROLE = z.enum(['admin', 'project_member'])
+
+/** Rewrites a project's member list as the user (project admins and the workspace owner may). */
+const saveMembers = async (ctx: ToolContext, projectId: number, change: (rows: { role: string; user: number }[]) => { role: string; user: number }[]) => {
+  await ctx.scope.project(projectId)
+  const project = await readOne(ctx, 'projects', projectId)
+  const rows = ((project.members ?? []) as Doc[]).map((m) => ({ role: m.role as string, user: relId(m.user) as number }))
+  const p = await ctx.payload.update({
+    collection: 'projects',
+    data: { members: change(rows) } as never,
+    depth: 1,
+    id: projectId,
+    populate: POPULATE,
+    ...asUser(ctx),
+  })
+  return ((p.members ?? []) as Doc[]).map((m) => ({ role: m.role, user: person(m.user) }))
+}
+
+const memberTools: ToolDef[] = [
+  {
+    action: 'read',
+    description: 'The people in a project with their project role.',
+    input: { projectId: id },
+    kind: 'read',
+    name: 'list_project_members',
+    resource: 'members',
+    run: async (args, ctx) => {
+      await ctx.scope.project(args.projectId)
+      const p = await ctx.payload.findByID({ collection: 'projects', depth: 1, id: args.projectId, populate: POPULATE, ...asUser(ctx) })
+      return { result: ((p.members ?? []) as Doc[]).map((m) => ({ role: m.role, user: person(m.user) })) }
+    },
+    title: 'List project members',
+  },
+  {
+    action: 'create',
+    description: 'Add a workspace member to a project (project admins and the workspace owner). Strangers are invited in the app by mobile number.',
+    input: { projectId: id, role: MEMBER_ROLE.optional(), userId: id },
+    kind: 'write',
+    name: 'add_project_member',
+    resource: 'members',
+    run: async (args, ctx) => {
+      const members = await saveMembers(ctx, args.projectId, (rows) => [
+        ...rows.filter((r) => !sameId(r.user, args.userId)),
+        { role: args.role ?? 'project_member', user: args.userId },
+      ])
+      return { result: members, target: `projects:${args.projectId}` }
+    },
+    title: 'Add project member',
+  },
+  {
+    action: 'update',
+    description: 'Change a project member\'s role.',
+    input: { projectId: id, role: MEMBER_ROLE, userId: id },
+    kind: 'write',
+    name: 'set_project_member_role',
+    resource: 'members',
+    run: async (args, ctx) => {
+      const members = await saveMembers(ctx, args.projectId, (rows) => {
+        if (!rows.some((r) => sameId(r.user, args.userId))) throw new ToolError(`User ${args.userId} is not in project ${args.projectId}.`)
+        return rows.map((r) => (sameId(r.user, args.userId) ? { ...r, role: args.role } : r))
+      })
+      return { result: members, target: `projects:${args.projectId}` }
+    },
+    title: 'Set project member role',
+  },
+  {
+    action: 'delete',
+    description: 'Remove a person from a project (they stay in the workspace).',
+    destructive: true,
+    input: { projectId: id, userId: id },
+    kind: 'delete',
+    name: 'remove_project_member',
+    resource: 'members',
+    run: async (args, ctx) => {
+      const members = await saveMembers(ctx, args.projectId, (rows) => rows.filter((r) => !sameId(r.user, args.userId)))
+      return { result: members, target: `projects:${args.projectId}` }
+    },
+    title: 'Remove project member',
   },
 ]
 
@@ -933,7 +1202,7 @@ const contextTool: ToolDef = {
   title: 'Get context',
 }
 
-export const ALL_TOOLS: ToolDef[] = [contextTool, ...projectTools, ...taskTools, ...noteTools, ...meetingTools, ...reminderTools]
+export const ALL_TOOLS: ToolDef[] = [contextTool, ...projectTools, ...taskTools, ...commentTools, ...labelTools, ...memberTools, ...noteTools, ...meetingTools, ...reminderTools]
 
 /** The tools this caller's switches turn on; the rest are not even listed to the client. */
 export const toolsFor = (caller: McpCaller) =>

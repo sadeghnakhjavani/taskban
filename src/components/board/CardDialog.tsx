@@ -104,7 +104,6 @@ export type BoardLabel = { color: string; createdBy?: null | number; id: number;
 type Item = { done: boolean; id?: string; key: number; text: string }
 type Uploading = { key: number; name: string }
 
-
 /** The name under an attachment: text with a pencil, or an input while renaming. */
 const AttachmentName: React.FC<{
   editing: boolean
@@ -307,7 +306,11 @@ const MoveDialog: React.FC<{
                 <ProjectIcon aria-hidden className="size-4 text-muted-foreground" />
                 {t('card.move.project')}
               </span>
-              <Select dir={dir} onValueChange={(v) => setProjectId(Number(v))} value={String(projectId)}>
+              <Select
+                dir={dir}
+                onValueChange={(v) => setProjectId(Number(v))}
+                value={String(projectId)}
+              >
                 <SelectTrigger
                   aria-label={t('card.move.project')}
                   className="mb-0 h-11 w-full rounded-xl"
@@ -514,7 +517,10 @@ export const CardDialog: React.FC<{
         setStart((doc.startDate as null | string) ?? null)
         setDeps(relIds(doc.dependsOn))
         setPriority(asPriority(doc.priority))
-        const seriesId = typeof doc.series === 'object' ? (doc.series as { id?: number } | null)?.id : (doc.series as number | undefined)
+        const seriesId =
+          typeof doc.series === 'object'
+            ? (doc.series as { id?: number } | null)?.id
+            : (doc.series as number | undefined)
         if (seriesId)
           void seriesInfo(seriesId).then((info) => {
             if (!live || !info) return
@@ -670,16 +676,23 @@ export const CardDialog: React.FC<{
   }
 
   // The card's creator or a project admin may delete it (the server enforces the same rule).
-  const canDelete = editing && !loading && canEdit && (isAdmin || (creatorId !== null && creatorId === meId))
+  const canDelete =
+    editing && !loading && canEdit && (isAdmin || (creatorId !== null && creatorId === meId))
   const canMoveOut = canDelete
 
   /** The current user ticks (or unticks) their own approval; saved at once. */
   const toggleApproval = async () => {
     if (!amApprover || approving) return
-    const next = approvals.includes(meId) ? approvals.filter((id) => id !== meId) : [...approvals, meId]
+    const next = approvals.includes(meId)
+      ? approvals.filter((id) => id !== meId)
+      : [...approvals, meId]
     setApproving(true)
     try {
-      const { doc } = await request(`tasks/${taskId}`, json('PATCH', { approvals: next }), t('common.error'))
+      const { doc } = await request(
+        `tasks/${taskId}`,
+        json('PATCH', { approvals: next }),
+        t('common.error'),
+      )
       setApprovals(relIds(doc?.approvals ?? next))
       toast.success(t(next.includes(meId) ? 'card.approve.done' : 'card.approve.undone'))
       router.refresh()
@@ -924,8 +937,10 @@ export const CardDialog: React.FC<{
         }
         // The series follows: a new or changed rule, a stop, or "this and following".
         if (series?.active && !rule) check(await stopSeries(series.id))
-        else if (rule && (ruleChanged || !series?.active)) check(await makeTaskRecurring(taskId, rule))
-        else if (series?.active && scope === 'all') check(await updateTaskSeries(series.id, { fromTaskId: taskId }))
+        else if (rule && (ruleChanged || !series?.active))
+          check(await makeTaskRecurring(taskId, rule))
+        else if (series?.active && scope === 'all')
+          check(await updateTaskSeries(series.id, { fromTaskId: taskId }))
       } else {
         const created = await request(
           'tasks',
@@ -967,7 +982,7 @@ export const CardDialog: React.FC<{
     // open picker closes only that picker.
     <Dialog onOpenChange={() => undefined} open>
       <DialogContent
-        className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-2xl"
+        className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-4xl"
         dir={dir}
         // Escape and the backdrop work like Cancel: unsaved changes are asked about first.
         onEscapeKeyDown={(e) => {
@@ -1050,7 +1065,12 @@ export const CardDialog: React.FC<{
               </h2>
               <p className="text-sm leading-6 text-muted-foreground">{t('draft.body')}</p>
               <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button className="h-10 rounded-xl" onClick={() => setConfirmClose(false)} type="button" variant="ghost">
+                <Button
+                  className="h-10 rounded-xl"
+                  onClick={() => setConfirmClose(false)}
+                  type="button"
+                  variant="ghost"
+                >
                   <Pencil aria-hidden />
                   {t('draft.back')}
                 </Button>
@@ -1063,7 +1083,12 @@ export const CardDialog: React.FC<{
                   <Trash2 aria-hidden />
                   {t('draft.discard')}
                 </Button>
-                <Button autoFocus className="h-10 rounded-xl px-5" onClick={keepDraft} type="button">
+                <Button
+                  autoFocus
+                  className="h-10 rounded-xl px-5"
+                  onClick={keepDraft}
+                  type="button"
+                >
                   <Save aria-hidden />
                   {t('draft.keep')}
                 </Button>
@@ -1109,16 +1134,32 @@ export const CardDialog: React.FC<{
                 )}
               </span>
               {editing && (
-                <button
-                  aria-label={t('history.open')}
-                  className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-primary disabled:opacity-40"
-                  disabled={loading}
-                  onClick={() => setHistory(true)}
-                  title={t('history.open')}
-                  type="button"
-                >
-                  <History aria-hidden className="size-4" />
-                </button>
+                <span className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    aria-label={t('card.copyLink')}
+                    className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-primary"
+                    onClick={() =>
+                      navigator.clipboard
+                        .writeText(`${window.location.origin}/task/${taskId}`)
+                        .then(() => toast.success(t('card.linkCopied')))
+                        .catch(() => toast.error(t('common.error')))
+                    }
+                    title={t('card.copyLink')}
+                    type="button"
+                  >
+                    <Link2 aria-hidden className="size-4" />
+                  </button>
+                  <button
+                    aria-label={t('history.open')}
+                    className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-primary disabled:opacity-40"
+                    disabled={loading}
+                    onClick={() => setHistory(true)}
+                    title={t('history.open')}
+                    type="button"
+                  >
+                    <History aria-hidden className="size-4" />
+                  </button>
+                </span>
               )}
             </div>
             {offer && !readOnly && !loading && (
@@ -1126,7 +1167,10 @@ export const CardDialog: React.FC<{
                 className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3 py-2"
                 role="status"
               >
-                <PencilLine aria-hidden className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <PencilLine
+                  aria-hidden
+                  className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                />
                 <span className="min-w-0 flex-1 text-xs font-medium">
                   {t(editing ? 'draft.found' : 'draft.foundNew', {
                     time: timeAgo(offer.savedAt, locale),
@@ -1194,14 +1238,22 @@ export const CardDialog: React.FC<{
                     disabled={readOnly || loading}
                     title={t('card.status')}
                   >
-                    <CircleDot aria-hidden className="size-4" style={{ color: STATUS_COLOR[status] }} />
+                    <CircleDot
+                      aria-hidden
+                      className="size-4"
+                      style={{ color: STATUS_COLOR[status] }}
+                    />
                     {t(STATUS_LABEL[status])}
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="w-48">
                     <DropdownMenuLabel>{t('card.status')}</DropdownMenuLabel>
                     {STATUSES.map((s) => (
                       <DropdownMenuItem key={s} onSelect={() => setStatus(s)}>
-                        <CircleDot aria-hidden className="size-4 shrink-0" style={{ color: STATUS_COLOR[s] }} />
+                        <CircleDot
+                          aria-hidden
+                          className="size-4 shrink-0"
+                          style={{ color: STATUS_COLOR[s] }}
+                        />
                         <span className="flex-1">{t(STATUS_LABEL[s])}</span>
                         {s === status && <Check aria-hidden className="text-primary" />}
                       </DropdownMenuItem>
@@ -1283,7 +1335,8 @@ export const CardDialog: React.FC<{
                     disabled={!canManageApprovers || loading}
                     title={
                       canManageApprovers
-                        ? chosenApprovers.map((m) => m.display).join('، ') || t('card.approvers.hint')
+                        ? chosenApprovers.map((m) => m.display).join('، ') ||
+                          t('card.approvers.hint')
                         : t('card.approvers.onlyAdmin')
                     }
                   >
@@ -1381,7 +1434,12 @@ export const CardDialog: React.FC<{
               {/* Start and due take their own row, so the two are never split apart. */}
               <div className="flex w-full items-end gap-x-5">
                 <Field label={t('ptasks.start')}>
-                  <DuePicker disabled={readOnly || loading} kind="start" onChange={setStart} value={start} />
+                  <DuePicker
+                    disabled={readOnly || loading}
+                    kind="start"
+                    onChange={setStart}
+                    value={start}
+                  />
                 </Field>
 
                 <Field label={t('ptasks.due')}>
@@ -1389,7 +1447,11 @@ export const CardDialog: React.FC<{
                     disabled={readOnly || loading}
                     onChange={setDue}
                     // The rule of a series is changed by its creator or an admin only.
-                    repeat={!series?.active || series.canManage ? { onChange: setRule, value: rule } : undefined}
+                    repeat={
+                      !series?.active || series.canManage
+                        ? { onChange: setRule, value: rule }
+                        : undefined
+                    }
                     value={due}
                   />
                 </Field>
@@ -1409,7 +1471,9 @@ export const CardDialog: React.FC<{
                     }}
                   />
                   {series.active && !series.canManage && (
-                    <p className="mt-1.5 text-xs text-muted-foreground">{t('repeat.series.onlyManagers')}</p>
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      {t('repeat.series.onlyManagers')}
+                    </p>
                   )}
                 </div>
               )}
@@ -1441,10 +1505,15 @@ export const CardDialog: React.FC<{
                     <DropdownMenuLabel>{t('card.deps.title')}</DropdownMenuLabel>
                     {projectCardList === null ? (
                       <div className="grid place-items-center p-4">
-                        <Loader2 aria-hidden className="size-5 animate-spin text-muted-foreground" />
+                        <Loader2
+                          aria-hidden
+                          className="size-5 animate-spin text-muted-foreground"
+                        />
                       </div>
                     ) : depChoices.length === 0 ? (
-                      <p className="px-2 py-3 text-xs text-muted-foreground">{t('card.deps.empty')}</p>
+                      <p className="px-2 py-3 text-xs text-muted-foreground">
+                        {t('card.deps.empty')}
+                      </p>
                     ) : (
                       depChoices.map((c) => (
                         <DropdownMenuCheckboxItem
@@ -1524,9 +1593,14 @@ export const CardDialog: React.FC<{
                 )}
                 {amApprover && status === 'done' && (
                   <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-500/10 px-4 py-3">
-                    <BadgeCheck aria-hidden className="size-5 text-emerald-600 dark:text-emerald-400" />
+                    <BadgeCheck
+                      aria-hidden
+                      className="size-5 text-emerald-600 dark:text-emerald-400"
+                    />
                     <span className="min-w-0 flex-1 text-sm leading-6">
-                      {t(approvals.includes(meId) ? 'card.approve.youApproved' : 'card.approve.ask')}
+                      {t(
+                        approvals.includes(meId) ? 'card.approve.youApproved' : 'card.approve.ask',
+                      )}
                     </span>
                     <Button
                       className="h-9 rounded-lg"
@@ -1800,7 +1874,9 @@ export const CardDialog: React.FC<{
                 </div>
               ) : (
                 <span className="flex flex-col gap-2 sm:me-auto sm:flex-row sm:items-center">
-                  <span title={canDelete || loading ? undefined : t('card.delete.onlyCreatorOrAdmin')}>
+                  <span
+                    title={canDelete || loading ? undefined : t('card.delete.onlyCreatorOrAdmin')}
+                  >
                     <Button
                       aria-label={t('card.delete')}
                       className="h-11 w-full rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40 sm:w-auto"

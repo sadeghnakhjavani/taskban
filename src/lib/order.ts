@@ -34,3 +34,27 @@ export const orderAfterLast = async (
     return `${last}V`
   }
 }
+
+/** A key before every existing one in `where` (a new card joins at the top of its column). */
+export const orderBeforeFirst = async (
+  req: PayloadRequest,
+  collection: Extract<CollectionSlug, 'tasks'>,
+  where: Where,
+) => {
+  const { docs } = await req.payload.find({
+    collection,
+    where,
+    depth: 0,
+    overrideAccess: true,
+    pagination: false,
+    select: { order: true },
+    req,
+  })
+  const first = (docs as { order?: null | string }[]).sort(byOrder)[0]?.order
+  try {
+    return generateKeyBetween(null, first || null)
+  } catch {
+    // A hand-written key that is not a valid fractional index: fall back to the end.
+    return orderAfterLast(req, collection, where)
+  }
+}

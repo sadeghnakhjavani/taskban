@@ -22,7 +22,13 @@ import { RepeatPanel } from '@/components/board/RepeatPanel'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { localizeDigits } from '@/lib/i18n/digits'
 import type { Locale } from '@/lib/i18n/messages'
-import { describeRecurrence, FA_MONTHS, ruleForAnchor, sameRule, type Recurrence } from '@/lib/recurrence'
+import {
+  describeRecurrence,
+  FA_MONTHS,
+  ruleForAnchor,
+  sameRule,
+  type Recurrence,
+} from '@/lib/recurrence'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
@@ -399,14 +405,18 @@ export const DuePicker: React.FC<{
       <span
         className={cn(
           'grid size-8 shrink-0 place-items-center rounded-xl transition-colors',
-          draftRepeat ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground group-hover:text-primary',
+          draftRepeat
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-background text-muted-foreground group-hover:text-primary',
         )}
       >
         <Repeat aria-hidden className="size-4" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm font-bold">{t('repeat.title')}</span>
-        <span className={cn('truncate text-xs', draftRepeat ? 'text-primary' : 'text-muted-foreground')}>
+        <span
+          className={cn('truncate text-xs', draftRepeat ? 'text-primary' : 'text-muted-foreground')}
+        >
           {draftRepeat ? describeRecurrence(draftRepeat, anchor, locale, t) : t('repeat.none')}
         </span>
       </span>
@@ -417,24 +427,26 @@ export const DuePicker: React.FC<{
   return (
     // Closes on a choice, Done, Cancel, Escape or a click outside.
     <Popover onOpenChange={setOpen} open={open}>
-{trigger ? (
+      {trigger ? (
         <PopoverTrigger asChild disabled={disabled}>
           {trigger}
         </PopoverTrigger>
       ) : (
-            <PopoverTrigger
-        className={cn(
-          'flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors disabled:cursor-default',
-          current
-            ? 'bg-primary/10 text-primary hover:bg-primary/15'
-            : 'bg-muted text-muted-foreground hover:text-foreground',
-        )}
-        disabled={disabled}
-      >
-        <ChipIcon aria-hidden className="size-4" />
-        {current ? dueLabel(current, locale) : t(isEvent ? 'calendar.reminder.date' : isStart ? 'card.new.start' : 'card.new.due')}
-        {repeat?.value && <Repeat aria-label={t('repeat.title')} className="size-3.5" />}
-      </PopoverTrigger>
+        <PopoverTrigger
+          className={cn(
+            'flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors disabled:cursor-default',
+            current
+              ? 'bg-primary/10 text-primary hover:bg-primary/15'
+              : 'bg-muted text-muted-foreground hover:text-foreground',
+          )}
+          disabled={disabled}
+        >
+          <ChipIcon aria-hidden className="size-4" />
+          {current
+            ? dueLabel(current, locale)
+            : t(isEvent ? 'calendar.reminder.date' : isStart ? 'card.new.start' : 'card.new.due')}
+          {repeat?.value && <Repeat aria-label={t('repeat.title')} className="size-3.5" />}
+        </PopoverTrigger>
       )}
       <PopoverContent
         align="start"
@@ -455,7 +467,18 @@ export const DuePicker: React.FC<{
             </button>
           )}
           <h3 className="flex-1 text-sm font-bold">
-            {view === 'repeat' ? t('repeat.title') : view === 'custom' ? t('card.due.custom') : title ?? t(isEvent ? 'calendar.reminder.date' : isStart ? 'card.start.title' : 'card.due.title')}
+            {view === 'repeat'
+              ? t('repeat.title')
+              : view === 'custom'
+                ? t('card.due.custom')
+                : (title ??
+                  t(
+                    isEvent
+                      ? 'calendar.reminder.date'
+                      : isStart
+                        ? 'card.start.title'
+                        : 'card.due.title',
+                  ))}
           </h3>
           {view === 'custom' && (
             <button

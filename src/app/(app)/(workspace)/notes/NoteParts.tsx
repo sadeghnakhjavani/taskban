@@ -1,7 +1,7 @@
 'use client'
 
 import { Clock, Pin, PinOff, Repeat, Trash2, X } from 'lucide-react'
-import React, { useLayoutEffect, useMemo, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { Avatar } from '@/components/shell/Avatar'
 import { type Drawing, INK, MARKER_ALPHA, PAGE_WIDTH, RULE, strokePath, strokesBounds } from '@/lib/drawing'
@@ -232,7 +232,7 @@ const GrowTitle: React.FC<{ inputRef: React.RefObject<HTMLTextAreaElement | null
 
 /** Title, text or checklist, chips and link previews of a note being edited (editor and composer). */
 export const NoteBody: React.FC<{
-  autoFocus?: 'body' | 'list'
+  autoFocus?: 'body' | 'list' | 'title'
   labels: NoteLabelDTO[]
   me: Colleague
   note: NoteDTO
@@ -247,6 +247,10 @@ export const NoteBody: React.FC<{
   const links = note.links.filter((l) => !l.hidden)
   const body = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLTextAreaElement>(null)
+  // A new note starts in its title.
+  useEffect(() => {
+    if (autoFocus === 'title') title.current?.focus()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const firstField = () => body.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea:not([readonly]), input')
   const focusBody = () => {
     const el = firstField()

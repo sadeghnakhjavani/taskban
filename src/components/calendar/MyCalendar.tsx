@@ -1,6 +1,15 @@
 'use client'
 
-import { CalendarDays, Loader2, LogOut, PanelLeft, Plus, RefreshCw } from 'lucide-react'
+import {
+  CalendarDays,
+  Loader2,
+  LogOut,
+  PanelLeft,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+  SquareCheckBig,
+} from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -10,27 +19,28 @@ import { prepareOccurrence } from '@/app/(app)/seriesActions'
 import { useBoolPref } from '@/components/board/boardPrefs'
 import { type BoardLabel, CardDialog } from '@/components/board/CardDialog'
 import { CardLauncher } from '@/components/board/CardLauncher'
-import { startOfDay } from '@/components/board/DuePicker'
+import { startOfDay, ymd } from '@/components/board/DuePicker'
 import { MeetingDialog, type MeetingWorkspace } from '@/components/meetings/MeetingDialog'
 import { GoogleIcon } from '@/components/shell/GoogleIcon'
 import { EmptyState } from '@/components/shell/Page'
-import { dueOn, shiftDays } from '@/lib/calendar'
+import { dueOn } from '@/lib/calendar'
 import type { MeetingRow } from '@/lib/meetingTypes'
 import type { CalendarPrefs } from '@/lib/personalTrash'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import {
-  AgendaList,
-  type CalItem,
-  type CalKind,
-  KIND_STYLE,
-  type MonthCtx,
-  MonthView,
-} from './CalendarViews'
+  type CalMode,
+  type CalRange,
+  dateOf,
+  ModeToggle,
+  RangeMenu,
+  RangeView,
+} from './CalendarRange'
+import { type CalItem, type CalKind, KIND_STYLE, type MonthCtx, MonthView } from './CalendarViews'
+import { MiniMonth } from './MiniMonth'
 import { ReminderDialog, type ReminderItem, type ReminderTarget } from './ReminderDialog'
 import { CalendarPicker } from './CalendarPicker'
-import { MiniMonth } from './MiniMonth'
 import { CalendarCreate, type CreateKind } from './CalendarCreate'
 import { useGoogleCalendar } from './useGoogleCalendar'
 
@@ -55,8 +65,11 @@ export type ReminderProject = ReminderTarget & {
 export type MyCalendarSource = { color: null | string; key: string; name: string }
 
 const KINDS: CalKind[] = ['task', 'meeting', 'reminder']
-/** How far ahead the "upcoming" list looks. */
-const AHEAD_DAYS = 30
+const RANGE_PREF = 'taskban:mycal:range'
+const isRange = (v: null | string): v is CalRange =>
+  v === 'day' || v === 'week' || v === 'month' || v === 'year' || v === 'schedule'
+/** Tasks mode keeps undone tasks from before the shown day. */
+const undoneTask = (item: CalItem) => item.kind === 'task' && !item.done
 
 /**
  * Everything of the user's on one calendar: a month or the next 30 days. A side list (like Google
@@ -73,17 +86,31 @@ export const MyCalendar: React.FC<{
   /** The user's workspaces, for a meeting's dialog. */
   workspaces: (MeetingWorkspace & { owner: boolean })[]
 }> = ({ calendars, initialPrefs, items, meId, reminderProjects, workspaces }) => {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const router = useRouter()
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => setNow(new Date()), [])
-  const [view, setView] = useState<'month' | 'upcoming'>('month')
+  // Day … Schedule, remembered on this device; the month by default.
+  const [range, setRangeState] = useState<CalRange>('month')
+  useEffect(() => {
+    const saved = localStorage.getItem(RANGE_PREF)
+    if (isRange(saved)) setRangeState(saved)
+  }, [])
+  const setRange = React.useCallback((next: CalRange) => {
+    setRangeState(next)
+    localStorage.setItem(RANGE_PREF, next)
+  }, [])
+  const [mode, setMode] = useState<CalMode>('calendar')
+  const [anchor, setAnchor] = useState<Date | null>(null)
+  const [showDone, setShowDone] = useBoolPref('taskban:mycal:show-done', true)
   const [hidden, setHidden] = useState<CalKind[]>([])
   const [hiddenCals, setHiddenCals] = useState<string[]>(initialPrefs.hiddenCals)
   const [openTask, setOpenTask] = useState<null | number>(null)
   const [openReminder, setOpenReminder] = useState<null | ReminderItem>(null)
   const [openMeeting, setOpenMeeting] = useState<null | number>(null)
   const [collapsed, setCollapsed] = useBoolPref('taskban:calendar-panel:calendars', false)
+  // Phones: the calendars panel is folded away until the toolbar button opens it.
+  const [mobilePanel, setMobilePanel] = useState(false)
   const [creating, setCreating] = useState<Date | null>(null)
   // `?new=task|meeting|reminder` (the quick-create button): ask for the project, then open the form.
   const [quickKind, setQuickKind] = useState<CreateKind | undefined>()
@@ -124,7 +151,12 @@ export const MyCalendar: React.FC<{
 
   const shown: CalItem[] = useMemo(() => {
     const ours: CalItem[] = items
-      .filter((item) => !hidden.includes(item.kind) && !hiddenCals.includes(item.calendar))
+      .filter(
+        (item) =>
+          !hidden.includes(item.kind) &&
+          !hiddenCals.includes(item.calendar) &&
+          (showDone || !(item.kind === 'task' && item.done)),
+      )
       .map(({ calendar: _cal, meeting, plannedMeeting, reminder, taskId, ...item }) =>
         taskId
           ? { ...item, onOpen: () => setOpenTask(taskId) }
@@ -153,16 +185,11 @@ export const MyCalendar: React.FC<{
       .filter((item) => visible.has(item.calendarId))
       .map(({ calendarId: _id, ...item }) => item)
     return [...ours, ...theirs]
-  }, [items, hidden, hiddenCals, google.calendars, google.items, googleOn])
+  }, [items, hidden, hiddenCals, showDone, google.calendars, google.items, googleOn])
 
   if (!now) return <div aria-busy className="h-[32rem] animate-pulse rounded-2xl border bg-card" />
   const today = startOfDay(now)
-  const until = shiftDays(today, AHEAD_DAYS).toISOString()
-  const ahead = shown.filter(
-    (item) =>
-      item.start < until &&
-      (item.start >= today.toISOString() || (item.kind === 'task' && !item.done)),
-  )
+  const day = anchor ?? today
   const toggle = <T,>(list: T[], value: T) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
   const reminderProject = openReminder ? reminderProjects[openReminder.project ?? 0] : undefined
@@ -177,24 +204,13 @@ export const MyCalendar: React.FC<{
   const addingProject = adding ? reminderProjects[adding.projectId] : undefined
   const addingWorkspace = workspaces.find((w) => w.id === addingProject?.workspace)
 
-  const viewSwitch = (
-    <div className="flex h-10 items-center gap-0.5 rounded-full border bg-card p-0.5" role="group">
-      {(['month', 'upcoming'] as const).map((value) => (
-        <button
-          aria-pressed={view === value}
-          className={cn(
-            'h-full cursor-pointer rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors',
-            view === value && 'bg-primary/10 text-primary',
-          )}
-          data-shortcut="view"
-          key={value}
-          onClick={() => setView(value)}
-          type="button"
-        >
-          {t(`calendar.view.${value}`)}
-        </button>
-      ))}
-    </div>
+  const controls = (
+    <>
+      {mode === 'calendar' && (
+        <RangeMenu onChange={setRange} onShowDone={setShowDone} showDone={showDone} value={range} />
+      )}
+      <ModeToggle onChange={setMode} value={mode} />
+    </>
   )
   // The kinds, where the project calendar has its filters.
   const kindChips = (
@@ -206,7 +222,7 @@ export const MyCalendar: React.FC<{
           <button
             aria-pressed={on}
             className={cn(
-              'flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-medium transition-colors',
+              'flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-medium transition-colors',
               on ? KIND_STYLE[kind].chip : 'bg-card text-muted-foreground line-through opacity-70',
             )}
             key={kind}
@@ -220,25 +236,44 @@ export const MyCalendar: React.FC<{
       })}
     </div>
   )
+  const leadClass =
+    'grid size-9 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted'
   const lead = (
-    <button
-      aria-expanded={!collapsed}
-      aria-label={t(collapsed ? 'calendar.panel.show' : 'calendar.panel.hide')}
-      className="grid size-10 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted"
-      data-shortcut="panel"
-      onClick={() => setCollapsed(!collapsed)}
-      title={t('mycal.calendars')}
-      type="button"
-    >
-      <PanelLeft aria-hidden className="size-4 rtl:-scale-x-100" />
-    </button>
+    <>
+      <button
+        aria-expanded={!collapsed}
+        aria-label={t(collapsed ? 'calendar.panel.show' : 'calendar.panel.hide')}
+        className={cn(leadClass, 'max-lg:hidden')}
+        data-shortcut="panel"
+        onClick={() => setCollapsed(!collapsed)}
+        title={t('mycal.calendars')}
+        type="button"
+      >
+        <PanelLeft aria-hidden className="size-4 rtl:-scale-x-100" />
+      </button>
+      <button
+        aria-expanded={mobilePanel}
+        aria-label={t('mycal.calendars')}
+        className={cn(leadClass, 'lg:hidden', mobilePanel && 'bg-primary/10 text-primary')}
+        onClick={() => setMobilePanel((v) => !v)}
+        type="button"
+      >
+        <SlidersHorizontal aria-hidden className="size-4" />
+      </button>
+    </>
   )
   // Google-like sidebar: Create, a small month, then the calendars. It collapses away.
   const panel = (ctx?: MonthCtx) =>
-    collapsed ? null : (
-      <aside className="flex w-full shrink-0 lg:self-start flex-col gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:w-64 lg:overflow-y-auto">
+    collapsed && !mobilePanel ? null : (
+      <aside
+        className={cn(
+          'flex w-full shrink-0 flex-col gap-4 max-lg:gap-3 max-lg:rounded-2xl max-lg:border max-lg:bg-card max-lg:p-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:w-64 lg:self-start lg:overflow-y-auto',
+          collapsed && 'lg:hidden',
+          !mobilePanel && 'max-lg:hidden',
+        )}
+      >
         <button
-          className="flex h-14 w-fit cursor-pointer items-center gap-3 rounded-2xl bg-primary/10 ps-4 pe-6 text-sm font-semibold text-primary shadow-sm transition-shadow hover:shadow-md"
+          className="flex h-14 w-fit cursor-pointer items-center gap-3 rounded-2xl bg-primary/10 max-lg:hidden ps-4 pe-6 text-sm font-semibold text-primary shadow-sm transition-shadow hover:shadow-md"
           data-shortcut="new"
           onClick={() => setCreating(today)}
           type="button"
@@ -246,7 +281,14 @@ export const MyCalendar: React.FC<{
           <Plus aria-hidden className="size-6" />
           {t('mycal.create')}
         </button>
-        {ctx && <MiniMonth ctx={ctx} />}
+        {/* Desktop: a small month that jumps the big view to a day. */}
+        {ctx && (
+          <div className="max-lg:hidden">
+            <MiniMonth ctx={ctx} />
+          </div>
+        )}
+        {/* Phones: the kind filters live here instead of crowding the toolbar. */}
+        <div className="lg:hidden">{kindChips}</div>
         <CalendarPicker
           isOn={(key) => !hiddenCals.includes(key)}
           onSet={(keys, on) =>
@@ -337,43 +379,50 @@ export const MyCalendar: React.FC<{
 
   return (
     <section className="tb-rise flex flex-col gap-4 lg:min-h-[calc(100dvh-3rem)]">
-      <div className="tb-page flex flex-1 flex-col" key={view}>
-        {view === 'month' ? (
+      <div className="tb-page flex flex-1 flex-col" key={`${mode}-${range}`}>
+        {mode === 'calendar' && range === 'month' ? (
           <MonthView
-            controls={viewSwitch}
-            items={shown}
-            now={now}
+            controls={controls}
             flat
+            items={shown}
             lead={lead}
+            month={ymd(day, locale)}
+            now={now}
             onDay={setCreating}
+            onMonth={(m) => setAnchor(dateOf(m.y, m.m, m.d, locale))}
             side={panel}
-            toolbar={kindChips}
+            toolbar={<div className="max-lg:hidden">{kindChips}</div>}
           />
         ) : (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {lead}
-              {viewSwitch}
-              <span className="grow" />
-              {kindChips}
-            </div>
-            <div
-              className={cn(
-                'grid items-start gap-3',
-                !collapsed && 'lg:grid-cols-[auto_minmax(0,1fr)]',
-              )}
-            >
-              {panel()}
-              <div className="min-w-0">
-                <AgendaList
-                  direction="upcoming"
-                  empty={<EmptyState icon={CalendarDays} text={t('mycal.empty')} />}
-                  items={ahead}
-                  now={now}
-                />
-              </div>
-            </div>
-          </div>
+          <RangeView
+            anchor={day}
+            controls={controls}
+            empty={
+              <EmptyState
+                icon={mode === 'tasks' ? SquareCheckBig : CalendarDays}
+                text={t(mode === 'tasks' ? 'mycal.tasks.empty' : 'mycal.schedule.empty')}
+              />
+            }
+            items={mode === 'tasks' ? shown.filter((i) => i.kind === 'task') : shown}
+            keep={mode === 'tasks' ? undoneTask : undefined}
+            lead={lead}
+            now={now}
+            onAnchor={setAnchor}
+            onOpenDay={(d) => {
+              setAnchor(d)
+              setRange('day')
+            }}
+            onSlot={(at) => setCreating(at)}
+            range={mode === 'tasks' ? 'schedule' : (range as Exclude<CalRange, 'month'>)}
+            side={panel({
+              month: ymd(day, locale),
+              selected: day,
+              setMonth: (m) => setAnchor(dateOf(m.y, m.m, m.d, locale)),
+              setSelected: setAnchor,
+              today,
+            })}
+            toolbar={<div className="max-lg:hidden">{kindChips}</div>}
+          />
         )}
       </div>
 

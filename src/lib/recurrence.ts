@@ -51,7 +51,7 @@ export const FA_MONTHS = [
   'بهمن',
   'اسفند',
 ]
-const FA_MONTHS_LATIN = [
+export const FA_MONTHS_LATIN = [
   'Farvardin',
   'Ordibehesht',
   'Khordad',

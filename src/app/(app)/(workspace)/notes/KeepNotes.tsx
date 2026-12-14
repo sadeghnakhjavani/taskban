@@ -896,7 +896,7 @@ const Composer: React.FC<{
 }> = ({ canCreate, colleagues, defaults, labels, me, onCreateLabel, onCreated, onImages }) => {
   const { t } = useI18n()
   const [draft, setDraft] = useState<NoteDTO | null>(null)
-  const [focus, setFocus] = useState<'body' | 'list'>('body')
+  const [focus, setFocus] = useState<'body' | 'list' | 'title'>('title')
   /** The handwriting paper is open: over the composer, or before there is a draft. */
   const [drawing, setDrawing] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -910,7 +910,7 @@ const Composer: React.FC<{
 
   const start = (isList: boolean, extra: Partial<NoteDTO> = {}) => {
     history.reset()
-    setFocus(isList ? 'list' : 'body')
+    setFocus('title')
     setDraft(blankDraft(me, isList, { ...defaults, ...extra }))
   }
 

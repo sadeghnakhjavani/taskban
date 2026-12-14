@@ -270,7 +270,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
       {!projects.length ? (
         <EmptyState icon={FolderKanban} text={t('radar.noActivity')} />
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-6">
           <ul className="col-span-full grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             {stats.map(({ hint, href, icon: Icon, label, tone, value }, i) => {
               const card = (
@@ -442,7 +442,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
           {!mine && (
             <Widget className="col-span-full" hint={rangeHint} title={t('radar.load')}>
               {report.loads.length ? (
-                <ul className="grid max-h-96 gap-x-5 gap-y-1 overflow-x-hidden overflow-y-auto md:grid-cols-2">
+                <ul className="grid grid-cols-[minmax(0,1fr)] max-h-96 gap-x-5 gap-y-1 overflow-x-hidden overflow-y-auto md:grid-cols-2">
                   {report.loads.map((l) => (
                     <li className="min-w-0" key={l.id ?? 'none'}>
                     <Link
@@ -534,7 +534,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
 
           <Widget className="col-span-full" title={own('activity')}>
             {feed.docs.length ? (
-              <ul className="grid gap-x-8 md:grid-cols-2">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-x-8 md:grid-cols-2">
                 {feed.docs.map((a) => {
                   const action = ACTION_ICON[a.action] ?? ACTION_ICON.update!
                   const EntityIcon = ENTITY_ICON[a.entityType] ?? ListPlus
@@ -547,7 +547,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                         ? tasks.docs.find((d) => String(d.id) === String(a.entityId))?.title
                         : undefined
                   return (
-                    <li className="flex items-center gap-3 py-2.5" key={a.id}>
+                    <li className="flex min-w-0 items-center gap-3 py-2.5" key={a.id}>
                       <span className={cn('grid size-8 shrink-0 place-items-center rounded-xl', action.tone)}>
                         <action.icon aria-hidden className="size-4" />
                       </span>

@@ -34,10 +34,10 @@ import {
   FA_DAYS,
   formatLongDay,
   formatTime,
-  monthTitle,
   startOfDay,
   ymd,
 } from '@/components/board/DuePicker'
+import { MonthJump, ViewSwitch } from './CalendarViews'
 import { MultiFilter } from '@/components/board/MultiFilter'
 import type { ProjectTask, ProjectTaskData } from '@/components/board/ProjectTasks'
 import { STATUS_COLOR, STATUS_LABEL, STATUSES } from '@/components/board/status'
@@ -443,7 +443,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
 
   const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft
   const Next = dir === 'rtl' ? ChevronLeft : ChevronRight
-  const iconButton = 'grid size-10 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted'
+  const iconButton = 'grid size-9 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted'
   const weekdays = locale === 'fa' ? FA_DAYS : EN_DAYS
 
   return (
@@ -461,34 +461,18 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
               <button aria-label={t('calendar.prev')} className={iconButton} data-shortcut="prev" onClick={() => step(-1)} type="button">
                 <Prev aria-hidden className="size-4" />
               </button>
-              <h2 aria-live="polite" className="min-w-32 text-center text-base font-bold">
-                {monthTitle(month.y, month.m, locale)}
+              <h2 className="min-w-32 text-base">
+                <MonthJump className="w-full" month={month} now={now} onPick={(y, m) => setMonth((v) => ({ ...v, m, y }))} />
               </h2>
               <button aria-label={t('calendar.next')} className={iconButton} data-shortcut="next" onClick={() => step(1)} type="button">
                 <Next aria-hidden className="size-4" />
               </button>
-              <Button className="h-10 rounded-xl" data-shortcut="today" onClick={goToday} type="button" variant="outline">
+              <Button className="h-9 rounded-xl" data-shortcut="today" onClick={goToday} type="button" variant="outline">
                 {t('gantt.today')}
               </Button>
             </>
           )}
-          <div className="flex h-10 items-center gap-0.5 rounded-full border bg-card p-0.5" role="group">
-            {(['month', 'upcoming'] as const).map((value) => (
-              <button
-                aria-pressed={view === value}
-                className={cn(
-                  'h-full cursor-pointer rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground',
-                  view === value && 'bg-primary/10 text-primary',
-                )}
-                data-shortcut="view"
-                key={value}
-                onClick={() => setView(value)}
-                type="button"
-              >
-                {t(`calendar.view.${value}`)}
-              </button>
-            ))}
-          </div>
+          <ViewSwitch onChange={setView} value={view} />
           {/* The keyboard's way to add to the picked day (see `Shortcuts`). */}
           {canEdit && (
             <button aria-hidden className="sr-only" data-shortcut="new" onClick={() => setDayOpen(selected)} tabIndex={-1} type="button" />

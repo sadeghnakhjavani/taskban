@@ -6,7 +6,9 @@ import {
   ArrowLeftRight,
   BadgeCheck,
   Check,
+  ChevronDown,
   CircleDot,
+  Ellipsis,
   Flag,
   History,
   Link2,
@@ -373,11 +375,15 @@ const MoveDialog: React.FC<{
 }
 
 const chip =
-  'flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground'
+  'flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground'
 
 /** One card property under a small caption, so the header's chips read as labelled fields. */
-const Field: React.FC<{ children: React.ReactNode; label: string }> = ({ children, label }) => (
-  <div className="flex min-w-0 flex-col gap-1">
+const Field: React.FC<{ children: React.ReactNode; className?: string; label: string }> = ({
+  children,
+  className,
+  label,
+}) => (
+  <div className={cn('flex min-w-0 flex-col gap-1', className)}>
     <span className="px-1 text-[0.7rem] font-semibold text-muted-foreground">{label}</span>
     <div className="flex items-center">{children}</div>
   </div>
@@ -473,6 +479,8 @@ export const CardDialog: React.FC<{
   // The comment being typed (kept with the card's draft) and the close-without-saving prompt.
   const [commentDraft, setCommentDraft] = useState<CommentDraft>(EMPTY_COMMENT)
   const [confirmClose, setConfirmClose] = useState(false)
+  // Mobile only: the optional properties are folded away until asked for (or already set).
+  const [more, setMore] = useState(false)
   const confirmTitleId = useId()
 
   /** Files dropped or pasted on the comment box belong to the comment, not the card. */
@@ -976,13 +984,82 @@ export const CardDialog: React.FC<{
     void save()
   }
 
+  /** Mobile: hides an optional property that holds nothing yet, unless the user unfolded them. */
+  const fold = (empty: boolean) => !more && empty && 'max-sm:hidden'
+  const extraCount =
+    (approvers.length ? 1 : 0) +
+    (assignees.length ? 1 : 0) +
+    (priority !== 'medium' ? 1 : 0) +
+    (deps.length ? 1 : 0) +
+    (labels.length ? 1 : 0)
+
+  // The status badges and the card tools: in the header on desktop, in the sticky top bar on mobile.
+  const pills = (
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <span
+        className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold text-white"
+        style={{ background: STATUS_COLOR[status] }}
+      >
+        <CircleDot aria-hidden className="size-3.5 shrink-0" />
+        <span className="truncate">{t(STATUS_LABEL[status])}</span>
+      </span>
+      {editing && status === 'done' && approvers.length > 0 && (
+        <span
+          className={cn(
+            'flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.7rem] font-bold',
+            approved
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+          )}
+        >
+          <BadgeCheck aria-hidden className="size-3.5" />
+          {approved ? t('card.approved') : t('card.awaitingApproval')}
+        </span>
+      )}
+      {archived && (
+        <span className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[0.7rem] font-bold text-muted-foreground">
+          <Archive aria-hidden className="size-3.5" />
+          {t('card.archived')}
+        </span>
+      )}
+    </span>
+  )
+  const tools = editing && (
+    <span className="flex shrink-0 items-center gap-0.5">
+      <button
+        aria-label={t('card.copyLink')}
+        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-primary"
+        onClick={() =>
+          navigator.clipboard
+            .writeText(`${window.location.origin}/task/${taskId}`)
+            .then(() => toast.success(t('card.linkCopied')))
+            .catch(() => toast.error(t('common.error')))
+        }
+        title={t('card.copyLink')}
+        type="button"
+      >
+        <Link2 aria-hidden className="size-4" />
+      </button>
+      <button
+        aria-label={t('history.open')}
+        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-primary disabled:opacity-40"
+        disabled={loading}
+        onClick={() => setHistory(true)}
+        title={t('history.open')}
+        type="button"
+      >
+        <History aria-hidden className="size-4" />
+      </button>
+    </span>
+  )
+
   return (
     // Radix's own close requests (outside clicks, focus leaving for a picker) are ignored: Save,
     // Cancel, Escape and a click on the backdrop close the form. Escape inside an
     // open picker closes only that picker.
     <Dialog onOpenChange={() => undefined} open>
       <DialogContent
-        className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-4xl"
+        className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-4xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none"
         dir={dir}
         // Escape and the backdrop work like Cancel: unsaved changes are asked about first.
         onEscapeKeyDown={(e) => {
@@ -1097,70 +1174,67 @@ export const CardDialog: React.FC<{
           </div>
         )}
 
-        <form className="flex max-h-[92dvh] flex-col" noValidate onSubmit={submit}>
+        <form
+          className="flex max-h-[92dvh] flex-col max-sm:h-dvh max-sm:max-h-dvh max-sm:overflow-y-auto max-sm:overscroll-contain"
+          noValidate
+          onSubmit={submit}
+        >
+          {/* Mobile: a full-screen sheet whose top bar stays put; the rest scrolls under it. */}
+          <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-background/95 px-2 py-1.5 backdrop-blur sm:hidden">
+            <button
+              aria-label={t('common.cancel')}
+              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted"
+              onClick={requestClose}
+              type="button"
+            >
+              <X aria-hidden className="size-5" />
+            </button>
+            <span className="min-w-0 flex-1">{pills}</span>
+            {tools}
+            {editing && !readOnly && (
+              <DropdownMenu dir={dir}>
+                <DropdownMenuTrigger
+                  aria-label={t('card.moreActions')}
+                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted"
+                  disabled={loading}
+                >
+                  <Ellipsis aria-hidden className="size-5" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem
+                    disabled={pending || archiving}
+                    onSelect={() => void toggleArchived()}
+                  >
+                    {archived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
+                    {t(archived ? 'card.unarchive' : 'card.archive')}
+                  </DropdownMenuItem>
+                  {canMoveOut && (
+                    <DropdownMenuItem disabled={pending} onSelect={() => setMoving(true)}>
+                      <ArrowLeftRight aria-hidden />
+                      {t('card.move')}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    disabled={!canDelete || pending}
+                    onSelect={() => setConfirmDelete(true)}
+                  >
+                    <Trash2 aria-hidden />
+                    {t('card.delete')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
           <header
-            className="flex flex-col gap-3 px-6 pt-5 pb-4"
+            className="flex flex-col gap-3 px-6 pt-5 pb-4 max-sm:gap-2.5 max-sm:px-4 max-sm:pt-3 max-sm:pb-3"
             style={{
               background: `linear-gradient(180deg, color-mix(in oklch, ${STATUS_COLOR[status]} 18%, transparent), transparent)`,
             }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <span
-                  className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold text-white"
-                  style={{ background: STATUS_COLOR[status] }}
-                >
-                  <CircleDot aria-hidden className="size-3.5 shrink-0" />
-                  <span className="truncate">{t(STATUS_LABEL[status])}</span>
-                </span>
-                {editing && status === 'done' && approvers.length > 0 && (
-                  <span
-                    className={cn(
-                      'flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.7rem] font-bold',
-                      approved
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-                    )}
-                  >
-                    <BadgeCheck aria-hidden className="size-3.5" />
-                    {approved ? t('card.approved') : t('card.awaitingApproval')}
-                  </span>
-                )}
-                {archived && (
-                  <span className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[0.7rem] font-bold text-muted-foreground">
-                    <Archive aria-hidden className="size-3.5" />
-                    {t('card.archived')}
-                  </span>
-                )}
-              </span>
-              {editing && (
-                <span className="flex shrink-0 items-center gap-0.5">
-                  <button
-                    aria-label={t('card.copyLink')}
-                    className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-primary"
-                    onClick={() =>
-                      navigator.clipboard
-                        .writeText(`${window.location.origin}/task/${taskId}`)
-                        .then(() => toast.success(t('card.linkCopied')))
-                        .catch(() => toast.error(t('common.error')))
-                    }
-                    title={t('card.copyLink')}
-                    type="button"
-                  >
-                    <Link2 aria-hidden className="size-4" />
-                  </button>
-                  <button
-                    aria-label={t('history.open')}
-                    className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-primary disabled:opacity-40"
-                    disabled={loading}
-                    onClick={() => setHistory(true)}
-                    title={t('history.open')}
-                    type="button"
-                  >
-                    <History aria-hidden className="size-4" />
-                  </button>
-                </span>
-              )}
+            <div className="flex items-center justify-between gap-2 max-sm:hidden">
+              {pills}
+              {tools}
             </div>
             {offer && !readOnly && !loading && (
               <div
@@ -1229,8 +1303,8 @@ export const CardDialog: React.FC<{
 
             {/* Properties, each under a small caption: people, priority, attachments, then the dates.
                 Labels get their own box below. */}
-            <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
-              <Field label={t('card.status')}>
+            <div className="flex flex-wrap items-end gap-x-5 gap-y-3 max-sm:gap-x-3 max-sm:gap-y-2">
+              <Field className="max-sm:order-1" label={t('card.status')}>
                 <DropdownMenu dir={dir}>
                   <DropdownMenuTrigger
                     aria-label={`${t('card.status')}: ${t(STATUS_LABEL[status])}`}
@@ -1262,7 +1336,7 @@ export const CardDialog: React.FC<{
                 </DropdownMenu>
               </Field>
 
-              <Field label={t('card.new.assignees')}>
+              <Field className={cn('max-sm:order-5', fold(true))} label={t('card.new.assignees')}>
                 <DropdownMenu dir={dir}>
                   <DropdownMenuTrigger
                     aria-label={t('card.new.assignees')}
@@ -1324,7 +1398,7 @@ export const CardDialog: React.FC<{
                 </DropdownMenu>
               </Field>
 
-              <Field label={t('card.approvers')}>
+              <Field className={cn('max-sm:order-5', fold(true))} label={t('card.approvers')}>
                 <DropdownMenu dir={dir}>
                   <DropdownMenuTrigger
                     aria-label={t('card.approvers')}
@@ -1382,7 +1456,10 @@ export const CardDialog: React.FC<{
                 </DropdownMenu>
               </Field>
 
-              <Field label={t('ptasks.priority')}>
+              <Field
+                className={cn('max-sm:order-5', fold(priority === 'medium'))}
+                label={t('ptasks.priority')}
+              >
                 <DropdownMenu dir={dir}>
                   <DropdownMenuTrigger
                     aria-label={`${t('ptasks.priority')}: ${t(PRIORITY_LABEL[priority])}`}
@@ -1407,7 +1484,7 @@ export const CardDialog: React.FC<{
               </Field>
 
               {!readOnly && (
-                <Field label={t('card.attachments')}>
+                <Field className="max-sm:hidden" label={t('card.attachments')}>
                   <button
                     className={chip}
                     disabled={loading}
@@ -1432,8 +1509,8 @@ export const CardDialog: React.FC<{
               )}
 
               {/* Start and due take their own row, so the two are never split apart. */}
-              <div className="flex w-full items-end gap-x-5">
-                <Field label={t('ptasks.start')}>
+              <div className="flex w-full items-end gap-x-5 max-sm:contents">
+                <Field className={cn('max-sm:order-6', fold(true))} label={t('ptasks.start')}>
                   <DuePicker
                     disabled={readOnly || loading}
                     kind="start"
@@ -1442,7 +1519,7 @@ export const CardDialog: React.FC<{
                   />
                 </Field>
 
-                <Field label={t('ptasks.due')}>
+                <Field className="max-sm:order-3" label={t('ptasks.due')}>
                   <DuePicker
                     disabled={readOnly || loading}
                     onChange={setDue}
@@ -1457,7 +1534,7 @@ export const CardDialog: React.FC<{
                 </Field>
               </div>
               {series && (
-                <div className="w-full">
+                <div className={cn('w-full max-sm:order-7', fold(true))}>
                   <SeriesStrip
                     currentId={taskId}
                     info={series}
@@ -1478,7 +1555,10 @@ export const CardDialog: React.FC<{
                 </div>
               )}
 
-              <Field label={t('card.deps')}>
+              <Field
+                className={cn('max-sm:order-5', fold(deps.length === 0))}
+                label={t('card.deps')}
+              >
                 <DropdownMenu
                   dir={dir}
                   onOpenChange={(open) => {
@@ -1536,12 +1616,37 @@ export const CardDialog: React.FC<{
                   </DropdownMenuContent>
                 </DropdownMenu>
               </Field>
+
+              {/* Mobile: one button unfolds the optional properties instead of a tall header. */}
+              {/* An empty caption keeps this chip on the same line as the labelled ones. */}
+              <Field className="order-4 sm:hidden" label={'\u00a0'}>
+                <button
+                  aria-expanded={more}
+                  className={cn(chip, more && 'text-foreground')}
+                  onClick={() => setMore((v) => !v)}
+                  type="button"
+                >
+                  <ChevronDown
+                    aria-hidden
+                    className={cn('size-4 transition-transform', more && 'rotate-180')}
+                  />
+                  {t(more ? 'card.lessFields' : 'card.moreFields')}
+                  {!more && extraCount > 0 && (
+                    <span className="grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[0.65rem] font-bold text-primary-foreground">
+                      {formatNumber(extraCount, locale)}
+                    </span>
+                  )}
+                </button>
+              </Field>
             </div>
 
             {(!readOnly || chosenLabels.length > 0) && (
               <section
                 aria-label={t('card.new.labels')}
-                className="flex flex-col gap-2 rounded-2xl border border-dashed bg-background/40 p-2.5"
+                className={cn(
+                  'flex flex-col gap-2 rounded-2xl border border-dashed bg-background/40 p-2.5',
+                  fold(true),
+                )}
               >
                 <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-semibold text-muted-foreground">
                   <LabelIcon aria-hidden className="size-3.5" />
@@ -1551,7 +1656,7 @@ export const CardDialog: React.FC<{
                   {chosenLabels.map((l) => (
                     <button
                       key={l.id}
-                      className="flex min-h-7 cursor-pointer items-center gap-1 rounded-full py-1 ps-2.5 pe-2 text-xs font-bold text-white disabled:cursor-default"
+                      className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold text-white disabled:cursor-default"
                       disabled={readOnly}
                       onClick={() => setLabels((all) => all.filter((x) => x !== l.id))}
                       style={{ background: l.color }}
@@ -1578,7 +1683,7 @@ export const CardDialog: React.FC<{
             )}
           </header>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5 [scrollbar-width:thin]">
+          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5 [scrollbar-width:thin] max-sm:flex-auto max-sm:shrink-0 max-sm:gap-5 max-sm:overflow-visible max-sm:px-4 max-sm:py-4">
             {loading ? (
               <p className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
                 <Loader2 aria-hidden className="size-4 animate-spin" />
@@ -1685,7 +1790,7 @@ export const CardDialog: React.FC<{
                           {!readOnly && (
                             <button
                               aria-label={t('card.new.removeItem')}
-                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100"
+                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-destructive/10 [@media(hover:none)]:opacity-100 hover:text-destructive focus-visible:opacity-100"
                               onClick={() =>
                                 setItems((all) => all.filter((x) => x.key !== item.key))
                               }
@@ -1773,7 +1878,7 @@ export const CardDialog: React.FC<{
                           {!readOnly && canManageFile(f.id) && (
                             <button
                               aria-label={t('card.attach.remove')}
-                              className="absolute end-1.5 top-1.5 grid size-7 cursor-pointer place-items-center rounded-full bg-background/90 text-muted-foreground opacity-0 shadow transition group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
+                              className="absolute end-1.5 top-1.5 grid size-7 cursor-pointer place-items-center rounded-full bg-background/90 text-muted-foreground opacity-0 shadow transition group-hover:opacity-100 hover:text-destructive [@media(hover:none)]:opacity-100 focus-visible:opacity-100"
                               onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}
                               type="button"
                             >
@@ -1826,14 +1931,14 @@ export const CardDialog: React.FC<{
 
           {error && (
             <p
-              className="mx-6 mb-2 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              className="mx-6 mb-2 max-sm:mx-4 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
               role="alert"
             >
               {error}
             </p>
           )}
           {askScope && (
-            <div className="mx-6 mb-2">
+            <div className="mx-6 mb-2 max-sm:mx-4">
               <ScopeChoice
                 following
                 onCancel={() => setAskScope(false)}
@@ -1842,7 +1947,7 @@ export const CardDialog: React.FC<{
               />
             </div>
           )}
-          <footer className="flex flex-col-reverse gap-2 border-t bg-muted/20 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-end">
+          <footer className="flex flex-col-reverse gap-2 border-t bg-muted/20 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-end max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:flex-row max-sm:items-center max-sm:bg-background max-sm:px-3 max-sm:pt-2.5 max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))]">
             {editing &&
               (confirmDelete ? (
                 <div
@@ -1873,7 +1978,7 @@ export const CardDialog: React.FC<{
                   </Button>
                 </div>
               ) : (
-                <span className="flex flex-col gap-2 sm:me-auto sm:flex-row sm:items-center">
+                <span className="flex flex-col gap-2 sm:me-auto sm:flex-row sm:items-center max-sm:hidden">
                   <span
                     title={canDelete || loading ? undefined : t('card.delete.onlyCreatorOrAdmin')}
                   >
@@ -1922,7 +2027,7 @@ export const CardDialog: React.FC<{
                 </span>
               ))}
             <Button
-              className="h-11 rounded-xl"
+              className="h-11 rounded-xl max-sm:hidden"
               onClick={requestClose}
               type="button"
               variant="ghost"
@@ -1931,7 +2036,7 @@ export const CardDialog: React.FC<{
             </Button>
             {!readOnly && (
               <Button
-                className="h-11 rounded-xl px-6 shadow-md shadow-primary/20"
+                className="h-11 rounded-xl px-6 shadow-md shadow-primary/20 max-sm:h-12 max-sm:flex-1"
                 disabled={!title.trim() || !dirty || pending || loading || uploading.length > 0}
                 type="submit"
               >

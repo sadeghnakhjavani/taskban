@@ -10,7 +10,7 @@ export type PickerOption = { color?: null | string; key: string; name: string }
 const FALLBACK = 'var(--primary)'
 
 /**
- * A group of calendars, as in Google Calendar's side list: a collapsible heading, then one
+ * A group of calendars, as in Google Calendar's side list: a collapsible heading (closed at first), then one
  * checkbox row per calendar in its own colour. Long names wrap.
  */
 export const CalendarPicker: React.FC<{
@@ -21,7 +21,8 @@ export const CalendarPicker: React.FC<{
   options: PickerOption[]
   title: string
 }> = ({ action, icon, isOn, onSet, options, title }) => {
-  const [open, setOpen] = useState(true)
+  // Folded by default, so the side list stays short.
+  const [open, setOpen] = useState(false)
 
   return (
     <section className="flex flex-col">

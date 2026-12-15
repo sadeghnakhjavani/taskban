@@ -1,14 +1,13 @@
 'use client'
 
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleCheck } from 'lucide-react'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import {
   EN_DAYS,
   FA_DAYS,
   FA_MONTHS,
   formatTime,
-  monthDays,
   startOfDay,
   weekStart,
   ymd,
@@ -29,7 +28,8 @@ import { FA_MONTHS_LATIN } from '@/lib/recurrence'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { byDay, type CalItem, CalChip, KIND_STYLE, MonthJump } from './CalendarViews'
+import { byDay, type CalItem, CalChip, KIND_STYLE } from './CalendarViews'
+import { DateJump, dateOf } from './DateJump'
 
 export type CalRange = 'day' | 'month' | 'schedule' | 'week' | 'year'
 export type CalMode = 'calendar' | 'tasks'
@@ -42,14 +42,6 @@ const RANGE_KEY: Record<CalRange, { code: string; label: string }> = {
   schedule: { code: 'KeyA', label: 'A' },
   week: { code: 'KeyW', label: 'W' },
   year: { code: 'KeyY', label: 'Y' },
-}
-
-/** The day `d` of month `m` (clamped to its length) in the viewer's calendar. */
-export const dateOf = (y: number, m: number, d: number, locale: Locale) => {
-  const year = y + Math.floor((m - 1) / 12)
-  const month = ((((m - 1) % 12) + 12) % 12) + 1
-  const { days } = monthDays(year, month, locale)
-  return days[Math.min(Math.max(d, 1), days.length) - 1]!
 }
 
 const editable = (el: EventTarget | null) =>
@@ -255,7 +247,18 @@ const placeDay = (items: CalItem[], day: Date): Placed[] => {
 
 const HOUR = 48
 
-/** Day or week: an all-day row, then the hours with each item as a block and a red "now" line. */
+/** What scrolls `el`: its nearest scrolling ancestor (phones), else the page (desktop). */
+const scrollerOf = (el: HTMLElement): HTMLElement => {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement)
+    if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement
+}
+
+/**
+ * Day or week: an all-day row, then the hours with each item as a block and a red "now" line.
+ * All 24 hours are laid out and the page scrolls; the days stay pinned under the toolbar, whose
+ * height `RangeView` gives in `--cal-top`.
+ */
 export const TimeGrid: React.FC<{
   days: Date[]
   items: CalItem[]
@@ -266,7 +269,8 @@ export const TimeGrid: React.FC<{
   const { locale, t } = useI18n()
   const now = useNow(start)
   const today = startOfDay(now)
-  const scroller = useRef<HTMLDivElement>(null)
+  const head = useRef<HTMLDivElement>(null)
+  const hours = useRef<HTMLDivElement>(null)
   const hour = HOUR
   const allDay = useMemo(() => byDay(items.filter((i) => i.allDay)), [items])
   const timed = useMemo(() => items.filter((i) => !i.allDay), [items])
@@ -274,19 +278,23 @@ export const TimeGrid: React.FC<{
   const daysKey = days.map(dayKey).join()
   // Open at the current hour (today) or the morning, as Google does.
   useEffect(() => {
-    const el = scroller.current
-    if (!el) return
+    if (!head.current || !hours.current) return
+    const el = scrollerOf(hours.current)
     const startHour = showsToday ? minutesOf(new Date()) / 60 - 1.5 : 7
-    el.scrollTop = Math.max(0, startHour * HOUR)
+    if (startHour <= 0) {
+      el.scrollTop = 0
+      return
+    }
+    const top = el === document.scrollingElement ? 0 : el.getBoundingClientRect().top
+    const pinned = (parseFloat(getComputedStyle(head.current).top) || 0) + head.current.offsetHeight
+    el.scrollTop += hours.current.getBoundingClientRect().top + startHour * HOUR - top - pinned
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [daysKey, showsToday])
   const digits = (n: number) => localizeDigits(String(n), locale)
   const cols = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` }
   const weekday = (day: Date) =>
     locale === 'fa'
-      ? new Intl.DateTimeFormat('fa-IR', { weekday: days.length > 1 ? 'short' : 'long' }).format(
-          day,
-        )
+      ? new Intl.DateTimeFormat('fa-IR', { weekday: 'short' }).format(day)
       : new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(day).toUpperCase()
   const hasAllDay = days.some((d) => allDay.has(dayKey(d)))
   const zone = useMemo(() => {
@@ -300,63 +308,70 @@ export const TimeGrid: React.FC<{
   }, [locale])
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-card">
-      <div className="grid border-b" style={cols}>
-        <span />
-        {days.map((day) => {
-          const isToday = dayKey(day) === dayKey(today)
-          return (
-            <div className="flex flex-col items-center gap-0.5 py-2" key={dayKey(day)}>
-              <span
-                className={cn(
-                  'text-[0.6875rem] font-semibold text-muted-foreground',
-                  isToday && 'text-primary',
-                )}
-              >
-                {weekday(day)}
-              </span>
-              <span
-                className={cn(
-                  'grid size-11 place-items-center rounded-full leading-none max-sm:size-9',
-                  isToday ? 'bg-primary text-primary-foreground' : 'text-foreground',
-                )}
-              >
-                <span className="flex flex-col items-center gap-0.5">
-                  <span className="text-lg font-semibold max-sm:text-base">
-                    {digits(ymd(day, locale).d)}
+    // Phones: edge to edge, over the page's own gutters.
+    <div className="flex flex-1 flex-col max-lg:-mx-4 sm:max-lg:-mx-6">
+      <div className="sticky top-[var(--cal-top,0px)] z-20 border-b bg-background" ref={head}>
+        {/* One day is already named in the toolbar's title. */}
+        {days.length > 1 && (
+          <div className="grid" style={cols}>
+            <span />
+            {days.map((day) => {
+              const isToday = dayKey(day) === dayKey(today)
+              return (
+                <div className="flex flex-col items-center gap-0.5 py-2" key={dayKey(day)}>
+                  <span
+                    className={cn(
+                      'text-[0.6875rem] font-semibold text-muted-foreground',
+                      isToday && 'text-primary',
+                    )}
+                  >
+                    {weekday(day)}
                   </span>
                   <span
-                    className={cn('text-[0.625rem] opacity-70', days.length > 3 && 'max-sm:hidden')}
+                    className={cn(
+                      'grid size-11 place-items-center rounded-full leading-none max-sm:size-9',
+                      isToday ? 'bg-primary text-primary-foreground' : 'text-foreground',
+                    )}
                   >
-                    {localizeDigits(String(ymd(day, otherLocale(locale)).d), locale)}
+                    <span className="flex flex-col items-center gap-0.5">
+                      <span className="text-lg font-semibold max-sm:text-base">
+                        {digits(ymd(day, locale).d)}
+                      </span>
+                      <span
+                        className={cn(
+                          'text-[0.625rem] opacity-70',
+                          days.length > 3 && 'max-sm:hidden',
+                        )}
+                      >
+                        {localizeDigits(String(ymd(day, otherLocale(locale)).d), locale)}
+                      </span>
+                    </span>
                   </span>
-                </span>
-              </span>
-            </div>
-          )
-        })}
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {hasAllDay && (
+          <div className="grid border-t" style={cols}>
+            <span className="self-center px-1 text-center text-[0.625rem] text-muted-foreground">
+              {t('calendar.allDay')}
+            </span>
+            {days.map((day) => (
+              <div
+                className="flex min-w-0 flex-col gap-0.5 border-s border-border/60 p-0.5"
+                key={dayKey(day)}
+              >
+                {(allDay.get(dayKey(day)) ?? []).map((item) => (
+                  <CalChip item={item} key={item.key} />
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-      {hasAllDay && (
-        <div className="grid border-b" style={cols}>
-          <span className="self-center px-1 text-center text-[0.625rem] text-muted-foreground">
-            {t('calendar.allDay')}
-          </span>
-          {days.map((day) => (
-            <div
-              className="flex min-w-0 flex-col gap-0.5 border-s border-border/60 p-0.5"
-              key={dayKey(day)}
-            >
-              {(allDay.get(dayKey(day)) ?? []).map((item) => (
-                <CalChip item={item} key={item.key} />
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-      <div
-        className="relative min-h-0 flex-1 overflow-y-auto max-lg:basis-0 max-lg:pb-28 lg:max-h-[calc(100dvh-14rem)]"
-        ref={scroller}
-      >
+      {/* The space below keeps the last hours clear of the phones' tab bar. */}
+      <div className="max-lg:pb-32" ref={hours}>
         <div className="relative grid" style={{ ...cols, height: 24 * hour }}>
           <div className="relative">
             <span className="absolute inset-x-0 top-1 text-center text-[0.5625rem] text-muted-foreground">
@@ -710,6 +725,19 @@ export const RangeView: React.FC<{
   const Next = dir === 'rtl' ? ChevronLeft : ChevronRight
   const iconButton =
     'grid size-9 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted'
+  // Day and week: the whole page scrolls under a pinned toolbar and row of days.
+  const hourly = range === 'day' || range === 'week'
+  const root = useRef<HTMLDivElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = bar.current
+    if (!el || !hourly) return
+    const measure = () => root.current?.style.setProperty('--cal-top', `${el.offsetHeight}px`)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hourly])
   const days =
     range === 'week'
       ? Array.from({ length: 7 }, (_, i) => shiftDays(weekStart(anchor, locale), i))
@@ -733,8 +761,15 @@ export const RangeView: React.FC<{
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 max-sm:gap-6">
-      <div className="flex flex-wrap items-center gap-2 max-sm:gap-y-6">
+    <div className={cn('flex flex-1 flex-col', !hourly && 'min-h-0 gap-3 max-sm:gap-6')} ref={root}>
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-2 max-sm:gap-y-6',
+          hourly &&
+            'sticky top-0 z-30 bg-background pb-3 max-lg:-mx-4 max-lg:px-4 max-sm:gap-y-3 sm:max-lg:-mx-6 sm:max-lg:px-6 lg:-mt-3 lg:pt-3',
+        )}
+        ref={bar}
+      >
         {lead}
         <div className="flex items-center gap-2 max-sm:order-first max-sm:w-full">
           <button
@@ -746,18 +781,13 @@ export const RangeView: React.FC<{
           >
             <Prev aria-hidden className="size-4" />
           </button>
-          <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-32">
+          <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-44">
             {range === 'year' ? (
               <span className="flex h-9 items-center justify-center px-2 font-bold tabular-nums">
                 {localizeDigits(String(at.y), locale)}
               </span>
             ) : (
-              <MonthJump
-                className="w-full"
-                month={at}
-                now={now}
-                onPick={(y, m) => onAnchor(dateOf(y, m, 1, locale))}
-              />
+              <DateJump className="w-full" day={anchor} now={now} onPick={onAnchor} />
             )}
           </h2>
           <button
@@ -783,9 +813,19 @@ export const RangeView: React.FC<{
         <span className="grow max-sm:hidden" />
         {toolbar}
       </div>
-      <div className={cn('grid min-h-0 flex-1 gap-3', side && 'lg:grid-cols-[auto_minmax(0,1fr)]')}>
+      <div
+        className={cn(
+          'grid flex-1 gap-3',
+          !hourly && 'min-h-0',
+          side && 'lg:grid-cols-[auto_minmax(0,1fr)]',
+        )}
+      >
         {side}
-        <div className="tb-page flex min-h-0 min-w-0 flex-col" key={range} {...swipe}>
+        <div
+          className={cn('tb-page flex min-w-0 flex-col', !hourly && 'min-h-0')}
+          key={range}
+          {...swipe}
+        >
           {range === 'year' ? (
             <YearGrid items={items} now={now} onDay={onOpenDay} year={at.y} />
           ) : range === 'schedule' ? (

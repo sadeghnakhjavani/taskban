@@ -3,7 +3,6 @@
 import {
   BellRing,
   CalendarDays,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ListTodo,
@@ -17,10 +16,8 @@ import React, { useMemo, useState } from 'react'
 import {
   EN_DAYS,
   FA_DAYS,
-  FA_MONTHS,
   formatLongDay,
   formatTime,
-  monthTitle,
   startOfDay,
   ymd,
 } from '@/components/board/DuePicker'
@@ -31,6 +28,8 @@ import { dayKey, eventDays, monthGrid } from '@/lib/calendar'
 import { localizeDigits } from '@/lib/i18n/digits'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
+
+import { DateJump, dateOf } from './DateJump'
 
 export type CalKind = 'google' | 'meeting' | 'reminder' | 'task'
 
@@ -199,113 +198,6 @@ export const ViewSwitch: React.FC<{ onChange: (view: CalView) => void; value: Ca
   )
 }
 
-/** The month title; a press opens a year stepper and the twelve months to jump to. */
-export const MonthJump: React.FC<{
-  className?: string
-  month: { m: number; y: number }
-  now: Date
-  onPick: (y: number, m: number) => void
-}> = ({ className, month, now, onPick }) => {
-  const { dir, locale, t } = useI18n()
-  const [open, setOpen] = useState(false)
-  const [year, setYear] = useState(month.y)
-  const current = ymd(now, locale)
-  const digits = (n: number) => localizeDigits(String(n), locale)
-  const names =
-    locale === 'fa'
-      ? FA_MONTHS
-      : Array.from({ length: 12 }, (_, i) =>
-          new Intl.DateTimeFormat('en-US', { month: 'short' }).format(new Date(2000, i, 1)),
-        )
-  const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft
-  const Next = dir === 'rtl' ? ChevronLeft : ChevronRight
-  const stepButton =
-    'grid size-9 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground'
-  return (
-    <Popover
-      onOpenChange={(next) => {
-        if (next) setYear(month.y)
-        setOpen(next)
-      }}
-      open={open}
-    >
-      <PopoverTrigger asChild>
-        <button
-          aria-label={t('calendar.jump')}
-          className={cn(
-            'flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-2 font-bold whitespace-nowrap transition-colors hover:bg-muted',
-            className,
-          )}
-          type="button"
-        >
-          <span aria-live="polite" className="tb-page inline-block" key={`${month.y}-${month.m}`}>
-            {monthTitle(month.y, month.m, locale)}
-          </span>
-          <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="center" className="w-72 p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <button
-            aria-label={t('calendar.prevYear')}
-            className={stepButton}
-            onClick={() => setYear((y) => y - 1)}
-            type="button"
-          >
-            <Prev aria-hidden className="size-4" />
-          </button>
-          <span className="text-base font-bold tabular-nums">{digits(year)}</span>
-          <button
-            aria-label={t('calendar.nextYear')}
-            className={stepButton}
-            onClick={() => setYear((y) => y + 1)}
-            type="button"
-          >
-            <Next aria-hidden className="size-4" />
-          </button>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {names.map((name, i) => {
-            const m = i + 1
-            const picked = year === month.y && m === month.m
-            const isNow = year === current.y && m === current.m
-            return (
-              <button
-                aria-pressed={picked}
-                className={cn(
-                  'h-10 cursor-pointer rounded-xl text-sm font-medium transition-colors hover:bg-muted',
-                  isNow && 'text-primary ring-1 ring-primary/40 ring-inset',
-                  picked && 'bg-primary text-primary-foreground hover:bg-primary',
-                )}
-                key={name}
-                onClick={() => {
-                  onPick(year, m)
-                  setOpen(false)
-                }}
-                type="button"
-              >
-                {name}
-              </button>
-            )
-          })}
-        </div>
-        {(year !== current.y || month.y !== current.y || month.m !== current.m) && (
-          <button
-            className="mt-2 h-9 w-full cursor-pointer rounded-xl text-sm font-semibold text-primary hover:bg-primary/10"
-            onClick={() => {
-              onPick(current.y, current.m)
-              setOpen(false)
-            }}
-            type="button"
-          >
-            {t('calendar.thisMonth')}
-          </button>
-        )}
-      </PopoverContent>
-    </Popover>
-  )
-}
-
 /** The month a MonthView shows, for a side column that drives it (a mini month). */
 export type MonthCtx = {
   month: { d: number; m: number; y: number }
@@ -349,7 +241,9 @@ export const MonthView: React.FC<{
     const value = typeof next === 'function' ? next(month) : next
     ;(onMonth ?? setOwnMonth)(value)
   }
-  const [selected, setSelected] = useState(today)
+  // The picked day is the month's own `d`, so the title and the grid never disagree.
+  const selected = dateOf(month.y, month.m, month.d, locale)
+  const setSelected = (day: Date) => setMonth(ymd(day, locale))
   const days = useMemo(() => byDay(items), [items])
   const digits = (n: number) => localizeDigits(String(n), locale)
   const weekend = (day: Date) =>
@@ -398,13 +292,8 @@ export const MonthView: React.FC<{
           >
             <Prev aria-hidden className="size-4" />
           </button>
-          <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-32">
-            <MonthJump
-              className="w-full"
-              month={month}
-              now={now}
-              onPick={(y, m) => setMonth((v) => ({ ...v, m, y }))}
-            />
+          <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-44">
+            <DateJump className="w-full" day={selected} now={now} onPick={setSelected} />
           </h2>
           <button
             aria-label={t('calendar.next')}
@@ -419,10 +308,7 @@ export const MonthView: React.FC<{
         <Button
           data-shortcut="today"
           className="h-9 rounded-xl max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
-          onClick={() => {
-            setMonth(ymd(today, locale))
-            setSelected(today)
-          }}
+          onClick={() => setSelected(today)}
           type="button"
           variant="outline"
         >
@@ -504,8 +390,8 @@ export const MonthView: React.FC<{
                           'grid size-7 place-items-center rounded-full text-xs font-bold transition-colors max-md:size-8 max-md:text-sm',
                           (!flat || !isToday) && weekend(day) && 'text-destructive-foreground',
                           outside && 'opacity-45',
-                          // Phones: today is filled, the picked day is a soft circle.
-                          isSelected && !isToday && 'max-md:bg-primary/15 max-md:text-primary',
+                          // Today is filled, the picked day is a soft circle.
+                          isSelected && !isToday && 'bg-primary/15 text-primary',
                           isToday && 'bg-primary text-primary-foreground',
                         )}
                       >

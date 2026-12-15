@@ -11,7 +11,7 @@ import {
   SquareCheckBig,
 } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { saveCalendarPrefs } from '@/app/(app)/personalTrashActions'
@@ -32,12 +32,12 @@ import { cn } from '@/utilities/cn'
 import {
   type CalMode,
   type CalRange,
-  dateOf,
   ModeToggle,
   RangeMenu,
   RangeView,
 } from './CalendarRange'
 import { type CalItem, type CalKind, KIND_STYLE, type MonthCtx, MonthView } from './CalendarViews'
+import { dateOf } from './DateJump'
 import { MiniMonth } from './MiniMonth'
 import type { Person } from '@/components/shell/PeoplePicker'
 import { ReminderDialog, type ReminderItem } from './ReminderDialog'
@@ -197,6 +197,15 @@ export const MyCalendar: React.FC<{
     return [...ours, ...theirs]
   }, [items, hidden, hiddenCals, showDone, google.calendars, google.items, googleOn])
 
+  const hourly = mode === 'calendar' && (range === 'day' || range === 'week')
+  const section = useRef<HTMLElement>(null)
+  // The hour grids open scrolled to now; the other views, and the filters, start at the top.
+  useEffect(() => {
+    if (hourly && !mobilePanel) return
+    section.current?.scrollTo({ top: 0 })
+    if (!hourly) window.scrollTo({ top: 0 })
+  }, [hourly, mobilePanel, mode, range])
+
   if (!now) return <div aria-busy className="h-[32rem] animate-pulse rounded-2xl border bg-card" />
   const today = startOfDay(now)
   const day = anchor ?? today
@@ -278,7 +287,7 @@ export const MyCalendar: React.FC<{
     collapsed && !mobilePanel ? null : (
       <aside
         className={cn(
-          'flex w-full shrink-0 flex-col gap-4 max-lg:gap-3 max-lg:rounded-2xl max-lg:border max-lg:bg-card max-lg:p-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:w-64 lg:self-start lg:overflow-y-auto',
+          'flex w-full shrink-0 flex-col gap-4 max-lg:gap-3 max-lg:rounded-2xl max-lg:border max-lg:bg-card max-lg:p-3 lg:sticky lg:top-[calc(var(--cal-top,0px)+1rem)] lg:max-h-[calc(100dvh-var(--cal-top,0px)-2rem)] lg:w-64 lg:self-start lg:overflow-y-auto',
           collapsed && 'lg:hidden',
           !mobilePanel && 'max-lg:hidden',
         )}
@@ -389,14 +398,22 @@ export const MyCalendar: React.FC<{
     )
 
   return (
-    // Phones: the page itself never scrolls (the shell's top padding and the tab bar's space are
-    // taken off the screen's height); the calendar scrolls inside it.
-    <section className={cn(
-      'tb-rise flex flex-col gap-4 max-lg:h-[calc(100dvh-9.5rem)] max-lg:overscroll-contain lg:min-h-[calc(100dvh-3rem)]',
-      // The hour grids (day/week) fill the screen and scroll inside; month and the lists scroll as a whole.
-      mode === 'calendar' && (range === 'day' || range === 'week') ? 'max-lg:overflow-hidden' : 'max-lg:overflow-y-auto',
-    )}>
-      <div className="tb-page flex min-h-0 flex-1 flex-col" key={`${mode}-${range}`}>
+    // Phones: the page itself never scrolls; the calendar scrolls inside this section.
+    <section
+      className={cn(
+        'tb-rise flex flex-col gap-4 max-lg:overflow-y-auto max-lg:overscroll-contain lg:min-h-[calc(100dvh-3rem)]',
+        hourly
+          ? // Day and week cover the screen: over the shell's gutters and down behind the tab bar.
+            'max-lg:-mx-4 max-lg:-mb-32 max-lg:h-[calc(100dvh-1.5rem)] max-lg:px-4 sm:max-lg:-mx-6 sm:max-lg:px-6'
+          : // The shell's top padding and the tab bar's space are taken off the screen's height.
+            'max-lg:h-[calc(100dvh-9.5rem)]',
+      )}
+      ref={section}
+    >
+      <div
+        className={cn('tb-page flex flex-1 flex-col', !hourly && 'min-h-0')}
+        key={`${mode}-${range}`}
+      >
         {mode === 'calendar' && range === 'month' ? (
           <MonthView
             controls={controls}

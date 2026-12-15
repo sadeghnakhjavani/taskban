@@ -475,7 +475,8 @@ export const ProjectsTable: React.FC<{
           const pins = list.filter((p) => p.pinned).sort((a, b) => order(a) - order(b))
           const rest = list.filter((p) => !p.pinned)
           return (
-            <div className="flex min-w-0 flex-col gap-4">
+            // The table adds gap-2 above; top it up to the gap between the cards that follow.
+            <div className={cn('flex min-w-0 flex-col gap-4', pins.length ? 'mt-2' : 'mt-1')}>
               {pins.length > 0 && (
                 <SortablePins
                   className="flex flex-col gap-4"

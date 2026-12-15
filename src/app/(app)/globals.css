@@ -265,6 +265,25 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The board: the page stays put and only the lists scroll. Phones still pan a page whose root is
+   just `overflow: hidden` (the address bar, iOS bounce), so there the body is pinned as well. */
+html.tb-board-lock {
+  overflow-y: hidden;
+  overscroll-behavior: none;
+}
+
+@media (width < 64rem) {
+  html.tb-board-lock body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
 /* Workspace page entrance: a short rise, skipped when motion is reduced. */
 @keyframes tb-rise {
   from {

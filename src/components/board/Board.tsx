@@ -580,9 +580,10 @@ const StatusColumn: React.FC<{
         items={tasks.map((task) => taskKey(task.id))}
         strategy={verticalListSortingStrategy}
       >
+        {/* `relative` keeps the cards' sr-only text inside the list; otherwise it overflows the board. */}
         <ol
           className={cn(
-            '-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-xl px-1 py-0.5 transition-colors [scrollbar-width:thin]',
+            'relative -mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain rounded-xl px-1 py-0.5 transition-colors [scrollbar-width:thin]',
             isOver && 'bg-primary/5',
           )}
         >
@@ -682,28 +683,27 @@ export const Board: React.FC<{
   const scroller = useRef<HTMLDivElement>(null)
 
   // The page itself never scrolls: the columns fill what is left of the window
-  // and scroll on their own.
+  // and scroll on their own. `tb-board-lock` (globals.css) holds the page still.
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el) return
     const root = document.documentElement
+    root.classList.add('tb-board-lock')
     const fit = () => {
+      const top = el.getBoundingClientRect().top + window.scrollY
       // Phones keep the tab bar and its + button clear below the lists.
-      const reserve = window.innerWidth >= 1024 ? 24 : 112
-      root.style.overflowY = 'hidden'
-      el.style.setProperty(
-        '--board-h',
-        `${Math.max(240, window.innerHeight - el.getBoundingClientRect().top - reserve)}px`,
-      )
+      const reserve =
+        window.innerWidth >= 1024 ? '1.5rem' : '7rem - env(safe-area-inset-bottom, 0px)'
+      el.style.setProperty('--board-h', `max(15rem, calc(100dvh - ${top}px - ${reserve}))`)
     }
     fit()
     window.addEventListener('resize', fit)
     const ro = new ResizeObserver(fit)
-    ro.observe(document.body)
+    ro.observe(el.closest('main') ?? document.body)
     return () => {
       window.removeEventListener('resize', fit)
       ro.disconnect()
-      root.style.overflowY = ''
+      root.classList.remove('tb-board-lock')
     }
   }, [])
 
@@ -846,7 +846,7 @@ export const Board: React.FC<{
       >
         <div
           ref={scroller}
-          className="tb-rise -mx-4 flex snap-x items-start gap-3 scroll-px-4 overflow-x-auto px-4 pb-4 [scrollbar-width:thin] sm:-mx-6 sm:scroll-px-6 sm:px-6"
+          className="tb-rise -mx-4 flex snap-x items-start gap-3 scroll-px-4 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pb-4 max-lg:-mb-8 [scrollbar-width:thin] sm:-mx-6 sm:scroll-px-6 sm:px-6"
         >
           {STATUSES.map((status) => (
             <StatusColumn

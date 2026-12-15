@@ -38,7 +38,8 @@ import {
   ymd,
 } from '@/components/board/DuePicker'
 import { ScheduleList } from './CalendarRange'
-import { type CalItem, MonthJump, ViewSwitch } from './CalendarViews'
+import { type CalItem, ViewSwitch } from './CalendarViews'
+import { DateJump, dateOf } from './DateJump'
 import { MultiFilter } from '@/components/board/MultiFilter'
 import { useFilterFold } from '@/components/ui/filter-bar'
 import type { ProjectTask, ProjectTaskData } from '@/components/board/ProjectTasks'
@@ -114,7 +115,9 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   const today = startOfDay(now)
   const [view, setView] = useState<'month' | 'upcoming'>('month')
   const [month, setMonth] = useState(() => ymd(now, locale))
-  const [selected, setSelected] = useState(today)
+  // The picked day is the month's own `d`, so the title and the grid never disagree.
+  const selected = dateOf(month.y, month.m, month.d, locale)
+  const setSelected = (day: Date) => setMonth(ymd(day, locale))
   const [assignee, setAssignee] = useState<string[]>([])
   const [label, setLabel] = useState<string[]>([])
   const [stage, setStage] = useState<string[]>([])
@@ -231,10 +234,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
       const m = v.m + delta
       return m < 1 ? { ...v, m: 12, y: v.y - 1 } : m > 12 ? { ...v, m: 1, y: v.y + 1 } : { ...v, m }
     })
-  const goToday = () => {
-    setMonth(ymd(today, locale))
-    setSelected(today)
-  }
+  const goToday = () => setSelected(today)
 
   /** One line of a day: a card, a reminder or a birthday. */
   const chip = (entry: Entry, full = false) => {
@@ -374,7 +374,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
           'relative flex min-h-14 min-w-0 flex-col gap-1 border-e border-b p-1 md:min-h-32',
           off && 'bg-destructive/5',
           m !== month.m && 'bg-muted/40 text-muted-foreground',
-          dayKey(selected) === key && 'max-md:ring-2 max-md:ring-primary max-md:ring-inset',
+          dayKey(selected) === key && 'ring-2 ring-primary ring-inset',
         )}
         day={day}
         key={key}
@@ -557,13 +557,8 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
                 >
                   <Prev aria-hidden className="size-4" />
                 </button>
-                <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-32">
-                  <MonthJump
-                    className="w-full"
-                    month={month}
-                    now={now}
-                    onPick={(y, m) => setMonth((v) => ({ ...v, m, y }))}
-                  />
+                <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-44">
+                  <DateJump className="w-full" day={selected} now={now} onPick={setSelected} />
                 </h2>
                 <button
                   aria-label={t('calendar.next')}

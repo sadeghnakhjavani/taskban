@@ -2,7 +2,7 @@
 
 import { Loader2, Search, UserPlus, Users, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import React, { useMemo, useState, useTransition } from 'react'
+import React, { useEffect, useMemo, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -69,11 +69,13 @@ export const ShareButton: React.FC<{
   id: number
   /** Called with the saved rows instead of refreshing the page. */
   onSaved?: (rows: ShareRow[]) => void // eslint-disable-line no-unused-vars
+  /** A number that grows each time a menu wants the dialog open (0: never asked). */
+  openRequest?: number
   shares: ShareRow[]
   title: string
   /** Own trigger instead of the default "Share" button. */
   trigger?: (open: () => void) => React.ReactNode // eslint-disable-line no-unused-vars
-}> = ({ className, collection, colleagues, compact, id, onSaved, shares, title, trigger }) => {
+}> = ({ className, collection, colleagues, compact, id, onSaved, openRequest, shares, title, trigger }) => {
   const { digits, dir, t } = useI18n()
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -90,6 +92,10 @@ export const ShareButton: React.FC<{
     setQuery('')
     setOpen(true)
   }
+
+  useEffect(() => {
+    if (openRequest) openDialog()
+  }, [openRequest]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const q = toAscii(query.trim()).toLocaleLowerCase()
   const qDigits = q.replace(/[\s\-+()]/g, '')

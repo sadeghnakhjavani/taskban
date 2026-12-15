@@ -17,6 +17,39 @@ import { cn } from '@/utilities/cn'
 const iconButton =
   'relative z-10 grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors disabled:cursor-wait'
 
+/** The trash actions of one item as functions, for menus (the icon buttons below use them too). */
+export const usePersonalTrash = (kind: PersonalKind, id: number) => {
+  const { t } = useI18n()
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const run = (job: () => Promise<{ error?: string }>, message?: string) =>
+    start(async () => {
+      const result = await job()
+      if (result.error) return void toast.error(result.error)
+      if (message) toast(message)
+      router.refresh()
+    })
+  return {
+    moveToTrash: () =>
+      start(async () => {
+        const result = await setPersonalTrashed(kind, id, true)
+        if (result.error) return void toast.error(result.error)
+        router.refresh()
+        toast(t('list.trash.moved'), {
+          action: {
+            label: t('keep.undo'),
+            onClick: () => void setPersonalTrashed(kind, id, false).then(() => router.refresh()),
+          },
+          duration: 6000,
+        })
+      }),
+    pending,
+    removeForever: () =>
+      window.confirm(t('list.deleteForeverConfirm')) && run(() => deletePersonalForever(kind, id)),
+    restore: () => run(() => setPersonalTrashed(kind, id, false), t('keep.restored')),
+  }
+}
+
 /** Moves an item to the trash (with an undo in the toast). */
 export const TrashButton: React.FC<{ id: number; kind: PersonalKind }> = ({ id, kind }) => {
   const { t } = useI18n()

@@ -36,9 +36,10 @@ import {
 } from '@/app/(app)/noteActions'
 import { uploadMedia } from '@/components/board/mediaUpload'
 import { ShareButton } from '@/components/shell/ShareDialog'
+import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/shell/Page'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { FilterBar, filterPillOn } from '@/components/ui/filter-bar'
+import { FilterBar, filterPillOn, useFilterFold } from '@/components/ui/filter-bar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { MessageKey } from '@/lib/i18n/messages'
 import type { NoteDTO, NoteImage, NoteLabelDTO, NotePatch, NoteShare } from '@/lib/noteTypes'
@@ -393,6 +394,8 @@ export const KeepNotes: React.FC<{
 
   // ---- Masonry ----
   const gridRef = useRef<HTMLDivElement>(null)
+  const filterFold = useFilterFold()
+  const [newAsk, setNewAsk] = useState(false)
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
     const el = gridRef.current
@@ -471,11 +474,156 @@ export const KeepNotes: React.FC<{
         return { icon: Lightbulb, text: t('keep.empty.notes') }
     }
   })()
+  const labelsMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          className={cn(
+            'flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted/60 sm:w-auto sm:max-w-56 sm:flex-none',
+            view.kind === 'label' && filterPillOn,
+          )}
+          type="button"
+        >
+          <Tag aria-hidden className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate" dir="auto">{activeLabel?.name ?? t('keep.labels')}</span>
+          <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-80 w-56">
+        {labels.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">{t('keep.noLabels')}</p>}
+        {labels.map((l) => (
+          <DropdownMenuItem
+            className={cn('min-h-10', view.kind === 'label' && view.id === l.id && 'bg-primary/10 text-primary')}
+            key={l.id}
+            onSelect={() => setView(view.kind === 'label' && view.id === l.id ? { kind: 'notes' } : { id: l.id, kind: 'label' })}
+          >
+            <Tag aria-hidden className="size-4" />
+            <span className="truncate" dir="auto">{l.name}</span>
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="min-h-10" onSelect={() => setEditLabels(true)}>
+          <Pencil aria-hidden className="size-4" />
+          {t('keep.editLabels')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  const viewSwitch = (
+    <div className="flex h-9 items-center gap-0.5 rounded-full border bg-card p-0.5" role="group">
+      {(
+        [
+          ['notes', Lightbulb, 'keep.nav.notes'],
+          ['reminders', Bell, 'keep.nav.reminders'],
+        ] as const
+      ).map(([kind, Icon, key]) => (
+        <button
+          aria-label={t(key)}
+          aria-pressed={!q && view.kind === kind}
+          className={cn(
+            'flex h-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:text-foreground max-sm:px-2.5',
+            !q && view.kind === kind && 'bg-primary/10 text-primary hover:text-primary',
+          )}
+          key={kind}
+          onClick={() => setView({ kind })}
+          title={t(key)}
+          type="button"
+        >
+          <Icon aria-hidden className="size-4" />
+          <span className="max-sm:hidden">{t(key)}</span>
+        </button>
+      ))}
+    </div>
+  )
+  const trashToggle = (
+    <button
+      aria-pressed={view.kind === 'trash'}
+      className={cn(
+        'flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted max-sm:size-9 max-sm:justify-center max-sm:px-0',
+        view.kind === 'trash' && 'border-primary/40 bg-primary/10 text-primary',
+      )}
+      onClick={() => setView({ kind: view.kind === 'trash' ? 'notes' : 'trash' })}
+      title={t('keep.nav.trash')}
+      type="button"
+    >
+      <Trash2 aria-hidden className="size-4" />
+      <span className="max-sm:hidden">{t('keep.nav.trash')}</span>
+    </button>
+  )
+  const moreMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          aria-pressed={view.kind === 'archive'}
+          className={cn(
+            'flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted max-sm:size-9 max-sm:justify-center max-sm:px-0',
+            view.kind === 'archive' && 'border-primary/40 bg-primary/10 text-primary',
+          )}
+          title={t('keep.more')}
+          type="button"
+        >
+          <MoreHorizontal aria-hidden className="size-4" />
+          <span className="max-sm:hidden">{t('keep.more')}</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem className="min-h-10" onSelect={toggleLayout}>
+          {listLayout ? <LayoutGrid aria-hidden className="size-4" /> : <Rows3 aria-hidden className="size-4" />}
+          {t(listLayout ? 'keep.gridView' : 'keep.listView')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className={cn('min-h-10', view.kind === 'archive' && 'bg-primary/10 text-primary')}
+          onSelect={() => setView({ kind: view.kind === 'archive' ? 'notes' : 'archive' })}
+        >
+          <Archive aria-hidden className="size-4" />
+          {t('keep.nav.archive')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  const filtersActive = view.kind === 'label'
+  const startNote = () => {
+    setQuery('')
+    if (view.kind !== 'notes' && view.kind !== 'label' && view.kind !== 'reminders')
+      setView({ kind: 'notes' })
+    setNewAsk(true)
+  }
   const showComposer = !q && (view.kind === 'notes' || view.kind === 'label' || view.kind === 'reminders')
 
   return (
     <>
-      <PageHeader compactOnPhone subtitle={t('notes.subtitle')} title={t('nav.notes')} />
+      {/* Phones: no title; the same buttons sit in the toolbar row under the search. */}
+      <PageHeader
+        actions={
+          <div className="flex items-start gap-2">
+            <Button
+              aria-pressed={view.kind === 'trash'}
+              className={cn(
+                'h-11 rounded-xl px-3',
+                view.kind === 'trash' && 'border-primary/40 bg-primary/10 text-primary',
+              )}
+              onClick={() => setView({ kind: view.kind === 'trash' ? 'notes' : 'trash' })}
+              type="button"
+              variant="outline"
+            >
+              <Trash2 aria-hidden className="size-4" />
+              {t('keep.nav.trash')}
+            </Button>
+            <Button
+              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
+              disabled={!canCreate}
+              onClick={startNote}
+              type="button"
+            >
+              <Plus aria-hidden className="size-4" />
+              {t('keep.newNote')}
+            </Button>
+          </div>
+        }
+        className="max-sm:hidden"
+        subtitle={t('notes.subtitle')}
+        title={t('nav.notes')}
+      />
       <div className="flex flex-col gap-4" dir={dir}>
       <div className="flex min-w-0 flex-1 flex-col gap-6">
         {/* Search and layout, or the selection bar */}
@@ -540,7 +688,7 @@ export const KeepNotes: React.FC<{
           </div>
         ) : (
           <FilterBar
-            fold={false}
+            {...filterFold.bar}
             active={Boolean(q) || view.kind !== 'notes'}
             count=""
             onClear={() => {
@@ -551,109 +699,31 @@ export const KeepNotes: React.FC<{
             search={t('keep.search')}
             value={query}
           >
-            {/* Every label in one drawer: pick one to filter the notes. */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  className={cn(
-                    'flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted/60 sm:w-auto sm:max-w-56 sm:flex-none',
-                    view.kind === 'label' && filterPillOn,
-                  )}
-                  type="button"
-                >
-                  <Tag aria-hidden className="size-4 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate" dir="auto">{activeLabel?.name ?? t('keep.labels')}</span>
-                  <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-80 w-56">
-                {labels.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">{t('keep.noLabels')}</p>}
-                {labels.map((l) => (
-                  <DropdownMenuItem
-                    className={cn('min-h-10', view.kind === 'label' && view.id === l.id && 'bg-primary/10 text-primary')}
-                    key={l.id}
-                    onSelect={() => setView(view.kind === 'label' && view.id === l.id ? { kind: 'notes' } : { id: l.id, kind: 'label' })}
-                  >
-                    <Tag aria-hidden className="size-4" />
-                    <span className="truncate" dir="auto">{l.name}</span>
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="min-h-10" onSelect={() => setEditLabels(true)}>
-                  <Pencil aria-hidden className="size-4" />
-                  {t('keep.editLabels')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {/* A segmented switch, like the calendar's ViewSwitch. */}
-            <div className="flex h-9 items-center gap-0.5 rounded-full border bg-card p-0.5" role="group">
-              {(
-                [
-                  ['notes', Lightbulb, 'keep.nav.notes'],
-                  ['reminders', Bell, 'keep.nav.reminders'],
-                ] as const
-              ).map(([kind, Icon, key]) => (
-                <button
-                  aria-label={t(key)}
-                  aria-pressed={!q && view.kind === kind}
-                  className={cn(
-                    'flex h-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:text-foreground max-sm:px-2.5',
-                    !q && view.kind === kind && 'bg-primary/10 text-primary hover:text-primary',
-                  )}
-                  key={kind}
-                  onClick={() => setView({ kind })}
-                  title={t(key)}
-                  type="button"
-                >
-                  <Icon aria-hidden className="size-4" />
-                  <span className="max-sm:hidden">{t(key)}</span>
-                </button>
-              ))}
-            </div>
-            <button
-              aria-pressed={view.kind === 'trash'}
-              className={cn(
-                'flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted max-sm:size-9 max-sm:justify-center max-sm:px-0',
-                view.kind === 'trash' && 'border-primary/40 bg-primary/10 text-primary',
-              )}
-              onClick={() => setView({ kind: view.kind === 'trash' ? 'notes' : 'trash' })}
-              title={t('keep.nav.trash')}
-              type="button"
-            >
-              <Trash2 aria-hidden className="size-4" />
-              <span className="max-sm:hidden">{t('keep.nav.trash')}</span>
-            </button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  aria-pressed={view.kind === 'archive'}
-                  className={cn(
-                    'flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted max-sm:size-9 max-sm:justify-center max-sm:px-0',
-                    view.kind === 'archive' && 'border-primary/40 bg-primary/10 text-primary',
-                  )}
-                  title={t('keep.more')}
-                  type="button"
-                >
-                  <MoreHorizontal aria-hidden className="size-4" />
-                  <span className="max-sm:hidden">{t('keep.more')}</span>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem className="min-h-10" onSelect={toggleLayout}>
-                  {listLayout ? <LayoutGrid aria-hidden className="size-4" /> : <Rows3 aria-hidden className="size-4" />}
-                  {t(listLayout ? 'keep.gridView' : 'keep.listView')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className={cn('min-h-10', view.kind === 'archive' && 'bg-primary/10 text-primary')}
-                  onSelect={() => setView({ kind: view.kind === 'archive' ? 'notes' : 'archive' })}
-                >
-                  <Archive aria-hidden className="size-4" />
-                  {t('keep.nav.archive')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {labelsMenu}
+            {viewSwitch}
+            {moreMenu}
           </FilterBar>
         )}
+        {/* Phones: the views, filter button, trash and more sit in one row under the search. */}
+        {!selecting && (
+          <div className="-mt-4 flex items-center gap-2 sm:hidden">
+            <Button
+              className="h-9 rounded-xl px-4 shadow-md shadow-primary/20"
+              disabled={!canCreate}
+              onClick={startNote}
+              type="button"
+            >
+              <Plus aria-hidden className="size-4" />
+              {t('keep.newNote')}
+            </Button>
+            <div className="ms-auto flex items-center gap-2">
+              {filterFold.toggle(filtersActive)}
+              {trashToggle}
+              {moreMenu}
+            </div>
+          </div>
+        )}
+        {!selecting && filterFold.below(labelsMenu, filtersActive, () => setView({ kind: 'notes' }))}
 
         {showComposer && (
           <Composer
@@ -665,6 +735,8 @@ export const KeepNotes: React.FC<{
             onCreateLabel={createLabel}
             onCreated={(n) => setNotes((list) => [n, ...list])}
             onImages={(files) => addImages(0, files)}
+            onAsked={() => setNewAsk(false)}
+            ask={newAsk}
           />
         )}
 
@@ -741,9 +813,19 @@ export const KeepNotes: React.FC<{
           me={me}
           note={open}
           onClose={() => {
-            if (open.items.some((i) => !i.text.trim())) change(open.id, { items: open.items.filter((i) => i.text.trim()) })
-            void flush(open.id)
+            const id = open.id
             setOpenId(null)
+            // A note emptied out (no text, items, images, drawing or reminder) is discarded, not kept as a blank card.
+            if (open.canEdit && !open.trashedAt && !open.reminderAt && isEmpty(open)) {
+              clearTimeout(timers.current.get(id))
+              timers.current.delete(id)
+              pending.current.delete(id)
+              setNotes((list) => list.filter((n) => n.id !== id))
+              void deleteNotes([id])
+              return
+            }
+            if (open.items.some((i) => !i.text.trim())) change(id, { items: open.items.filter((i) => i.text.trim()) })
+            void flush(id)
           }}
           onHideLink={(url) => void hideLink(open.id, url)}
           onPatch={(partial) => change(open.id, partial)}
@@ -943,6 +1025,8 @@ const blankDraft = (me: Colleague, isList: boolean, defaults: Partial<NoteDTO>):
 
 /** "Take a note…": grows into a note on click and is saved when it closes. */
 const Composer: React.FC<{
+  /** The create button asked for a new text note. */
+  ask: boolean
   canCreate: boolean
   colleagues: Colleague[]
   defaults: Partial<NoteDTO>
@@ -950,8 +1034,9 @@ const Composer: React.FC<{
   me: Colleague
   onCreateLabel: (name: string) => Promise<NoteLabelDTO | null> // eslint-disable-line no-unused-vars
   onCreated: (n: NoteDTO) => void // eslint-disable-line no-unused-vars
+  onAsked: () => void // eslint-disable-line no-unused-vars
   onImages: (files: File[]) => Promise<NoteImage[] | undefined> // eslint-disable-line no-unused-vars
-}> = ({ canCreate, colleagues, defaults, labels, me, onCreateLabel, onCreated, onImages }) => {
+}> = ({ ask, canCreate, colleagues, defaults, labels, me, onAsked, onCreateLabel, onCreated, onImages }) => {
   const { t } = useI18n()
   const [draft, setDraft] = useState<NoteDTO | null>(null)
   const [focus, setFocus] = useState<'body' | 'list' | 'title'>('title')
@@ -971,6 +1056,12 @@ const Composer: React.FC<{
     setFocus('title')
     setDraft(blankDraft(me, isList, { ...defaults, ...extra }))
   }
+
+  useEffect(() => {
+    if (!ask) return
+    onAsked()
+    if (canCreate) start(false)
+  }, [ask]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // `/notes?new=<type>` (the global quick-create FAB) starts a note of that type at once.
   // `new=1` is kept for old links/bookmarks and means a plain text note.

@@ -1,5 +1,6 @@
 /** A file on a card or a comment: `name` is its display name, `file` the stored filename. */
 export type Attachment = {
+  createdAt?: null | string
   file: string
   id: number
   mimeType: null | string
@@ -30,6 +31,7 @@ export const uploadMedia = async (
   const doc = body.doc
   return {
     attachment: {
+      createdAt: (doc.createdAt as string) ?? null,
       file: (doc.filename as string) ?? name,
       id: doc.id as number,
       mimeType: (doc.mimeType as string) ?? null,

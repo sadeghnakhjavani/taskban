@@ -4,6 +4,8 @@ import {
   CalendarDays,
   ChartGantt,
   ChartPie,
+  ImageIcon,
+  ImageOff,
   Copy,
   EllipsisVertical,
   Files,
@@ -22,7 +24,7 @@ import React, { useEffect, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 import { copyProject, deleteProject } from '@/app/(app)/actions'
-import { useShowProgress } from '@/components/board/boardPrefs'
+import { useShowCovers, useShowProgress } from '@/components/board/boardPrefs'
 import { COLORS, ColorPicker } from '@/components/shell/CreateDialogs'
 import { type AvatarValue, ProjectAvatarField } from '@/components/shell/ProjectAvatarField'
 import { Button } from '@/components/ui/button'
@@ -258,6 +260,7 @@ export const ProjectNav: React.FC<{
   const router = useRouter()
   const base = `/projects/${project.id}`
   const [showProgress, setShowProgress] = useShowProgress(project.id)
+  const [showCovers, setShowCovers] = useShowCovers()
   const [settings, setSettings] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [copying, startCopy] = useTransition()
@@ -332,6 +335,18 @@ export const ProjectNav: React.FC<{
             type="button"
           >
             <ChartPie aria-hidden className="size-4" />
+          </button>
+        )}
+        {onBoard && (
+          <button
+            aria-label={t(showCovers ? 'board.covers.hide' : 'board.covers.show')}
+            aria-pressed={showCovers}
+            className={cn(toolButton, 'size-9 justify-center px-0', showCovers && 'text-primary')}
+            onClick={() => setShowCovers(!showCovers)}
+            title={t(showCovers ? 'board.covers.hide' : 'board.covers.show')}
+            type="button"
+          >
+            {showCovers ? <ImageIcon aria-hidden className="size-4" /> : <ImageOff aria-hidden className="size-4" />}
           </button>
         )}
         <DropdownMenu dir={dir} modal={false}>

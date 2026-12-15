@@ -434,7 +434,7 @@ export const DuePicker: React.FC<{
       ) : (
         <PopoverTrigger
           className={cn(
-            'flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors disabled:cursor-default',
+            'flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors disabled:cursor-default max-sm:h-7 max-sm:gap-1 max-sm:px-2.5 max-sm:text-[0.7rem]',
             current
               ? 'bg-primary/10 text-primary hover:bg-primary/15'
               : 'bg-muted text-muted-foreground hover:text-foreground',

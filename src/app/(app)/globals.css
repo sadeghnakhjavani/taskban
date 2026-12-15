@@ -518,9 +518,11 @@ body {
    leading controls (tick, pin) and actions pinned to the card's corners, and the other columns as
    small label/value pairs in two columns. Columns that are `hidden` stay hidden. */
 @media (max-width: 767.98px) {
-  .tb-cards table,
-  .tb-cards tbody {
+  .tb-cards table {
     display: block;
+  }
+  .tb-cards tbody {
+    display: flex;
   }
   .tb-cards thead {
     position: absolute;
@@ -529,13 +531,28 @@ body {
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
-  .tb-cards tbody > tr {
+  /* Each row is its own card, with a gap between them (not one bordered block). */
+  .tb-cards {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .tb-cards tbody {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .tb-cards tbody > tr,
+  .tb-cards tbody > tr:last-child {
     position: relative;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.625rem 0.75rem;
-    padding: 0.75rem;
-    border-bottom: 1px solid var(--border);
+    padding: 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--card);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
   }
   .tb-cards td {
     display: block;
@@ -552,8 +569,8 @@ body {
   }
   .tb-cards td[data-role='lead'] {
     position: absolute;
-    inset-inline-start: 0.75rem;
-    top: 0.75rem;
+    inset-inline-start: 0.875rem;
+    top: 0.875rem;
     z-index: 1;
   }
   .tb-cards td[data-role='actions'] {

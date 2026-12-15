@@ -45,7 +45,7 @@ export const ProjectsTable: React.FC<{
   people: Teammate[]
   projects: ProjectRow[]
 }> = ({ canDelete, people, projects }) => {
-  const { locale, t } = useI18n()
+  const { dir, locale, t } = useI18n()
   const router = useRouter()
   // The filters live in the address, so a link can open the list filtered and nothing is stored.
   const params = useSearchParams()
@@ -111,7 +111,7 @@ export const ProjectsTable: React.FC<{
             href={`/projects/${p.id}`}
           >
             <ProjectAvatar color={p.color} name={p.name} src={p.avatarUrl} />
-            <span className="[overflow-wrap:anywhere]" dir="auto">
+            <span className="[overflow-wrap:anywhere]" dir={dir}>
               {p.name}
             </span>
           </Link>

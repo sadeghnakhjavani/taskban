@@ -138,6 +138,11 @@ const taskDependencies: CollectionBeforeChangeHook = async ({ data, originalDoc,
  * access to the shared media library; names for files no longer attached are dropped.
  */
 const cleanAttachmentNames: CollectionBeforeChangeHook = ({ data }) => {
+  // A cover must be one of the attachments (taking the file off the card takes the cover too).
+  if (data && data.attachments !== undefined && data.cover) {
+    const attached = new Set(((data.attachments ?? []) as unknown[]).map((a) => String(relId(a))))
+    if (!attached.has(String(relId(data.cover)))) data.cover = null
+  }
   if (!data || data.attachmentNames === undefined) return data
   const raw = data.attachmentNames
   const attached = new Set(((data.attachments ?? []) as unknown[]).map((a) => String(relId(a))))
@@ -272,6 +277,8 @@ export const Tasks: CollectionConfig = {
     { name: 'labels', type: 'relationship', relationTo: 'labels', hasMany: true },
     { name: 'attachments', type: 'upload', relationTo: 'media', hasMany: true },
     { name: 'attachmentNames', type: 'json', admin: { hidden: true } },
+    // The image (one of the attachments) shown at the top of the card on the board.
+    { name: 'cover', type: 'upload', relationTo: 'media' },
     {
       type: 'row',
       fields: [
@@ -290,6 +297,16 @@ export const Tasks: CollectionConfig = {
           },
         },
         { name: 'dueDate', type: 'date', index: true },
+        {
+          // How hard the work is; empty until someone sets it.
+          name: 'difficulty',
+          type: 'select',
+          options: [
+            { label: 'Easy', value: 'easy' },
+            { label: 'Medium', value: 'medium' },
+            { label: 'Hard', value: 'hard' },
+          ],
+        },
         {
           name: 'priority',
           type: 'select',

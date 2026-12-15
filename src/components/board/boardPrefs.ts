@@ -58,3 +58,6 @@ export const useShowProgress = (projectId: number) => useBoolPref(`taskban:board
 /** Archived cards in one status column of one project. Hidden by default. */
 export const useShowArchived = (projectId: number, status: string) =>
   useBoolPref(`taskban:column-show-archived:${projectId}:${status}`, false)
+
+/** Cover images on the cards, for every project. Shown by default. */
+export const useShowCovers = () => useBoolPref('taskban:board-covers', true)

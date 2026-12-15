@@ -29,18 +29,50 @@ export const FilterBar: React.FC<{
   filterLast?: boolean
   /** False when `children` is already short enough to always show (no fold button, never hidden on phones). */
   fold?: boolean
+  /** The caller draws the phone filter button itself (see `FilterToggle`) and owns the open state. */
+  hideToggle?: boolean
+  onOpenChange?: (open: boolean) => void // eslint-disable-line no-unused-vars
+  /** With `onOpenChange`: whether the folded filters are open. */
+  open?: boolean
   onClear: () => void
   onSearch: (value: string) => void // eslint-disable-line no-unused-vars
   search: string
   value: string
-}> = ({ actions, active, children, count, fold = true, filterLast, onClear, onSearch, search, searchLast, value }) => {
+}> = ({
+  actions,
+  active,
+  children,
+  count,
+  fold = true,
+  filterLast,
+  hideToggle,
+  onClear,
+  onOpenChange,
+  onSearch,
+  open: openProp,
+  search,
+  searchLast,
+  value,
+}) => {
   const { t } = useI18n()
   // Phones: the filter pills fold behind one button; a dot on it says a filter is on.
-  const [open, setOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = openProp ?? ownOpen
+  const setOpen = (next: ((v: boolean) => boolean) | boolean) => {
+    const value = typeof next === 'function' ? next(open) : next
+    setOwnOpen(value)
+    onOpenChange?.(value)
+  }
   return (
     <div className="flex flex-col gap-2.5 max-sm:gap-1">
       <div className={cn('flex flex-wrap items-center gap-2', searchLast && 'max-sm:gap-y-6')}>
-        <div className={cn('relative min-w-56 flex-1 max-sm:min-w-0', searchLast && cn('max-sm:basis-full', filterLast ? 'max-sm:order-4' : 'max-sm:order-last'))}>
+        <div
+          className={cn(
+            'relative min-w-56 flex-1 max-sm:min-w-0',
+            searchLast &&
+              cn('max-sm:basis-full', filterLast ? 'max-sm:order-4' : 'max-sm:order-last'),
+          )}
+        >
           <Search
             aria-hidden
             className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -54,10 +86,14 @@ export const FilterBar: React.FC<{
             value={value}
           />
         </div>
-        {fold && (
+        {fold && !hideToggle && (
           <FilterToggle
             active={active}
-            className={searchLast ? cn('max-sm:size-9', filterLast ? 'max-sm:order-2' : 'max-sm:order-first') : undefined}
+            className={
+              searchLast
+                ? cn('max-sm:size-9', filterLast ? 'max-sm:order-2' : 'max-sm:order-first')
+                : undefined
+            }
             onClick={() => setOpen((v) => !v)}
             open={open}
           />

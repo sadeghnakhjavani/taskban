@@ -98,7 +98,7 @@ export const MeetingsView: React.FC<{
 }> = (props) => {
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => setNow(new Date()), [])
-  const { locale, t } = useI18n()
+  const { dir, locale, t } = useI18n()
   const { trash } = props
   const [view, setView] = useState<View>('upcoming')
   const [creating, setCreating] = useState<null | { start?: string }>(null)
@@ -147,7 +147,7 @@ export const MeetingsView: React.FC<{
               data-shortcut="item"
               href={`/meetings/${l.meeting.id}`}
             >
-              <span className="[overflow-wrap:anywhere]" dir="auto">
+              <span className="[overflow-wrap:anywhere]" dir={dir}>
                 {l.title}
               </span>
             </Link>
@@ -158,7 +158,7 @@ export const MeetingsView: React.FC<{
               onClick={() => void prepare(l.planned!)}
               type="button"
             >
-              <span className="[overflow-wrap:anywhere]" dir="auto">
+              <span className="[overflow-wrap:anywhere]" dir={dir}>
                 {l.title}
               </span>
             </button>

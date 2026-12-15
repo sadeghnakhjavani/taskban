@@ -1302,8 +1302,10 @@ export interface Task {
     | number
     | boolean
     | null;
+  cover?: (number | null) | Media;
   startDate?: string | null;
   dueDate?: string | null;
+  difficulty?: ('easy' | 'medium' | 'hard') | null;
   priority?: ('urgent' | 'high' | 'medium' | 'low') | null;
   assignees?: (number | User)[] | null;
   approvers?: (number | User)[] | null;
@@ -2435,8 +2437,10 @@ export interface TasksSelect<T extends boolean = true> {
   labels?: T;
   attachments?: T;
   attachmentNames?: T;
+  cover?: T;
   startDate?: T;
   dueDate?: T;
+  difficulty?: T;
   priority?: T;
   assignees?: T;
   approvers?: T;

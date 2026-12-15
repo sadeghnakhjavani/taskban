@@ -1,10 +1,24 @@
 'use client'
 
-import { CornerUpLeft, Link2, Loader2, MessagesSquare, Paperclip, SendHorizontal, Trash2, X } from 'lucide-react'
+import {
+  CornerUpLeft,
+  Link2,
+  Loader2,
+  MessagesSquare,
+  Paperclip,
+  SendHorizontal,
+  Trash2,
+  X,
+} from 'lucide-react'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { addComment, type CommentRow, deleteComment, listComments } from '@/app/(app)/commentActions'
+import {
+  addComment,
+  type CommentRow,
+  deleteComment,
+  listComments,
+} from '@/app/(app)/commentActions'
 import { LinkPreviews } from '@/components/links/LinkPreviews'
 import { Avatar } from '@/components/shell/Avatar'
 import { timeAgo } from '@/lib/i18n/relative'
@@ -49,7 +63,14 @@ const FileTiles: React.FC<{
     >
       {files.map((f) => (
         <li key={f.id} className="group relative overflow-hidden rounded-lg bg-background/70">
-          <a className="block" download={f.file} href={f.url ?? '#'} rel="noreferrer" target="_blank" title={f.name}>
+          <a
+            className="block"
+            download={f.file}
+            href={f.url ?? '#'}
+            rel="noreferrer"
+            target="_blank"
+            title={f.name}
+          >
             <div className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-muted">
               {f.mimeType?.startsWith('image/') && f.url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -105,8 +126,11 @@ export const TaskComments: React.FC<{
   const [sending, setSending] = useState(false)
   const [uploading, setUploading] = useState(0)
   const [dropping, setDropping] = useState(false)
-  const [mention, setMention] = useState<null | { index: number; query: string; start: number }>(null)
+  const [mention, setMention] = useState<null | { index: number; query: string; start: number }>(
+    null,
+  )
   const [flash, setFlash] = useState<null | number>(null)
+  const [showList, setShowList] = useState(false)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   // The latest draft, for uploads that finish after more typing.
@@ -134,7 +158,9 @@ export const TaskComments: React.FC<{
     const wanted = Number(match[1])
     if (!comments.some((c) => c.id === wanted)) return
     requestAnimationFrame(() => {
-      document.getElementById(`comment-${wanted}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      document
+        .getElementById(`comment-${wanted}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       setFlash(wanted)
       window.setTimeout(() => setFlash((f) => (f === wanted ? null : f)), 2200)
     })
@@ -158,7 +184,12 @@ export const TaskComments: React.FC<{
     const q = mention.query.toLocaleLowerCase()
     return members
       .filter((m) => m.id !== meId)
-      .filter((m) => !q || m.display.toLocaleLowerCase().includes(q) || (m.name ?? '').toLocaleLowerCase().includes(q))
+      .filter(
+        (m) =>
+          !q ||
+          m.display.toLocaleLowerCase().includes(q) ||
+          (m.name ?? '').toLocaleLowerCase().includes(q),
+      )
       .slice(0, 8)
   }, [mention, members, meId])
 
@@ -173,7 +204,10 @@ export const TaskComments: React.FC<{
     const caret = el?.selectionStart ?? draft.body.length
     const insert = `@${m.display} `
     const body = draft.body.slice(0, mention.start) + insert + draft.body.slice(caret)
-    update({ body, mentions: draft.mentions.includes(m.id) ? draft.mentions : [...draft.mentions, m.id] })
+    update({
+      body,
+      mentions: draft.mentions.includes(m.id) ? draft.mentions : [...draft.mentions, m.id],
+    })
     setMention(null)
     requestAnimationFrame(() => {
       el?.focus()
@@ -237,7 +271,9 @@ export const TaskComments: React.FC<{
     setMention(null)
     const id = result.comment.id
     requestAnimationFrame(() =>
-      document.getElementById(`comment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }),
+      document
+        .getElementById(`comment-${id}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }),
     )
   }
 
@@ -252,7 +288,9 @@ export const TaskComments: React.FC<{
   }
 
   const jumpTo = (id: number) => {
-    document.getElementById(`comment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    document
+      .getElementById(`comment-${id}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     setFlash(id)
     window.setTimeout(() => setFlash((f) => (f === id ? null : f)), 1400)
   }
@@ -269,7 +307,10 @@ export const TaskComments: React.FC<{
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
         const step = e.key === 'ArrowDown' ? 1 : -1
-        setMention({ ...mention, index: (mention.index + step + candidates.length) % candidates.length })
+        setMention({
+          ...mention,
+          index: (mention.index + step + candidates.length) % candidates.length,
+        })
         return
       }
       if (e.key === 'Enter' || e.key === 'Tab') {
@@ -297,129 +338,165 @@ export const TaskComments: React.FC<{
   return (
     <section
       aria-label={t('comments.title')}
-      className="-mx-2 flex flex-col gap-3 rounded-3xl border bg-muted/30 p-3 sm:-mx-3 sm:p-4"
+      className="flex flex-col gap-3 rounded-2xl border bg-muted/20 p-3.5"
     >
-      <h3 className="flex items-center gap-2 px-1 text-xs font-bold text-muted-foreground">
+      <h3 className="order-1 flex items-center gap-2 px-1 text-xs font-bold text-muted-foreground">
         <MessagesSquare aria-hidden className="size-4" />
         <span className="flex-1">{t('comments.title')}</span>
-        {comments && comments.length > 0 && <span className="tabular-nums">{comments.length.toLocaleString(locale)}</span>}
+        {comments && comments.length > 0 && (
+          <span className="tabular-nums">{comments.length.toLocaleString(locale)}</span>
+        )}
       </h3>
 
-      {comments === null ? (
-        <p className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-          <Loader2 aria-hidden className="size-4 animate-spin" />
-          {t('comments.loading')}
-        </p>
-      ) : comments.length === 0 ? (
-        <p className="px-1 py-2 text-xs text-muted-foreground">{t('comments.none')}</p>
-      ) : (
-        <ol className="flex flex-col gap-2.5">
-          {threadComments(comments).map(({ comment: c, depth }) => {
-            const author = person(c.authorId)
-            const parent = c.parentId !== null ? byId.get(c.parentId) : undefined
-            const mine = c.authorId === meId
-            return (
-              <li
-                key={c.id}
-                className={cn(
-                  'group flex gap-2.5 px-1 py-1 transition-colors',
-                  depth ? 'rounded-e-2xl' : 'rounded-2xl',
-                  depth > 0 && 'border-s-2 border-primary/25 ps-2.5',
-                  flash === c.id && 'bg-primary/10',
-                )}
-                id={`comment-${c.id}`}
-                // A reply sits under what it answers, one step further in.
-                style={depth ? { marginInlineStart: `${depth * 1.5}rem` } : undefined}
-              >
-                <Avatar className="mt-0.5 size-8" id={c.authorId ?? 0} name={author?.name ?? null} src={author?.avatarUrl} />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div
-                    className={cn(
-                      'flex flex-col gap-1.5 rounded-2xl rounded-ss-md px-3 py-2 shadow-xs',
-                      mine ? 'bg-primary/10' : 'bg-background',
-                    )}
-                  >
-                    <span className="flex items-baseline gap-2">
-                      <span className="truncate text-xs font-bold" dir="auto">
-                        {nameOf(c.authorId)}
-                      </span>
-                      <time
-                        className="shrink-0 text-[0.65rem] text-muted-foreground"
-                        dateTime={c.createdAt}
-                        title={new Date(c.createdAt).toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')}
-                      >
-                        {timeAgo(c.createdAt, locale)}
-                      </time>
-                    </span>
-                    {c.parentId !== null && (
-                      <button
-                        className="flex min-w-0 cursor-pointer flex-col items-start rounded-lg border-s-2 border-primary bg-primary/5 px-2 py-1 text-start text-xs disabled:cursor-default"
-                        disabled={!parent}
-                        onClick={() => parent && jumpTo(parent.id)}
-                        type="button"
-                      >
-                        <span className="font-semibold text-primary" dir="auto">
-                          {parent ? nameOf(parent.authorId) : t('comments.deleted')}
+      {/* Phones: the thread folds away behind a button; only the new-comment box stays. */}
+      <button
+        aria-expanded={showList}
+        className="order-3 flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-card text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted lg:hidden"
+        onClick={() => setShowList((v) => !v)}
+        type="button"
+      >
+        <MessagesSquare aria-hidden className="size-4" />
+        {t(showList ? 'comments.hideList' : 'comments.showList')}
+        {comments && comments.length > 0 && (
+          <span className="tabular-nums">({comments.length.toLocaleString(locale)})</span>
+        )}
+      </button>
+      <div className={cn('order-4 flex-col gap-3', showList ? 'flex' : 'hidden lg:flex')}>
+        {comments === null ? (
+          <p className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+            <Loader2 aria-hidden className="size-4 animate-spin" />
+            {t('comments.loading')}
+          </p>
+        ) : comments.length === 0 ? (
+          <p className="px-1 py-2 text-xs text-muted-foreground">{t('comments.none')}</p>
+        ) : (
+          <ol className="flex flex-col gap-2.5">
+            {threadComments(comments).map(({ comment: c, depth }) => {
+              const author = person(c.authorId)
+              const parent = c.parentId !== null ? byId.get(c.parentId) : undefined
+              const mine = c.authorId === meId
+              return (
+                <li
+                  key={c.id}
+                  className={cn(
+                    'group flex gap-2.5 px-1 py-1 transition-colors',
+                    depth ? 'rounded-e-2xl' : 'rounded-2xl',
+                    depth > 0 && 'border-s-2 border-primary/25 ps-2.5',
+                    flash === c.id && 'bg-primary/10',
+                  )}
+                  id={`comment-${c.id}`}
+                  // A reply sits under what it answers, one step further in.
+                  style={depth ? { marginInlineStart: `${depth * 1.5}rem` } : undefined}
+                >
+                  <Avatar
+                    className="mt-0.5 size-8"
+                    id={c.authorId ?? 0}
+                    name={author?.name ?? null}
+                    src={author?.avatarUrl}
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div
+                      className={cn(
+                        'flex flex-col gap-1.5 rounded-2xl rounded-ss-md px-3 py-2 shadow-xs',
+                        mine ? 'bg-primary/10' : 'bg-background',
+                      )}
+                    >
+                      <span className="flex items-baseline gap-2">
+                        <span className="truncate text-xs font-bold" dir="auto">
+                          {nameOf(c.authorId)}
                         </span>
-                        {parent && (
-                          <span className="line-clamp-1 w-full text-muted-foreground" dir="auto">
-                            {parent.body ? (
-                              <MentionText members={members} mentions={parent.mentions} text={parent.body} />
-                            ) : (
-                              t('comments.fileOnly')
-                            )}
+                        <time
+                          className="shrink-0 text-[0.65rem] text-muted-foreground"
+                          dateTime={c.createdAt}
+                          title={new Date(c.createdAt).toLocaleString(
+                            locale === 'fa' ? 'fa-IR' : 'en-US',
+                          )}
+                        >
+                          {timeAgo(c.createdAt, locale)}
+                        </time>
+                      </span>
+                      {c.parentId !== null && (
+                        <button
+                          className="flex min-w-0 cursor-pointer flex-col items-start rounded-lg border-s-2 border-primary bg-primary/5 px-2 py-1 text-start text-xs disabled:cursor-default"
+                          disabled={!parent}
+                          onClick={() => parent && jumpTo(parent.id)}
+                          type="button"
+                        >
+                          <span className="font-semibold text-primary" dir="auto">
+                            {parent ? nameOf(parent.authorId) : t('comments.deleted')}
                           </span>
-                        )}
-                      </button>
-                    )}
-                    {c.body && (
-                      <p className="text-sm leading-7 break-words whitespace-pre-wrap [overflow-wrap:anywhere]" dir="auto">
-                        <MentionText links members={members} mentions={c.mentions} text={c.body} />
-                      </p>
-                    )}
-                    {c.body && <LinkPreviews text={c.body} />}
-                    {c.files.length > 0 && <FileTiles files={c.files} />}
-                  </div>
-                  <span className="flex gap-1 ps-1 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                    {canComment && (
+                          {parent && (
+                            <span className="line-clamp-1 w-full text-muted-foreground" dir="auto">
+                              {parent.body ? (
+                                <MentionText
+                                  members={members}
+                                  mentions={parent.mentions}
+                                  text={parent.body}
+                                />
+                              ) : (
+                                t('comments.fileOnly')
+                              )}
+                            </span>
+                          )}
+                        </button>
+                      )}
+                      {c.body && (
+                        <p
+                          className="text-sm leading-7 break-words whitespace-pre-wrap [overflow-wrap:anywhere]"
+                          dir="auto"
+                        >
+                          <MentionText
+                            links
+                            members={members}
+                            mentions={c.mentions}
+                            text={c.body}
+                          />
+                        </p>
+                      )}
+                      {c.body && <LinkPreviews text={c.body} />}
+                      {c.files.length > 0 && <FileTiles files={c.files} />}
+                    </div>
+                    <span className="flex gap-1 ps-1 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      {canComment && (
+                        <button
+                          className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-background hover:text-primary"
+                          onClick={() => reply(c)}
+                          type="button"
+                        >
+                          <CornerUpLeft aria-hidden className="size-3.5 rtl:-scale-x-100" />
+                          {t('comments.reply')}
+                        </button>
+                      )}
                       <button
                         className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-background hover:text-primary"
-                        onClick={() => reply(c)}
+                        onClick={() => copyLink(c.id)}
                         type="button"
                       >
-                        <CornerUpLeft aria-hidden className="size-3.5 rtl:-scale-x-100" />
-                        {t('comments.reply')}
+                        <Link2 aria-hidden className="size-3.5" />
+                        {t('comments.copyLink')}
                       </button>
-                    )}
-                    <button
-                      className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-background hover:text-primary"
-                      onClick={() => copyLink(c.id)}
-                      type="button"
-                    >
-                      <Link2 aria-hidden className="size-3.5" />
-                      {t('comments.copyLink')}
-                    </button>
-                    {(mine || isAdmin) && (
-                      <button
-                        className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() => void remove(c)}
-                        type="button"
-                      >
-                        <Trash2 aria-hidden className="size-3.5" />
-                        {t('comments.delete')}
-                      </button>
-                    )}
-                  </span>
-                </div>
-              </li>
-            )
-          })}
-        </ol>
-      )}
+                      {(mine || isAdmin) && (
+                        <button
+                          className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => void remove(c)}
+                          type="button"
+                        >
+                          <Trash2 aria-hidden className="size-3.5" />
+                          {t('comments.delete')}
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+      </div>
       {canComment && (
         <div
           className={cn(
-            'relative flex flex-col gap-2 rounded-2xl border bg-background p-2 transition-colors',
+            'relative order-2 flex flex-col gap-2 rounded-2xl border bg-background p-2 transition-colors',
             dropping && 'border-dashed border-primary bg-primary/5',
           )}
           {...{ [COMPOSER_ATTR]: '' }}
@@ -455,7 +532,11 @@ export const TaskComments: React.FC<{
                 </span>
                 <span className="line-clamp-1 text-muted-foreground" dir="auto">
                   {replyTo.body ? (
-                    <MentionText members={members} mentions={replyTo.mentions} text={replyTo.body} />
+                    <MentionText
+                      members={members}
+                      mentions={replyTo.mentions}
+                      text={replyTo.body}
+                    />
                   ) : (
                     t('comments.fileOnly')
                   )}
@@ -476,7 +557,9 @@ export const TaskComments: React.FC<{
             <div className="flex flex-col gap-1.5 px-1">
               <FileTiles
                 files={draft.files}
-                onRemove={(id) => update({ files: latest.current.files.filter((f) => f.id !== id) })}
+                onRemove={(id) =>
+                  update({ files: latest.current.files.filter((f) => f.id !== id) })
+                }
                 small
               />
               {uploading > 0 && (

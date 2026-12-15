@@ -13,13 +13,17 @@ import { cn } from '@/utilities/cn'
  * doing, at once (optimistically). Any project member may; a card with no assignee and no
  * approver cannot be done (the server checks too).
  */
-export const TaskTick: React.FC<{
+export const useTaskTick = ({
+  canTick,
+  completed,
+  onChange,
+  taskId,
+}: {
   canTick: boolean
-  className?: string
   completed: boolean
   onChange?: (completed: boolean) => void // eslint-disable-line no-unused-vars
   taskId: number
-}> = ({ canTick, className, completed, onChange, taskId }) => {
+}) => {
   const { t } = useI18n()
   const router = useRouter()
   const [done, setDone] = useState(completed)
@@ -55,6 +59,19 @@ export const TaskTick: React.FC<{
       setBusy(false)
     }
   }
+
+  return { busy, done, toggle }
+}
+
+export const TaskTick: React.FC<{
+  canTick: boolean
+  className?: string
+  completed: boolean
+  onChange?: (completed: boolean) => void // eslint-disable-line no-unused-vars
+  taskId: number
+}> = ({ canTick, className, completed, onChange, taskId }) => {
+  const { t } = useI18n()
+  const { busy, done, toggle } = useTaskTick({ canTick, completed, onChange, taskId })
 
   return (
     <button

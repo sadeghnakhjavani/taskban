@@ -34,6 +34,7 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
         attachments: true,
         checklists: true,
         completed: true,
+        cover: true,
         createdAt: true,
         createdBy: true,
         dueDate: true,
@@ -72,6 +73,24 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
   const ids = (value: unknown) =>
     ((value ?? []) as unknown[]).map(relId).filter((x): x is number => typeof x === 'number')
 
+  // Cover images: the file's address, so cards show them without another request per card.
+  const coverIds = [...new Set(tasks.docs.map((task) => relId(task.cover)).filter((x): x is number => typeof x === 'number'))]
+  const covers = new Map<number, string>()
+  if (coverIds.length) {
+    const media = await payload.find({
+      collection: 'media',
+      depth: 0,
+      overrideAccess: true,
+      pagination: false,
+      select: { filename: true, url: true },
+      where: { id: { in: coverIds } },
+    })
+    for (const m of media.docs) {
+      const url = m.url || (m.filename ? `/api/media/file/${encodeURIComponent(m.filename)}` : null)
+      if (url) covers.set(m.id, url)
+    }
+  }
+
   const board: BoardTask[] = tasks.docs.map((task) => {
     const items = (task.checklists ?? []).flatMap((c) => c.items ?? [])
     return {
@@ -83,6 +102,7 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
       attachments: (task.attachments ?? []).length,
       checklist: { done: items.filter((i) => i.done).length, total: items.length },
       completed: task.status === 'done',
+      cover: covers.get(relId(task.cover) as number) ?? null,
       createdAt: task.createdAt,
       createdBy: relId(task.createdBy) as null | number,
       dueDate: task.dueDate ?? null,

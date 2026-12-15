@@ -25,7 +25,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Avatar } from '@/components/shell/Avatar'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { DataTable } from '@/components/ui/data-table'
-import { FilterBar, filterPill, filterPillOn } from '@/components/ui/filter-bar'
+import { FilterBar, filterPill, filterPillOn, FilterToggle } from '@/components/ui/filter-bar'
 import {
   Select,
   SelectContent,
@@ -42,9 +42,10 @@ import { DUES, type Filters, INITIAL, parseTaskFilters, replaceQuery, taskQuery 
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
+import { type BoardTask, CardFace } from './Board'
 import type { BoardLabel, BoardMember } from './CardDialog'
 import { CardLauncher } from './CardLauncher'
-import { TaskTick } from './TaskTick'
+import { TaskTick, useTaskTick } from './TaskTick'
 import { dueLabel, startOfDay } from './DuePicker'
 import { type DueRange, DueRangePicker, rangeLabel } from './DueRangePicker'
 import { ProjectIcon } from './entityIcons'
@@ -119,6 +120,56 @@ const sameDay = (a: Date, b: Date) =>
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate()
 
+const NO_DRAFTS = new Set<number>()
+
+/** A task as a phone shows it: the very same card as on the board (`CardFace`), tick included. */
+const ListCard: React.FC<{
+  across: boolean
+  labels: Map<number, BoardLabel>
+  members: Map<number, BoardMember>
+  onOpen: () => void
+  onTick: (completed: boolean) => void // eslint-disable-line no-unused-vars
+  project?: ProjectTaskProject
+  task: ProjectTask
+}> = ({ across, labels, members, onOpen, onTick, project, task }) => {
+  const { dir } = useI18n()
+  const canTick = task.completed || task.assignees.length > 0
+  const { done, toggle } = useTaskTick({ canTick, completed: task.completed, onChange: onTick, taskId: task.id })
+  const face: BoardTask = { ...task, archived: false, completed: done, cover: null, order: '', repeats: false }
+  return (
+    <div
+      className="cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && e.key === 'Enter') onOpen()
+      }}
+      tabIndex={0}
+    >
+      <CardFace
+        canTick={canTick}
+        footer={
+          across && project ? (
+            <span className="flex items-center gap-2 ps-6 text-xs font-medium text-muted-foreground" title={project.name}>
+              <ProjectAvatar
+                className="size-5 rounded-md text-[0.55rem]"
+                color={project.color}
+                name={project.name}
+                src={project.avatarUrl}
+              />
+              <span className="truncate" dir={dir}>
+                {project.name}
+              </span>
+            </span>
+          ) : undefined
+        }
+        lookup={{ drafts: NO_DRAFTS, labels, members }}
+        onToggle={() => void toggle()}
+        task={face}
+      />
+    </div>
+  )
+}
+
 /** A filter that arrived with a link: shown so the list explains itself, and removable. */
 const RemovablePill: React.FC<{ children: React.ReactNode; onRemove: () => void }> = ({ children, onRemove }) => (
   <button className={cn(filterPill, filterPillOn)} onClick={onRemove} type="button">
@@ -162,7 +213,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
   scope,
   tasks,
 }) => {
-  const { locale, t } = useI18n()
+  const { dir, locale, t } = useI18n()
   const across = scope === 'all'
   const params = useSearchParams()
   const filters = useMemo(() => parseTaskFilters(params), [params])
@@ -171,6 +222,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
   const [ranging, setRanging] = useState(false)
   const [openId, setOpenId] = useState<null | number>(null)
   // Ticks done here show at once (and count for the status filter) until fresh data arrives.
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [ticks, setTicks] = useState<Record<number, boolean>>({})
   useEffect(() => setTicks({}), [tasks])
   const all = useMemo(
@@ -316,7 +368,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
                   'cursor-pointer text-start leading-6 font-medium [overflow-wrap:anywhere] hover:text-primary focus-visible:text-primary',
                   task.completed && 'text-muted-foreground line-through decoration-foreground/30',
                 )}
-                dir="auto"
+                dir={dir}
                 onClick={() => setOpenId(task.id)}
                 type="button"
               >
@@ -530,6 +582,9 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
     >
       <FilterBar
         active={filtered}
+        hideToggle
+        onOpenChange={setFiltersOpen}
+        open={filtersOpen}
         count={
           shown.length !== tasks.length
             ? t('ptasks.countOf', { n: shown.length, total: tasks.length })
@@ -715,6 +770,25 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
       </FilterBar>
 
       <DataTable
+        toolbar={
+          <FilterToggle
+            active={filtered}
+            className="max-sm:size-9"
+            onClick={() => setFiltersOpen((v) => !v)}
+            open={filtersOpen}
+          />
+        }
+        card={(task) => (
+          <ListCard
+            across={across}
+            labels={lookup.labels}
+            members={lookup.members}
+            onOpen={() => setOpenId(task.id)}
+            onTick={(completed) => setTicks((all) => ({ ...all, [task.id]: completed }))}
+            project={lookup.projects.get(task.project)}
+            task={task}
+          />
+        )}
         columns={columns}
         data={shown}
         empty={t('ptasks.noMatch')}

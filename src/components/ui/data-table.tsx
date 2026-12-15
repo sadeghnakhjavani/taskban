@@ -10,10 +10,18 @@ import {
   type SortingState,
   useReactTable,
 } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronsUpDown } from 'lucide-react'
 import React, { useState } from 'react'
 
+import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './dropdown-menu'
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table'
 
@@ -27,6 +35,10 @@ declare module '@tanstack/react-table' {
 
 /* eslint-disable no-unused-vars */
 type Props<T> = {
+  /** Phones: next to the sort button (e.g. the filter button). */
+  toolbar?: React.ReactNode
+  /** Phones: show these cards in place of the table (the table is still used from md up). */
+  card?: (row: T) => React.ReactNode // eslint-disable-line no-unused-vars
   columns: ColumnDef<T, any>[] // eslint-disable-line @typescript-eslint/no-explicit-any
   data: T[]
   /** Shown instead of the rows when there are none. */
@@ -45,6 +57,8 @@ type Props<T> = {
 
 /** shadcn data table: click a header to sort. Scrolls sideways when the screen is too narrow. */
 export function DataTable<T>({
+  toolbar,
+  card,
   columns,
   data,
   empty,
@@ -56,6 +70,7 @@ export function DataTable<T>({
   pinned,
   sorting,
 }: Props<T>) {
+  const { dir, t } = useI18n()
   const [own, setOwn] = useState<SortingState>(initialSorting)
   const table = useReactTable({
     columns,
@@ -74,91 +89,171 @@ export function DataTable<T>({
   const headers = table.getAllLeafColumns().map((c) => c.columnDef.header)
   const titleAt = headers.findIndex((h) => typeof h === 'string')
   const roleOf = (index: number) =>
-    index < titleAt ? 'lead' : index === titleAt ? 'title' : typeof headers[index] !== 'string' ? 'actions' : 'field'
+    index < titleAt
+      ? 'lead'
+      : index === titleAt
+        ? 'title'
+        : typeof headers[index] !== 'string'
+          ? 'actions'
+          : 'field'
   const sorted = table.getRowModel().rows
   const rows = pinned
     ? [...sorted].sort((a, b) => Number(pinned(b.original)) - Number(pinned(a.original)))
     : sorted
 
+  // Phones hide the header row, so its sort buttons live in a small menu above the cards.
+  const sortable = table
+    .getAllLeafColumns()
+    .filter((c) => c.getCanSort() && typeof c.columnDef.header === 'string')
+
   return (
-    <div className="tb-cards overflow-hidden rounded-2xl border bg-card">
-      <Table aria-label={label}>
-        <TableHeader>
-          {table.getHeaderGroups().map((group) => (
-            <TableRow key={group.id}>
-              {group.headers.map((header) => {
-                const direction = header.column.getIsSorted()
-                const Icon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ChevronsUpDown
-                const content = flexRender(header.column.columnDef.header, header.getContext())
-                return (
-                  <TableHead
-                    aria-sort={direction ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}
-                    className={header.column.columnDef.meta?.className}
-                    key={header.id}
-                  >
-                    {header.column.getCanSort() ? (
-                      <button
-                        className={cn(
-                          '-mx-2 flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted',
-                          direction && 'text-foreground',
-                        )}
-                        onClick={header.column.getToggleSortingHandler()}
-                        type="button"
-                      >
-                        {content}
-                        <Icon aria-hidden className={cn('size-3.5 shrink-0', !direction && 'opacity-40')} />
-                      </button>
-                    ) : (
-                      content
-                    )}
-                  </TableHead>
-                )
-              })}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {rows.length ? (
-            rows.map((row) => (
-              <TableRow
-                className={cn('hover:bg-muted/50', onRowClick && 'cursor-pointer')}
-                key={row.id}
-                onClick={
-                  onRowClick
-                    ? (e) => {
-                        // Controls inside the row (and menus portalled out of it) act on their own.
-                        const target = e.target as HTMLElement
-                        if (e.currentTarget.contains(target) && !target.closest('a,button,input'))
-                          onRowClick(row.original)
-                      }
-                    : undefined
-                }
+    <div className="flex flex-col gap-2">
+      {(sortable.length > 0 || toolbar) && (
+        <div className="flex items-center gap-2 md:hidden">
+          {sortable.length > 0 && (
+            <DropdownMenu dir={dir}>
+              <DropdownMenuTrigger
+                aria-label={t('list.sort')}
+                className="flex h-9 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted"
+                type="button"
               >
-                {row.getVisibleCells().map((cell, index) => {
-                  const role = roleOf(index)
-                  const header = cell.column.columnDef.header
+                <ArrowUpDown aria-hidden className="size-4 text-muted-foreground" />
+                {t('list.sort')}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {sortable.map((column) => {
+                  const direction = column.getIsSorted()
+                  const Icon = direction === 'desc' ? ArrowDown : ArrowUp
                   return (
-                    <TableCell
-                      className={cell.column.columnDef.meta?.className}
-                      data-label={role === 'field' && typeof header === 'string' ? header : undefined}
-                      data-role={role}
-                      key={cell.id}
+                    <DropdownMenuItem
+                      key={column.id}
+                      onSelect={() => column.toggleSorting(direction === 'asc')}
                     >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
+                      {direction ? (
+                        <Icon aria-hidden />
+                      ) : (
+                        <Check aria-hidden className="opacity-0" />
+                      )}
+                      {column.columnDef.header as string}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {toolbar}
+        </div>
+      )}
+      {card && (
+        <ul className="flex flex-col gap-3 md:hidden">
+          {rows.length ? (
+            rows.map((row) => <li key={row.id}>{card(row.original)}</li>)
+          ) : (
+            <li className="rounded-2xl border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
+              {empty}
+            </li>
+          )}
+        </ul>
+      )}
+      <div
+        className={cn(
+          'tb-cards overflow-hidden rounded-2xl border bg-card',
+          card && 'max-md:hidden',
+        )}
+      >
+        <Table aria-label={label}>
+          <TableHeader>
+            {table.getHeaderGroups().map((group) => (
+              <TableRow key={group.id}>
+                {group.headers.map((header) => {
+                  const direction = header.column.getIsSorted()
+                  const Icon =
+                    direction === 'asc'
+                      ? ArrowUp
+                      : direction === 'desc'
+                        ? ArrowDown
+                        : ChevronsUpDown
+                  const content = flexRender(header.column.columnDef.header, header.getContext())
+                  return (
+                    <TableHead
+                      aria-sort={
+                        direction ? (direction === 'asc' ? 'ascending' : 'descending') : undefined
+                      }
+                      className={header.column.columnDef.meta?.className}
+                      key={header.id}
+                    >
+                      {header.column.getCanSort() ? (
+                        <button
+                          className={cn(
+                            '-mx-2 flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted',
+                            direction && 'text-foreground',
+                          )}
+                          onClick={header.column.getToggleSortingHandler()}
+                          type="button"
+                        >
+                          {content}
+                          <Icon
+                            aria-hidden
+                            className={cn('size-3.5 shrink-0', !direction && 'opacity-40')}
+                          />
+                        </button>
+                      ) : (
+                        content
+                      )}
+                    </TableHead>
                   )
                 })}
               </TableRow>
-            ))
-          ) : (
-            <tr>
-              <td className="px-6 py-12 text-center text-sm text-muted-foreground" colSpan={columns.length}>
-                {empty}
-              </td>
-            </tr>
-          )}
-        </TableBody>
-      </Table>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {rows.length ? (
+              rows.map((row) => (
+                <TableRow
+                  className={cn('hover:bg-muted/50', onRowClick && 'cursor-pointer')}
+                  key={row.id}
+                  onClick={
+                    onRowClick
+                      ? (e) => {
+                          // Controls inside the row (and menus portalled out of it) act on their own.
+                          const target = e.target as HTMLElement
+                          if (e.currentTarget.contains(target) && !target.closest('a,button,input'))
+                            onRowClick(row.original)
+                        }
+                      : undefined
+                  }
+                >
+                  {row.getVisibleCells().map((cell, index) => {
+                    const role = roleOf(index)
+                    const header = cell.column.columnDef.header
+                    return (
+                      <TableCell
+                        className={cell.column.columnDef.meta?.className}
+                        data-label={
+                          role === 'field' && typeof header === 'string' ? header : undefined
+                        }
+                        data-role={role}
+                        key={cell.id}
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    )
+                  })}
+                </TableRow>
+              ))
+            ) : (
+              <tr>
+                <td
+                  className="px-6 py-12 text-center text-sm text-muted-foreground"
+                  colSpan={columns.length}
+                >
+                  {empty}
+                </td>
+              </tr>
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   )
 }

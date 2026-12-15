@@ -41,7 +41,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { generateKeyBetween } from 'fractional-indexing'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Avatar } from '@/components/shell/Avatar'
@@ -61,7 +61,7 @@ import { byOrder } from '@/lib/order'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { useShowArchived, useShowProgress } from './boardPrefs'
+import { useShowArchived, useShowCovers, useShowProgress } from './boardPrefs'
 import { useCardDrafts } from './cardDrafts'
 import { type BoardLabel, type BoardMember, CardDialog } from './CardDialog'
 import { dueLabel } from './DuePicker'
@@ -80,6 +80,8 @@ export type BoardTask = {
   attachments: number
   checklist: { done: number; total: number }
   completed: boolean
+  /** Address of the cover image, if the card has one. */
+  cover: null | string
   createdBy: null | number
   createdAt: string
   dueDate: null | string
@@ -166,7 +168,7 @@ const keyBetween = (prev: null | string, next: null | string) => {
   }
 }
 
-type Lookup = {
+export type Lookup = {
   /** Cards with an unsaved draft in this browser. */
   drafts: Set<number>
   labels: Map<number, BoardLabel>
@@ -174,14 +176,16 @@ type Lookup = {
 }
 
 /** The card face, shared by the column and the floating copy while dragging. */
-const CardFace: React.FC<{
+export const CardFace: React.FC<{
   canTick?: boolean
+  /** Extra content at the bottom of the card (the task list shows the project here). */
+  footer?: React.ReactNode
   lookup: Lookup
   onToggle?: () => void
   overlay?: boolean
-  sort: Sort
+  sort?: Sort
   task: BoardTask
-}> = ({ canTick, lookup, onToggle, overlay, sort, task }) => {
+}> = ({ canTick, footer, lookup, onToggle, overlay, task }) => {
   const { locale, t } = useI18n()
   const labels = task.labels
     .map((id) => lookup.labels.get(id))
@@ -192,6 +196,8 @@ const CardFace: React.FC<{
   const due = task.dueDate ? new Date(task.dueDate) : null
   const overdue = due && !task.completed && due.getTime() < Date.now() - 12 * 3600 * 1000
   const dueText = due && dueLabel(due, locale)
+  const [showCovers] = useShowCovers()
+  const cover = showCovers ? task.cover : null
 
   return (
     <div
@@ -202,8 +208,19 @@ const CardFace: React.FC<{
           : 'hover:border-primary/30',
         task.completed && !overlay && 'opacity-80',
         task.archived && !overlay && 'border-dashed opacity-60',
+        cover && 'overflow-hidden pt-0',
       )}
     >
+      {cover && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          alt=""
+          className="-mx-3 mb-0 max-h-40 w-[calc(100%+1.5rem)] max-w-none object-cover"
+          draggable={false}
+          loading="lazy"
+          src={cover}
+        />
+      )}
       <p className="flex items-start gap-2 text-sm font-medium leading-6">
         <button
           aria-label={t(task.completed ? 'card.markOpen' : 'card.markDone')}
@@ -221,7 +238,9 @@ const CardFace: React.FC<{
           onKeyDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
-          title={t(canTick ? (task.completed ? 'card.markOpen' : 'card.markDone') : 'board.readOnly')}
+          title={t(
+            canTick ? (task.completed ? 'card.markOpen' : 'card.markDone') : 'board.readOnly',
+          )}
           type="button"
         >
           {task.completed ? (
@@ -296,7 +315,8 @@ const CardFace: React.FC<{
                 t('card.approved')
               ) : (
                 <span dir="ltr">
-                  {formatNumber(task.approvals.length, locale)}/{formatNumber(task.approvers.length, locale)}
+                  {formatNumber(task.approvals.length, locale)}/
+                  {formatNumber(task.approvers.length, locale)}
                 </span>
               )}
             </span>
@@ -316,7 +336,9 @@ const CardFace: React.FC<{
             >
               <CalendarClock aria-hidden className="size-3.5" />
               <time dateTime={task.dueDate!}>{dueText}</time>
-              {task.repeats && <Repeat aria-label={t('repeat.series.badge')} className="size-3.5 text-primary" />}
+              {task.repeats && (
+                <Repeat aria-label={t('repeat.series.badge')} className="size-3.5 text-primary" />
+              )}
             </span>
           )}
           {task.checklist.total > 0 && (
@@ -359,6 +381,7 @@ const CardFace: React.FC<{
           ))}
         </div>
       )}
+      {footer}
     </div>
   )
 }
@@ -429,7 +452,20 @@ const StatusColumn: React.FC<{
   sort: Sort
   status: TaskStatus
   tasks: BoardTask[]
-}> = ({ canAddCards, hasNewDraft, lookup, onAddCard, onOpen, onSort, onToggle, projectId, showProgress, sort, status, tasks: all }) => {
+}> = ({
+  canAddCards,
+  hasNewDraft,
+  lookup,
+  onAddCard,
+  onOpen,
+  onSort,
+  onToggle,
+  projectId,
+  showProgress,
+  sort,
+  status,
+  tasks: all,
+}) => {
   const { dir, locale, t } = useI18n()
   const [showArchived, setShowArchived] = useShowArchived(projectId, status)
   const { setNodeRef, isOver } = useDroppable({ id: columnKey(status) })
@@ -450,7 +486,7 @@ const StatusColumn: React.FC<{
     <section
       ref={setNodeRef}
       aria-label={title}
-      className="flex max-h-[calc(100dvh-13rem)] w-[min(20.5rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-2"
+      className="flex max-h-[calc(var(--board-h,calc(100dvh_-_12rem))_-_1rem)] w-[min(20.5rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-2"
     >
       <header
         className="flex min-h-11 items-center gap-1 rounded-xl ps-3 pe-1 text-white shadow-sm"
@@ -521,7 +557,8 @@ const StatusColumn: React.FC<{
       </header>
 
       {canAddCards && (
-        <button data-shortcut="new"
+        <button
+          data-shortcut="new"
           className="flex min-h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-muted/40 px-2 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
           onClick={onAddCard}
           type="button"
@@ -559,7 +596,6 @@ const StatusColumn: React.FC<{
           ))}
         </ol>
       </SortableContext>
-
     </section>
   )
 }
@@ -640,6 +676,34 @@ export const Board: React.FC<{
   const origin = useRef<{ columns: Columns; status: TaskStatus } | null>(null)
   // A drop over the card it started from also fires a click; don't open the form for it.
   const lastDragEnd = useRef(0)
+  const scroller = useRef<HTMLDivElement>(null)
+
+  // On wide screens the page itself never scrolls: the columns fill what is left of the window
+  // and scroll on their own.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const root = document.documentElement
+    const fit = () => {
+      const wide = window.innerWidth >= 1024
+      root.style.overflowY = wide ? 'hidden' : ''
+      if (wide)
+        el.style.setProperty(
+          '--board-h',
+          `${Math.max(240, window.innerHeight - el.getBoundingClientRect().top - 24)}px`,
+        )
+      else el.style.removeProperty('--board-h')
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    const ro = new ResizeObserver(fit)
+    ro.observe(document.body)
+    return () => {
+      window.removeEventListener('resize', fit)
+      ro.disconnect()
+      root.style.overflowY = ''
+    }
+  }, [])
 
   const taskIdOf = (key: number | string) => Number(String(key).slice(2))
   const columnOf = (key: number | string, cols: Columns = columns): null | TaskStatus => {
@@ -723,7 +787,12 @@ export const Board: React.FC<{
     setColumns((prev) => ({ ...prev, [to]: tasks }))
 
     try {
-      await api(`tasks/${id}`, 'PATCH', moved ? { order, status: to } : { order }, t('common.error'))
+      await api(
+        `tasks/${id}`,
+        'PATCH',
+        moved ? { order, status: to } : { order },
+        t('common.error'),
+      )
       router.refresh()
     } catch (err) {
       setColumns(start.columns)
@@ -773,7 +842,10 @@ export const Board: React.FC<{
         onDragStart={onDragStart}
         sensors={sensors}
       >
-        <div className="tb-rise -mx-4 flex snap-x items-start gap-3 scroll-px-4 overflow-x-auto px-4 pb-4 [scrollbar-width:thin] sm:-mx-6 sm:scroll-px-6 sm:px-6">
+        <div
+          ref={scroller}
+          className="tb-rise -mx-4 flex snap-x items-start gap-3 scroll-px-4 overflow-x-auto px-4 pb-4 [scrollbar-width:thin] sm:-mx-6 sm:scroll-px-6 sm:px-6"
+        >
           {STATUSES.map((status) => (
             <StatusColumn
               key={status}

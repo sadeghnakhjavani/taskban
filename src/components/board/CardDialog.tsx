@@ -6,10 +6,12 @@ import {
   ArrowLeftRight,
   BadgeCheck,
   Check,
-  ChevronDown,
   CircleDot,
   Ellipsis,
+  ExternalLink,
+  ImageIcon,
   Flag,
+  Gauge,
   History,
   Link2,
   ListChecks,
@@ -57,6 +59,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { formatNumber } from '@/lib/i18n/messages'
+import type { Locale } from '@/lib/i18n/digits'
 import { timeAgo } from '@/lib/i18n/relative'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
@@ -91,6 +94,13 @@ import {
   PRIORITY_FLAG,
   PRIORITY_LABEL,
 } from './priority'
+import {
+  asDifficulty,
+  type Difficulty,
+  DIFFICULTIES,
+  DIFFICULTY_CHIP,
+  DIFFICULTY_LABEL,
+} from './difficulty'
 import { FileBadge } from './fileKind'
 import { type Attachment, baseName } from './mediaUpload'
 import { asStatus, STATUS_COLOR, STATUS_LABEL, STATUSES, type TaskStatus } from './status'
@@ -105,6 +115,16 @@ export type BoardLabel = { color: string; createdBy?: null | number; id: number;
 
 type Item = { done: boolean; id?: string; key: number; text: string }
 type Uploading = { key: number; name: string }
+
+/** "Added 8 minutes ago" for a fresh file, a date and time for an older one. */
+const addedLabel = (iso: string, locale: Locale) => {
+  const at = new Date(iso)
+  if (Date.now() - at.getTime() < 24 * 3600 * 1000) return timeAgo(iso, locale)
+  return at.toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+}
 
 /** The name under an attachment: text with a pencil, or an input while renaming. */
 const AttachmentName: React.FC<{
@@ -129,7 +149,7 @@ const AttachmentName: React.FC<{
       <input
         aria-label={t('card.attach.name')}
         autoFocus
-        className="m-1 h-8 w-[calc(100%-0.5rem)] rounded-lg border border-primary/40 bg-background px-2 text-xs font-medium outline-none focus:ring-2 focus:ring-primary/20"
+        className="h-8 w-full rounded-lg border border-primary/40 bg-background px-2 text-xs font-medium outline-none focus:ring-2 focus:ring-primary/20"
         dir="auto"
         maxLength={120}
         onBlur={save}
@@ -151,25 +171,14 @@ const AttachmentName: React.FC<{
       />
     )
   return (
-    <div className="flex flex-1 items-start gap-1 ps-2 pe-1">
+    <div className="flex min-w-0 flex-1">
       <p
-        className="min-w-0 flex-1 py-2 text-xs leading-5 font-medium break-words [overflow-wrap:anywhere]"
+        className="min-w-0 flex-1 truncate text-sm leading-5 font-semibold"
         dir="auto"
         title={name}
       >
         {name}
       </p>
-      {!readOnly && (
-        <button
-          aria-label={t('card.attach.rename')}
-          className="mt-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-background hover:text-primary"
-          onClick={() => onEdit(true)}
-          title={t('card.attach.rename')}
-          type="button"
-        >
-          <Pencil aria-hidden className="size-3.5" />
-        </button>
-      )}
     </div>
   )
 }
@@ -375,7 +384,7 @@ const MoveDialog: React.FC<{
 }
 
 const chip =
-  'flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground'
+  'flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground max-sm:h-7 max-sm:gap-1 max-sm:px-2.5 max-sm:text-[0.7rem] max-sm:[&_svg]:size-3.5'
 
 /** One card property under a small caption, so the header's chips read as labelled fields. */
 const Field: React.FC<{ children: React.ReactNode; className?: string; label: string }> = ({
@@ -457,6 +466,7 @@ export const CardDialog: React.FC<{
   const [deps, setDeps] = useState<number[]>([])
   const [projectCardList, setProjectCardList] = useState<null | ProjectCard[]>(null)
   const [priority, setPriority] = useState<Priority>('medium')
+  const [difficulty, setDifficulty] = useState<Difficulty>('')
   // Repeat: the rule as chosen here, the occurrence's series (if any) and, when a change could be
   // for this occurrence only or for the series, the question.
   const [rule, setRule] = useState<null | Recurrence>(null)
@@ -465,6 +475,7 @@ export const CardDialog: React.FC<{
   const [files, setFiles] = useState<Attachment[]>([])
   const [uploading, setUploading] = useState<Uploading[]>([])
   const [renaming, setRenaming] = useState<null | number>(null)
+  const [cover, setCover] = useState<null | number>(null)
   const [creatorId, setCreatorId] = useState<null | number>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -480,7 +491,6 @@ export const CardDialog: React.FC<{
   const [commentDraft, setCommentDraft] = useState<CommentDraft>(EMPTY_COMMENT)
   const [confirmClose, setConfirmClose] = useState(false)
   // Mobile only: the optional properties are folded away until asked for (or already set).
-  const [more, setMore] = useState(false)
   const confirmTitleId = useId()
 
   /** Files dropped or pasted on the comment box belong to the comment, not the card. */
@@ -525,6 +535,7 @@ export const CardDialog: React.FC<{
         setStart((doc.startDate as null | string) ?? null)
         setDeps(relIds(doc.dependsOn))
         setPriority(asPriority(doc.priority))
+        setDifficulty(asDifficulty(doc.difficulty))
         const seriesId =
           typeof doc.series === 'object'
             ? (doc.series as { id?: number } | null)?.id
@@ -539,17 +550,33 @@ export const CardDialog: React.FC<{
         setCreatorId(typeof creator === 'object' ? (creator?.id ?? null) : (creator ?? null))
         const names = (doc.attachmentNames ?? {}) as Record<string, string>
         setSavedFiles(relIds(doc.attachments))
+        setCover(relIds(doc.cover ? [doc.cover] : [])[0] ?? null)
         setFiles(
           (
             (doc.attachments ?? []) as (
-              { filename?: string; id: number; mimeType?: string; url?: string } | number
+              | {
+                  createdAt?: string
+                  filename?: string
+                  id: number
+                  mimeType?: string
+                  url?: string
+                }
+              | number
             )[]
           )
             .filter(
-              (f): f is { filename?: string; id: number; mimeType?: string; url?: string } =>
-                typeof f === 'object' && !!f,
+              (
+                f,
+              ): f is {
+                createdAt?: string
+                filename?: string
+                id: number
+                mimeType?: string
+                url?: string
+              } => typeof f === 'object' && !!f,
             )
             .map((f) => ({
+              createdAt: f.createdAt ?? null,
               file: f.filename ?? '',
               id: f.id,
               mimeType: f.mimeType ?? null,
@@ -565,6 +592,7 @@ export const CardDialog: React.FC<{
     }
   }, [editing, taskId]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const coverFile = files.find((f) => f.id === cover)
   const chosenMembers = members.filter((m) => assignees.includes(m.id))
   const chosenApprovers = members.filter((m) => approvers.includes(m.id))
   const isCreator = !editing || (creatorId !== null && creatorId === meId)
@@ -640,6 +668,9 @@ export const CardDialog: React.FC<{
     })
   }
 
+  const filesRef = useRef(files)
+  filesRef.current = files
+
   /** Uploads to the media library at once; the card links them when it is saved. */
   const upload = async (picked: File[]) => {
     if (readOnly) return
@@ -673,6 +704,12 @@ export const CardDialog: React.FC<{
               url: (doc.url as string) ?? null,
             },
           ])
+          // The first image of a card becomes its cover (it can be taken off again).
+          if (
+            ((doc.mimeType as string) ?? '').startsWith('image/') &&
+            !filesRef.current.some((f) => f.mimeType?.startsWith('image/'))
+          )
+            setCover((c) => c ?? (doc.id as number))
           if (pasted) setRenaming(doc.id as number)
         }
       } catch {
@@ -760,6 +797,7 @@ export const CardDialog: React.FC<{
       assignees,
       attachmentNames: Object.fromEntries(files.map((f) => [String(f.id), f.name])),
       attachments: files.map((f) => f.id),
+      cover: cover !== null && files.some((f) => f.id === cover) ? cover : null,
       checklists: allItems.length
         ? [
             {
@@ -775,6 +813,7 @@ export const CardDialog: React.FC<{
         : [],
       description: description.trim() ? toRichText(description.trim()) : null,
       dependsOn: deps,
+      difficulty: difficulty || null,
       dueDate: due,
       labels,
       startDate: start,
@@ -838,6 +877,7 @@ export const CardDialog: React.FC<{
             items: items.map(({ done, id, text }) => ({ done, id, text })),
             labels,
             priority,
+            difficulty,
             status,
             title,
           },
@@ -863,6 +903,7 @@ export const CardDialog: React.FC<{
       if (f.start !== undefined) setStart(f.start)
       if (f.deps !== undefined) setDeps(f.deps)
       setPriority(asPriority(f.priority))
+      setDifficulty(asDifficulty(f.difficulty))
       setFiles(f.files)
     }
     if (saved.comment && editing) setCommentDraft(saved.comment)
@@ -984,15 +1025,6 @@ export const CardDialog: React.FC<{
     void save()
   }
 
-  /** Mobile: hides an optional property that holds nothing yet, unless the user unfolded them. */
-  const fold = (empty: boolean) => !more && empty && 'max-sm:hidden'
-  const extraCount =
-    (approvers.length ? 1 : 0) +
-    (assignees.length ? 1 : 0) +
-    (priority !== 'medium' ? 1 : 0) +
-    (deps.length ? 1 : 0) +
-    (labels.length ? 1 : 0)
-
   // The status badges and the card tools: in the header on desktop, in the sticky top bar on mobile.
   const pills = (
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -1059,7 +1091,7 @@ export const CardDialog: React.FC<{
     // open picker closes only that picker.
     <Dialog onOpenChange={() => undefined} open>
       <DialogContent
-        className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-4xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none"
+        className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-4xl lg:max-w-6xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none"
         dir={dir}
         // Escape and the backdrop work like Cancel: unsaved changes are asked about first.
         onEscapeKeyDown={(e) => {
@@ -1226,706 +1258,856 @@ export const CardDialog: React.FC<{
               </DropdownMenu>
             )}
           </div>
-          <header
-            className="flex flex-col gap-3 px-6 pt-5 pb-4 max-sm:gap-2.5 max-sm:px-4 max-sm:pt-3 max-sm:pb-3"
-            style={{
-              background: `linear-gradient(180deg, color-mix(in oklch, ${STATUS_COLOR[status]} 18%, transparent), transparent)`,
-            }}
-          >
-            <div className="flex items-center justify-between gap-2 max-sm:hidden">
-              {pills}
-              {tools}
-            </div>
-            {offer && !readOnly && !loading && (
-              <div
-                className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3 py-2"
-                role="status"
-              >
-                <PencilLine
-                  aria-hidden
-                  className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
-                />
-                <span className="min-w-0 flex-1 text-xs font-medium">
-                  {t(editing ? 'draft.found' : 'draft.foundNew', {
-                    time: timeAgo(offer.savedAt, locale),
-                  })}
-                </span>
-                <Button
-                  className="h-8 rounded-lg"
-                  onClick={() => {
-                    applyDraft(offer)
-                    setOffer(null)
-                  }}
-                  size="sm"
-                  type="button"
-                >
-                  <Pencil aria-hidden />
-                  {t('draft.restore')}
-                </Button>
-                <Button
-                  className="h-8 rounded-lg"
-                  onClick={() => {
-                    removeDraft(draftId)
-                    setOffer(null)
-                  }}
-                  size="sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  <Trash2 aria-hidden />
-                  {t('draft.discard')}
-                </Button>
-              </div>
-            )}
-            <DialogTitle className="sr-only">
-              {t(editing ? 'card.edit.title' : 'card.new.title')}
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              {t('card.new.in', { status: t(STATUS_LABEL[status]) })}
-            </DialogDescription>
-            <textarea
-              aria-label={t('card.new.name')}
-              autoFocus={!editing}
-              data-shortcut="title"
-              className="field-sizing-content min-h-9 w-full resize-none border-none bg-transparent text-xl leading-8 font-extrabold tracking-tight placeholder:text-muted-foreground/45"
-              disabled={loading}
-              maxLength={200}
-              onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
-              onKeyDown={(e) => {
-                // Ctrl/⌘ + Enter is left to the app's "save" shortcut.
-                if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) e.preventDefault()
-              }}
-              placeholder={t('card.new.namePlaceholder')}
-              readOnly={readOnly}
-              rows={1}
-              value={title}
-            />
-
-            {/* Properties, each under a small caption: people, priority, attachments, then the dates.
-                Labels get their own box below. */}
-            <div className="flex flex-wrap items-end gap-x-5 gap-y-3 max-sm:gap-x-3 max-sm:gap-y-2">
-              <Field className="max-sm:order-1" label={t('card.status')}>
-                <DropdownMenu dir={dir}>
-                  <DropdownMenuTrigger
-                    aria-label={`${t('card.status')}: ${t(STATUS_LABEL[status])}`}
-                    className={chip}
-                    disabled={readOnly || loading}
-                    title={t('card.status')}
-                  >
-                    <CircleDot
-                      aria-hidden
-                      className="size-4"
-                      style={{ color: STATUS_COLOR[status] }}
-                    />
-                    {t(STATUS_LABEL[status])}
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48">
-                    <DropdownMenuLabel>{t('card.status')}</DropdownMenuLabel>
-                    {STATUSES.map((s) => (
-                      <DropdownMenuItem key={s} onSelect={() => setStatus(s)}>
-                        <CircleDot
-                          aria-hidden
-                          className="size-4 shrink-0"
-                          style={{ color: STATUS_COLOR[s] }}
-                        />
-                        <span className="flex-1">{t(STATUS_LABEL[s])}</span>
-                        {s === status && <Check aria-hidden className="text-primary" />}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </Field>
-
-              <Field className={cn('max-sm:order-5', fold(true))} label={t('card.new.assignees')}>
-                <DropdownMenu dir={dir}>
-                  <DropdownMenuTrigger
-                    aria-label={t('card.new.assignees')}
-                    className={cn(
-                      chip,
-                      chosenMembers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
-                    )}
-                    disabled={readOnly || loading}
-                    title={chosenMembers.map((m) => m.display).join('، ') || t('card.assign')}
-                  >
-                    {chosenMembers.length ? (
-                      <span className="flex items-center -space-x-1.5">
-                        {chosenMembers.slice(0, 5).map((m) => (
-                          <Avatar
-                            key={m.id}
-                            className="size-8"
-                            id={m.id}
-                            name={m.name}
-                            src={m.avatarUrl}
-                          />
-                        ))}
-                        {chosenMembers.length > 5 && (
-                          <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-bold">
-                            +{formatNumber(chosenMembers.length - 5, locale)}
-                          </span>
-                        )}
-                        {!readOnly && (
-                          <span className="ms-1 grid size-8 place-items-center rounded-full bg-muted text-muted-foreground">
-                            <Plus aria-hidden className="size-3.5" />
-                          </span>
-                        )}
-                      </span>
-                    ) : (
-                      <>
-                        <UserRoundPlus aria-hidden className="size-4" />
-                        {t('card.assign')}
-                      </>
-                    )}
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-64">
-                    <DropdownMenuLabel>{t('card.new.assignees')}</DropdownMenuLabel>
-                    {members.map((m) => (
-                      <DropdownMenuCheckboxItem
-                        key={m.id}
-                        checked={assignees.includes(m.id)}
-                        onCheckedChange={() => setAssignees((all) => toggle(all, m.id))}
-                        onSelect={(e) => e.preventDefault()}
-                      >
-                        <Avatar className="size-6" id={m.id} name={m.name} src={m.avatarUrl} />
-                        <span className="truncate" dir="auto">
-                          {m.display}
-                        </span>
-                        {m.id === meId && (
-                          <span className="text-xs text-muted-foreground">{t('card.new.me')}</span>
-                        )}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </Field>
-
-              <Field className={cn('max-sm:order-5', fold(true))} label={t('card.approvers')}>
-                <DropdownMenu dir={dir}>
-                  <DropdownMenuTrigger
-                    aria-label={t('card.approvers')}
-                    className={cn(
-                      chip,
-                      chosenApprovers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
-                    )}
-                    disabled={!canManageApprovers || loading}
-                    title={
-                      canManageApprovers
-                        ? chosenApprovers.map((m) => m.display).join('، ') ||
-                          t('card.approvers.hint')
-                        : t('card.approvers.onlyAdmin')
-                    }
-                  >
-                    {chosenApprovers.length ? (
-                      <span className="flex items-center -space-x-1.5">
-                        {chosenApprovers.slice(0, 5).map((m) => (
-                          <span key={m.id} className="relative">
-                            <Avatar className="size-8" id={m.id} name={m.name} src={m.avatarUrl} />
-                            {approvals.includes(m.id) && (
-                              <span className="absolute -end-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-emerald-500 text-white ring-2 ring-background">
-                                <Check aria-hidden className="size-2.5" strokeWidth={3} />
-                              </span>
-                            )}
-                          </span>
-                        ))}
-                      </span>
-                    ) : (
-                      <>
-                        <UserRoundCheck aria-hidden className="size-4" />
-                        {t('card.approvers.sameAsAssignees')}
-                      </>
-                    )}
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-64">
-                    <DropdownMenuLabel>{t('card.approvers')}</DropdownMenuLabel>
-                    {members.map((m) => (
-                      <DropdownMenuCheckboxItem
-                        key={m.id}
-                        checked={approvers.includes(m.id)}
-                        onCheckedChange={() => setApprovers((all) => toggle(all, m.id))}
-                        onSelect={(e) => e.preventDefault()}
-                      >
-                        <Avatar className="size-6" id={m.id} name={m.name} src={m.avatarUrl} />
-                        <span className="truncate" dir="auto">
-                          {m.display}
-                        </span>
-                        {m.id === meId && (
-                          <span className="text-xs text-muted-foreground">{t('card.new.me')}</span>
-                        )}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </Field>
-
-              <Field
-                className={cn('max-sm:order-5', fold(priority === 'medium'))}
-                label={t('ptasks.priority')}
-              >
-                <DropdownMenu dir={dir}>
-                  <DropdownMenuTrigger
-                    aria-label={`${t('ptasks.priority')}: ${t(PRIORITY_LABEL[priority])}`}
-                    className={cn(chip, PRIORITY_CHIP[priority], 'disabled:hover:text-current')}
-                    disabled={readOnly || loading}
-                    title={t('ptasks.priority')}
-                  >
-                    <Flag aria-hidden className="size-4" />
-                    {t(PRIORITY_LABEL[priority])}
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48">
-                    <DropdownMenuLabel>{t('ptasks.priority')}</DropdownMenuLabel>
-                    {PRIORITIES.map((p) => (
-                      <DropdownMenuItem key={p} onSelect={() => setPriority(p)}>
-                        <Flag aria-hidden className={cn('size-4 shrink-0', PRIORITY_FLAG[p])} />
-                        <span className="flex-1">{t(PRIORITY_LABEL[p])}</span>
-                        {p === priority && <Check aria-hidden className="text-primary" />}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </Field>
-
-              {!readOnly && (
-                <Field className="max-sm:hidden" label={t('card.attachments')}>
-                  <button
-                    className={chip}
-                    disabled={loading}
-                    onClick={() => fileInput.current?.click()}
-                    title={t('card.attach.hint')}
-                    type="button"
-                  >
-                    <Paperclip aria-hidden className="size-4" />
-                    {t('card.attach')}
-                  </button>
-                  <input
-                    ref={fileInput}
-                    className="hidden"
-                    multiple
-                    onChange={(e) => {
-                      void upload([...(e.target.files ?? [])])
-                      e.target.value = ''
-                    }}
-                    type="file"
+          {/* Fields on one side, the conversation on the other (stacked on narrow screens). */}
+          <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row max-sm:flex-auto max-sm:shrink-0 max-sm:overflow-visible">
+            <div className="flex min-w-0 flex-1 flex-col [scrollbar-width:thin] lg:min-h-0 lg:overflow-y-auto">
+              {coverFile?.url && (
+                <div className="relative shrink-0 border-b bg-black/40">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    alt=""
+                    className="mx-auto max-h-56 w-full object-contain max-sm:max-h-44"
+                    src={coverFile.url}
                   />
-                </Field>
-              )}
-
-              {/* Start and due take their own row, so the two are never split apart. */}
-              <div className="flex w-full items-end gap-x-5 max-sm:contents">
-                <Field className={cn('max-sm:order-6', fold(true))} label={t('ptasks.start')}>
-                  <DuePicker
-                    disabled={readOnly || loading}
-                    kind="start"
-                    onChange={setStart}
-                    value={start}
-                  />
-                </Field>
-
-                <Field className="max-sm:order-3" label={t('ptasks.due')}>
-                  <DuePicker
-                    disabled={readOnly || loading}
-                    onChange={setDue}
-                    // The rule of a series is changed by its creator or an admin only.
-                    repeat={
-                      !series?.active || series.canManage
-                        ? { onChange: setRule, value: rule }
-                        : undefined
-                    }
-                    value={due}
-                  />
-                </Field>
-              </div>
-              {series && (
-                <div className={cn('w-full max-sm:order-7', fold(true))}>
-                  <SeriesStrip
-                    currentId={taskId}
-                    info={series}
-                    onStop={async () => {
-                      const result = await stopSeries(series.id)
-                      if (result.error) return void toast.error(result.error)
-                      toast.success(t('repeat.series.stopped'))
-                      setSeries({ ...series, active: false, planned: [] })
-                      setRule(null)
-                      router.refresh()
-                    }}
-                  />
-                  {series.active && !series.canManage && (
-                    <p className="mt-1.5 text-xs text-muted-foreground">
-                      {t('repeat.series.onlyManagers')}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <Field
-                className={cn('max-sm:order-5', fold(deps.length === 0))}
-                label={t('card.deps')}
-              >
-                <DropdownMenu
-                  dir={dir}
-                  onOpenChange={(open) => {
-                    if (open && !projectCardList)
-                      projectCards(projectId)
-                        .then(setProjectCardList)
-                        .catch(() => setProjectCardList([]))
-                  }}
-                >
-                  <DropdownMenuTrigger
-                    className={cn(
-                      chip,
-                      deps.length > 0 && 'bg-primary/10 text-primary hover:bg-primary/15',
-                    )}
-                    disabled={readOnly || loading}
-                    title={t('card.deps.title')}
-                  >
-                    <Link2 aria-hidden className="size-4" />
-                    {deps.length
-                      ? t('card.deps.count', { n: formatNumber(deps.length, locale) })
-                      : t('card.deps.none')}
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto">
-                    <DropdownMenuLabel>{t('card.deps.title')}</DropdownMenuLabel>
-                    {projectCardList === null ? (
-                      <div className="grid place-items-center p-4">
-                        <Loader2
-                          aria-hidden
-                          className="size-5 animate-spin text-muted-foreground"
-                        />
-                      </div>
-                    ) : depChoices.length === 0 ? (
-                      <p className="px-2 py-3 text-xs text-muted-foreground">
-                        {t('card.deps.empty')}
-                      </p>
-                    ) : (
-                      depChoices.map((c) => (
-                        <DropdownMenuCheckboxItem
-                          key={c.id}
-                          checked={deps.includes(c.id)}
-                          onCheckedChange={() => setDeps((all) => toggle(all, c.id))}
-                          onSelect={(e) => e.preventDefault()}
-                        >
-                          <span
-                            aria-hidden
-                            className="size-2 shrink-0 rotate-45 rounded-[2px]"
-                            style={{ backgroundColor: STATUS_COLOR[c.status] }}
-                          />
-                          <span className="truncate" dir="auto">
-                            {c.title}
-                          </span>
-                        </DropdownMenuCheckboxItem>
-                      ))
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </Field>
-
-              {/* Mobile: one button unfolds the optional properties instead of a tall header. */}
-              {/* An empty caption keeps this chip on the same line as the labelled ones. */}
-              <Field className="order-4 sm:hidden" label={'\u00a0'}>
-                <button
-                  aria-expanded={more}
-                  className={cn(chip, more && 'text-foreground')}
-                  onClick={() => setMore((v) => !v)}
-                  type="button"
-                >
-                  <ChevronDown
-                    aria-hidden
-                    className={cn('size-4 transition-transform', more && 'rotate-180')}
-                  />
-                  {t(more ? 'card.lessFields' : 'card.moreFields')}
-                  {!more && extraCount > 0 && (
-                    <span className="grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[0.65rem] font-bold text-primary-foreground">
-                      {formatNumber(extraCount, locale)}
-                    </span>
-                  )}
-                </button>
-              </Field>
-            </div>
-
-            {(!readOnly || chosenLabels.length > 0) && (
-              <section
-                aria-label={t('card.new.labels')}
-                className={cn(
-                  'flex flex-col gap-2 rounded-2xl border border-dashed bg-background/40 p-2.5',
-                  fold(true),
-                )}
-              >
-                <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-semibold text-muted-foreground">
-                  <LabelIcon aria-hidden className="size-3.5" />
-                  {t('card.new.labels')}
-                </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {chosenLabels.map((l) => (
+                  {!readOnly && canManageFile(coverFile.id) && (
                     <button
-                      key={l.id}
-                      className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold text-white disabled:cursor-default"
-                      disabled={readOnly}
-                      onClick={() => setLabels((all) => all.filter((x) => x !== l.id))}
-                      style={{ background: l.color }}
-                      title={l.name}
+                      className="absolute end-3 bottom-3 cursor-pointer rounded-lg bg-background/85 px-3 py-1.5 text-xs font-semibold shadow backdrop-blur transition-colors hover:bg-background"
+                      onClick={() => setCover(null)}
                       type="button"
                     >
-                      <LabelIcon aria-hidden className="size-3.5 shrink-0" />
-                      {l.name}
-                      {!readOnly && <X aria-hidden className="size-3 opacity-80" />}
+                      {t('card.attach.removeCover')}
                     </button>
-                  ))}
-                  {!readOnly && (
-                    <LabelPicker
-                      chipClassName={chip}
-                      disabled={loading}
-                      labels={allLabels}
-                      onCreate={isAdmin ? createLabel : undefined}
-                      onToggle={(id) => setLabels((all) => toggle(all, id))}
-                      selected={labels}
-                    />
                   )}
                 </div>
-              </section>
-            )}
-          </header>
-
-          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5 [scrollbar-width:thin] max-sm:flex-auto max-sm:shrink-0 max-sm:gap-5 max-sm:overflow-visible max-sm:px-4 max-sm:py-4">
-            {loading ? (
-              <p className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-                <Loader2 aria-hidden className="size-4 animate-spin" />
-                {t('card.loading')}
-              </p>
-            ) : (
-              <>
-                {readOnly && (
-                  <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
-                    {t('card.edit.readOnly')}
-                  </p>
-                )}
-                {amApprover && status === 'done' && (
-                  <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-500/10 px-4 py-3">
-                    <BadgeCheck
+              )}
+              <header
+                className="flex flex-col gap-3 px-6 pt-5 pb-4 max-sm:gap-2.5 max-sm:px-4 max-sm:pt-3 max-sm:pb-3"
+                style={{
+                  background: `linear-gradient(180deg, color-mix(in oklch, ${STATUS_COLOR[status]} 18%, transparent), transparent)`,
+                }}
+              >
+                <div className="flex items-center justify-between gap-2 max-sm:hidden">
+                  {pills}
+                  {tools}
+                </div>
+                {offer && !readOnly && !loading && (
+                  <div
+                    className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3 py-2"
+                    role="status"
+                  >
+                    <PencilLine
                       aria-hidden
-                      className="size-5 text-emerald-600 dark:text-emerald-400"
+                      className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
                     />
-                    <span className="min-w-0 flex-1 text-sm leading-6">
-                      {t(
-                        approvals.includes(meId) ? 'card.approve.youApproved' : 'card.approve.ask',
-                      )}
+                    <span className="min-w-0 flex-1 text-xs font-medium max-sm:basis-[calc(100%-1.75rem)]">
+                      {t(editing ? 'draft.found' : 'draft.foundNew', {
+                        time: timeAgo(offer.savedAt, locale),
+                      })}
                     </span>
                     <Button
-                      className="h-9 rounded-lg"
-                      disabled={approving || pending}
-                      onClick={() => void toggleApproval()}
+                      className="h-8 rounded-lg max-sm:flex-1"
+                      onClick={() => {
+                        applyDraft(offer)
+                        setOffer(null)
+                      }}
                       size="sm"
                       type="button"
-                      variant={approvals.includes(meId) ? 'outline' : 'default'}
                     >
-                      {approving && <Loader2 aria-hidden className="size-4 animate-spin" />}
-                      {t(approvals.includes(meId) ? 'card.approve.undo' : 'card.approve')}
+                      <Pencil aria-hidden />
+                      {t('draft.restore')}
+                    </Button>
+                    <Button
+                      className="h-8 rounded-lg max-sm:flex-1"
+                      onClick={() => {
+                        removeDraft(draftId)
+                        setOffer(null)
+                      }}
+                      size="sm"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <Trash2 aria-hidden />
+                      {t('draft.discard')}
                     </Button>
                   </div>
                 )}
-                <Section icon={TextAlignStart} label={t('card.new.description')}>
-                  <textarea
-                    className="field-sizing-content min-h-24 w-full resize-none rounded-2xl bg-muted/50 px-4 py-3 text-sm leading-7 placeholder:text-muted-foreground/60"
-                    data-shortcut="description"
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder={t('card.new.descriptionPlaceholder')}
-                    readOnly={readOnly}
-                    value={description}
-                  />
-                  <LinkPreviews delay={700} text={description} />
-                </Section>
+                <DialogTitle className="sr-only">
+                  {t(editing ? 'card.edit.title' : 'card.new.title')}
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  {t('card.new.in', { status: t(STATUS_LABEL[status]) })}
+                </DialogDescription>
+                <textarea
+                  aria-label={t('card.new.name')}
+                  autoFocus={!editing}
+                  data-shortcut="title"
+                  className="field-sizing-content min-h-9 w-full resize-none border-none bg-transparent text-xl leading-8 font-extrabold tracking-tight placeholder:text-muted-foreground/45"
+                  disabled={loading}
+                  maxLength={200}
+                  onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
+                  onKeyDown={(e) => {
+                    // Ctrl/⌘ + Enter is left to the app's "save" shortcut.
+                    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) e.preventDefault()
+                  }}
+                  placeholder={t('card.new.namePlaceholder')}
+                  readOnly={readOnly}
+                  rows={1}
+                  value={title}
+                />
 
-                <Section
-                  action={
-                    items.length > 0 && (
-                      <span className="tabular-nums" dir="ltr">
-                        {formatNumber(doneItems, locale)}/{formatNumber(items.length, locale)}
-                      </span>
-                    )
-                  }
-                  icon={ListChecks}
-                  label={t('card.new.checklist')}
-                >
-                  {items.length > 0 && (
-                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
-                        style={{ width: `${(doneItems / items.length) * 100}%` }}
-                      />
-                    </div>
-                  )}
-                  {items.length > 0 && (
-                    <ul className="flex flex-col">
-                      {items.map((item) => (
-                        <li
-                          key={item.key}
-                          className="group flex min-h-10 items-center gap-3 rounded-xl px-2 text-sm hover:bg-muted/50"
+                {/* Properties, each under a small caption: people, priority, attachments, then the dates.
+                Labels get their own box below. */}
+                <div className="flex flex-col items-start gap-3.5 max-sm:gap-3">
+                  <div className="flex flex-wrap items-end gap-x-4 gap-y-3 max-sm:order-1">
+                    <Field label={t('card.status')}>
+                      <DropdownMenu dir={dir}>
+                        <DropdownMenuTrigger
+                          aria-label={`${t('card.status')}: ${t(STATUS_LABEL[status])}`}
+                          className={cn(chip, 'text-foreground')}
+                          style={{
+                            background: `color-mix(in oklch, ${STATUS_COLOR[status]} 18%, transparent)`,
+                          }}
+                          disabled={readOnly || loading}
+                          title={t('card.status')}
                         >
-                          <button
-                            aria-pressed={item.done}
-                            className={cn(
-                              'grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border-2 transition-colors disabled:cursor-default',
-                              item.done
-                                ? 'border-emerald-500 bg-emerald-500 text-white'
-                                : 'border-muted-foreground/40 hover:border-emerald-500',
-                            )}
-                            disabled={readOnly}
-                            onClick={() =>
-                              setItems((all) =>
-                                all.map((x) => (x.key === item.key ? { ...x, done: !x.done } : x)),
-                              )
-                            }
-                            type="button"
-                          >
-                            {item.done && (
-                              <Check aria-hidden className="size-3.5" strokeWidth={3} />
-                            )}
-                          </button>
-                          <span
-                            className={cn(
-                              'min-w-0 flex-1 [overflow-wrap:anywhere]',
-                              item.done &&
-                                'text-muted-foreground line-through decoration-foreground/30',
-                            )}
-                          >
-                            {item.text}
-                          </span>
-                          {!readOnly && (
-                            <button
-                              aria-label={t('card.new.removeItem')}
-                              className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-destructive/10 [@media(hover:none)]:opacity-100 hover:text-destructive focus-visible:opacity-100"
-                              onClick={() =>
-                                setItems((all) => all.filter((x) => x.key !== item.key))
-                              }
-                              type="button"
-                            >
-                              <X aria-hidden className="size-4" />
-                            </button>
+                          <CircleDot
+                            aria-hidden
+                            className="size-4"
+                            style={{ color: STATUS_COLOR[status] }}
+                          />
+                          {t(STATUS_LABEL[status])}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-48">
+                          <DropdownMenuLabel>{t('card.status')}</DropdownMenuLabel>
+                          {STATUSES.map((s) => (
+                            <DropdownMenuItem key={s} onSelect={() => setStatus(s)}>
+                              <CircleDot
+                                aria-hidden
+                                className="size-4 shrink-0"
+                                style={{ color: STATUS_COLOR[s] }}
+                              />
+                              <span className="flex-1">{t(STATUS_LABEL[s])}</span>
+                              {s === status && <Check aria-hidden className="text-primary" />}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </Field>
+
+                    <Field label={t('ptasks.priority')}>
+                      <DropdownMenu dir={dir}>
+                        <DropdownMenuTrigger
+                          aria-label={`${t('ptasks.priority')}: ${t(PRIORITY_LABEL[priority])}`}
+                          className={cn(
+                            chip,
+                            PRIORITY_CHIP[priority],
+                            'disabled:hover:text-current',
                           )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {!readOnly && (
-                    <div className="flex items-center gap-2 rounded-xl bg-muted/50 ps-3 pe-1">
-                      <Plus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                      <input
-                        aria-label={t('card.new.addItem')}
-                        className="min-h-10 min-w-0 flex-1 bg-transparent text-sm placeholder:text-muted-foreground/70"
-                        maxLength={300}
-                        onChange={(e) => setDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            addItem()
-                          }
-                        }}
-                        placeholder={t('card.new.itemPlaceholder')}
-                        value={draft}
-                      />
-                      {draft.trim() && (
-                        <Button
-                          className="h-8 rounded-lg"
-                          onClick={addItem}
-                          size="sm"
-                          type="button"
-                          variant="ghost"
+                          disabled={readOnly || loading}
+                          title={t('ptasks.priority')}
                         >
-                          {t('card.new.addItem')}
-                        </Button>
+                          <Flag aria-hidden className="size-4" />
+                          {t(PRIORITY_LABEL[priority])}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-48">
+                          <DropdownMenuLabel>{t('ptasks.priority')}</DropdownMenuLabel>
+                          {PRIORITIES.map((p) => (
+                            <DropdownMenuItem key={p} onSelect={() => setPriority(p)}>
+                              <Flag
+                                aria-hidden
+                                className={cn('size-4 shrink-0', PRIORITY_FLAG[p])}
+                              />
+                              <span className="flex-1">{t(PRIORITY_LABEL[p])}</span>
+                              {p === priority && <Check aria-hidden className="text-primary" />}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </Field>
+
+                    <Field label={t('card.difficulty')}>
+                      <DropdownMenu dir={dir}>
+                        <DropdownMenuTrigger
+                          aria-label={`${t('card.difficulty')}: ${difficulty ? t(DIFFICULTY_LABEL[difficulty]) : t('card.difficulty.none')}`}
+                          className={cn(chip, difficulty && DIFFICULTY_CHIP[difficulty])}
+                          disabled={readOnly || loading}
+                          title={t('card.difficulty')}
+                        >
+                          <Gauge aria-hidden className="size-4" />
+                          {difficulty ? t(DIFFICULTY_LABEL[difficulty]) : t('card.difficulty.none')}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-44">
+                          <DropdownMenuLabel>{t('card.difficulty')}</DropdownMenuLabel>
+                          {DIFFICULTIES.map((d) => (
+                            <DropdownMenuItem key={d} onSelect={() => setDifficulty(d)}>
+                              <span className="flex-1">{t(DIFFICULTY_LABEL[d])}</span>
+                              {d === difficulty && <Check aria-hidden className="text-primary" />}
+                            </DropdownMenuItem>
+                          ))}
+                          {difficulty && (
+                            <DropdownMenuItem onSelect={() => setDifficulty('')}>
+                              <span className="flex-1 text-muted-foreground">
+                                {t('card.difficulty.none')}
+                              </span>
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </Field>
+
+                    <Field label={t('card.deps')}>
+                      <DropdownMenu
+                        dir={dir}
+                        onOpenChange={(open) => {
+                          if (open && !projectCardList)
+                            projectCards(projectId)
+                              .then(setProjectCardList)
+                              .catch(() => setProjectCardList([]))
+                        }}
+                      >
+                        <DropdownMenuTrigger
+                          className={cn(
+                            chip,
+                            deps.length > 0 && 'bg-primary/10 text-primary hover:bg-primary/15',
+                          )}
+                          disabled={readOnly || loading}
+                          title={t('card.deps.title')}
+                        >
+                          <Link2 aria-hidden className="size-4" />
+                          {deps.length
+                            ? t('card.deps.count', { n: formatNumber(deps.length, locale) })
+                            : t('card.deps.none')}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          align="start"
+                          className="max-h-80 w-72 overflow-y-auto"
+                        >
+                          <DropdownMenuLabel>{t('card.deps.title')}</DropdownMenuLabel>
+                          {projectCardList === null ? (
+                            <div className="grid place-items-center p-4">
+                              <Loader2
+                                aria-hidden
+                                className="size-5 animate-spin text-muted-foreground"
+                              />
+                            </div>
+                          ) : depChoices.length === 0 ? (
+                            <p className="px-2 py-3 text-xs text-muted-foreground">
+                              {t('card.deps.empty')}
+                            </p>
+                          ) : (
+                            depChoices.map((c) => (
+                              <DropdownMenuCheckboxItem
+                                key={c.id}
+                                checked={deps.includes(c.id)}
+                                onCheckedChange={() => setDeps((all) => toggle(all, c.id))}
+                                onSelect={(e) => e.preventDefault()}
+                              >
+                                <span
+                                  aria-hidden
+                                  className="size-2 shrink-0 rotate-45 rounded-[2px]"
+                                  style={{ backgroundColor: STATUS_COLOR[c.status] }}
+                                />
+                                <span className="truncate" dir="auto">
+                                  {c.title}
+                                </span>
+                              </DropdownMenuCheckboxItem>
+                            ))
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </Field>
+                  </div>
+
+                  {!readOnly && (
+                    <Field className="max-sm:hidden" label={t('card.attachments')}>
+                      <button
+                        className={chip}
+                        disabled={loading}
+                        onClick={() => fileInput.current?.click()}
+                        title={t('card.attach.hint')}
+                        type="button"
+                      >
+                        <Paperclip aria-hidden className="size-4" />
+                        {t('card.attach')}
+                      </button>
+                      <input
+                        ref={fileInput}
+                        className="hidden"
+                        multiple
+                        onChange={(e) => {
+                          void upload([...(e.target.files ?? [])])
+                          e.target.value = ''
+                        }}
+                        type="file"
+                      />
+                    </Field>
+                  )}
+
+                  {/* Start and due take their own row, so the two are never split apart. */}
+                  <div className="flex w-full items-end gap-x-5 max-sm:order-2 max-sm:gap-x-3">
+                    <Field label={t('ptasks.start')}>
+                      <DuePicker
+                        disabled={readOnly || loading}
+                        kind="start"
+                        onChange={setStart}
+                        value={start}
+                      />
+                    </Field>
+
+                    <Field label={t('ptasks.due')}>
+                      <DuePicker
+                        disabled={readOnly || loading}
+                        onChange={setDue}
+                        // The rule of a series is changed by its creator or an admin only.
+                        repeat={
+                          !series?.active || series.canManage
+                            ? { onChange: setRule, value: rule }
+                            : undefined
+                        }
+                        value={due}
+                      />
+                    </Field>
+                  </div>
+                  {series && (
+                    <div className={'w-full max-sm:order-3'}>
+                      <SeriesStrip
+                        currentId={taskId}
+                        info={series}
+                        onStop={async () => {
+                          const result = await stopSeries(series.id)
+                          if (result.error) return void toast.error(result.error)
+                          toast.success(t('repeat.series.stopped'))
+                          setSeries({ ...series, active: false, planned: [] })
+                          setRule(null)
+                          router.refresh()
+                        }}
+                      />
+                      {series.active && !series.canManage && (
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                          {t('repeat.series.onlyManagers')}
+                        </p>
                       )}
                     </div>
                   )}
-                </Section>
+                </div>
 
-                {(files.length > 0 || uploading.length > 0) && (
-                  <Section icon={Paperclip} label={t('card.attachments')}>
-                    <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
-                      {files.map((f) => (
-                        <li
-                          key={f.id}
-                          className="group relative flex flex-col overflow-hidden rounded-xl bg-muted/50"
+                {(!readOnly || chosenLabels.length > 0) && (
+                  <section aria-label={t('card.new.labels')} className={'flex flex-col gap-1'}>
+                    <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-semibold text-muted-foreground">
+                      <LabelIcon aria-hidden className="size-3.5" />
+                      {t('card.new.labels')}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {chosenLabels.map((l) => (
+                        <button
+                          key={l.id}
+                          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold text-white disabled:cursor-default max-sm:h-6 max-sm:gap-1 max-sm:px-2 max-sm:text-[0.7rem]"
+                          disabled={readOnly}
+                          onClick={() => setLabels((all) => all.filter((x) => x !== l.id))}
+                          style={{ background: l.color }}
+                          title={l.name}
+                          type="button"
                         >
-                          <a
-                            className="block"
-                            download={f.file}
-                            href={f.url ?? '#'}
-                            rel="noreferrer"
-                            target="_blank"
-                            title={f.name}
-                          >
-                            <div className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-muted">
-                              {f.mimeType?.startsWith('image/') && f.url ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  alt={f.name}
-                                  className="absolute inset-0 size-full object-cover"
-                                  src={f.url}
-                                />
-                              ) : (
-                                <FileBadge file={f.file} mimeType={f.mimeType} />
-                              )}
-                            </div>
-                          </a>
-                          <AttachmentName
-                            editing={renaming === f.id}
-                            name={f.name}
-                            onEdit={(on) => setRenaming(on ? f.id : null)}
-                            onRename={(name) =>
-                              setFiles((all) =>
-                                all.map((x) => (x.id === f.id ? { ...x, name } : x)),
-                              )
-                            }
-                            readOnly={readOnly || !canManageFile(f.id)}
-                          />
-                          {!readOnly && canManageFile(f.id) && (
-                            <button
-                              aria-label={t('card.attach.remove')}
-                              className="absolute end-1.5 top-1.5 grid size-7 cursor-pointer place-items-center rounded-full bg-background/90 text-muted-foreground opacity-0 shadow transition group-hover:opacity-100 hover:text-destructive [@media(hover:none)]:opacity-100 focus-visible:opacity-100"
-                              onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}
-                              type="button"
-                            >
-                              <X aria-hidden className="size-3.5" />
-                            </button>
-                          )}
-                        </li>
+                          <LabelIcon aria-hidden className="size-3.5 shrink-0 max-sm:size-3" />
+                          {l.name}
+                          {!readOnly && <X aria-hidden className="size-2.5 opacity-80" />}
+                        </button>
                       ))}
-                      {uploading.map((u) => (
-                        <li key={u.key} className="overflow-hidden rounded-xl bg-muted/50">
-                          <div className="grid aspect-[4/3] place-items-center bg-muted">
-                            <Loader2 aria-hidden className="size-6 animate-spin text-primary" />
-                          </div>
-                          <p
-                            className="px-2 py-2 text-xs leading-5 break-words text-muted-foreground [overflow-wrap:anywhere]"
-                            title={u.name}
+                      {!readOnly && (
+                        <LabelPicker
+                          chipClassName={chip}
+                          disabled={loading}
+                          labels={allLabels}
+                          onCreate={isAdmin ? createLabel : undefined}
+                          onToggle={(id) => setLabels((all) => toggle(all, id))}
+                          selected={labels}
+                        />
+                      )}
+                    </div>
+                  </section>
+                )}
+                <div className={'flex flex-wrap items-end gap-x-5 gap-y-3'}>
+                  <Field label={t('card.new.assignees')}>
+                    <DropdownMenu dir={dir}>
+                      <DropdownMenuTrigger
+                        aria-label={t('card.new.assignees')}
+                        className={cn(
+                          chip,
+                          chosenMembers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
+                        )}
+                        disabled={readOnly || loading}
+                        title={chosenMembers.map((m) => m.display).join('، ') || t('card.assign')}
+                      >
+                        {chosenMembers.length ? (
+                          <span className="flex items-center -space-x-1.5">
+                            {chosenMembers.slice(0, 5).map((m) => (
+                              <Avatar
+                                key={m.id}
+                                className="size-8"
+                                id={m.id}
+                                name={m.name}
+                                src={m.avatarUrl}
+                              />
+                            ))}
+                            {chosenMembers.length > 5 && (
+                              <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-bold">
+                                +{formatNumber(chosenMembers.length - 5, locale)}
+                              </span>
+                            )}
+                            {!readOnly && (
+                              <span className="ms-1 grid size-8 place-items-center rounded-full bg-muted text-muted-foreground">
+                                <Plus aria-hidden className="size-3.5" />
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <>
+                            <UserRoundPlus aria-hidden className="size-4" />
+                            {t('card.assign')}
+                          </>
+                        )}
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="w-64">
+                        <DropdownMenuLabel>{t('card.new.assignees')}</DropdownMenuLabel>
+                        {members.map((m) => (
+                          <DropdownMenuCheckboxItem
+                            key={m.id}
+                            checked={assignees.includes(m.id)}
+                            onCheckedChange={() => setAssignees((all) => toggle(all, m.id))}
+                            onSelect={(e) => e.preventDefault()}
                           >
-                            {t('card.attach.uploading')}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  </Section>
-                )}
-                {!readOnly && files.length === 0 && uploading.length === 0 && (
-                  <button
-                    className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                    onClick={() => fileInput.current?.click()}
-                    type="button"
-                  >
-                    <UploadCloud aria-hidden className="size-4" />
-                    {t('card.attach.hint')}
-                  </button>
-                )}
+                            <Avatar className="size-6" id={m.id} name={m.name} src={m.avatarUrl} />
+                            <span className="truncate" dir="auto">
+                              {m.display}
+                            </span>
+                            {m.id === meId && (
+                              <span className="text-xs text-muted-foreground">
+                                {t('card.new.me')}
+                              </span>
+                            )}
+                          </DropdownMenuCheckboxItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </Field>
 
-                {editing && (
-                  <TaskComments
-                    canComment={canEdit}
-                    draft={commentDraft}
-                    isAdmin={isAdmin}
-                    meId={meId}
-                    members={members}
-                    onDraftChange={setCommentDraft}
-                    taskId={taskId}
-                  />
+                  <Field label={t('card.approvers')}>
+                    <DropdownMenu dir={dir}>
+                      <DropdownMenuTrigger
+                        aria-label={t('card.approvers')}
+                        className={cn(
+                          chip,
+                          chosenApprovers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
+                        )}
+                        disabled={!canManageApprovers || loading}
+                        title={
+                          canManageApprovers
+                            ? chosenApprovers.map((m) => m.display).join('، ') ||
+                              t('card.approvers.hint')
+                            : t('card.approvers.onlyAdmin')
+                        }
+                      >
+                        {chosenApprovers.length ? (
+                          <span className="flex items-center -space-x-1.5">
+                            {chosenApprovers.slice(0, 5).map((m) => (
+                              <span key={m.id} className="relative">
+                                <Avatar
+                                  className="size-8"
+                                  id={m.id}
+                                  name={m.name}
+                                  src={m.avatarUrl}
+                                />
+                                {approvals.includes(m.id) && (
+                                  <span className="absolute -end-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-emerald-500 text-white ring-2 ring-background">
+                                    <Check aria-hidden className="size-2.5" strokeWidth={3} />
+                                  </span>
+                                )}
+                              </span>
+                            ))}
+                          </span>
+                        ) : (
+                          <>
+                            <UserRoundCheck aria-hidden className="size-4" />
+                            {t('card.approvers.sameAsAssignees')}
+                          </>
+                        )}
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="w-64">
+                        <DropdownMenuLabel>{t('card.approvers')}</DropdownMenuLabel>
+                        {members.map((m) => (
+                          <DropdownMenuCheckboxItem
+                            key={m.id}
+                            checked={approvers.includes(m.id)}
+                            onCheckedChange={() => setApprovers((all) => toggle(all, m.id))}
+                            onSelect={(e) => e.preventDefault()}
+                          >
+                            <Avatar className="size-6" id={m.id} name={m.name} src={m.avatarUrl} />
+                            <span className="truncate" dir="auto">
+                              {m.display}
+                            </span>
+                            {m.id === meId && (
+                              <span className="text-xs text-muted-foreground">
+                                {t('card.new.me')}
+                              </span>
+                            )}
+                          </DropdownMenuCheckboxItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </Field>
+                </div>
+              </header>
+
+              <div className="flex flex-none flex-col gap-6 px-6 py-5 max-sm:gap-5 max-sm:px-4 max-sm:py-4">
+                {loading ? (
+                  <p className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+                    <Loader2 aria-hidden className="size-4 animate-spin" />
+                    {t('card.loading')}
+                  </p>
+                ) : (
+                  <>
+                    {readOnly && (
+                      <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+                        {t('card.edit.readOnly')}
+                      </p>
+                    )}
+                    {amApprover && status === 'done' && (
+                      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-500/10 px-4 py-3">
+                        <BadgeCheck
+                          aria-hidden
+                          className="size-5 text-emerald-600 dark:text-emerald-400"
+                        />
+                        <span className="min-w-0 flex-1 text-sm leading-6">
+                          {t(
+                            approvals.includes(meId)
+                              ? 'card.approve.youApproved'
+                              : 'card.approve.ask',
+                          )}
+                        </span>
+                        <Button
+                          className="h-9 rounded-lg"
+                          disabled={approving || pending}
+                          onClick={() => void toggleApproval()}
+                          size="sm"
+                          type="button"
+                          variant={approvals.includes(meId) ? 'outline' : 'default'}
+                        >
+                          {approving && <Loader2 aria-hidden className="size-4 animate-spin" />}
+                          {t(approvals.includes(meId) ? 'card.approve.undo' : 'card.approve')}
+                        </Button>
+                      </div>
+                    )}
+                    <Section icon={TextAlignStart} label={t('card.new.description')}>
+                      <textarea
+                        className="field-sizing-content min-h-24 w-full resize-none rounded-2xl bg-muted/50 px-4 py-3 text-sm leading-7 placeholder:text-muted-foreground/60"
+                        data-shortcut="description"
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder={t('card.new.descriptionPlaceholder')}
+                        readOnly={readOnly}
+                        value={description}
+                      />
+                      <LinkPreviews delay={700} text={description} />
+                    </Section>
+
+                    <Section
+                      action={
+                        items.length > 0 && (
+                          <span className="tabular-nums" dir="ltr">
+                            {formatNumber(doneItems, locale)}/{formatNumber(items.length, locale)}
+                          </span>
+                        )
+                      }
+                      icon={ListChecks}
+                      label={t('card.new.checklist')}
+                    >
+                      {items.length > 0 && (
+                        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
+                            style={{ width: `${(doneItems / items.length) * 100}%` }}
+                          />
+                        </div>
+                      )}
+                      {items.length > 0 && (
+                        <ul className="flex flex-col">
+                          {items.map((item) => (
+                            <li
+                              key={item.key}
+                              className="group flex min-h-10 items-center gap-3 rounded-xl px-2 text-sm hover:bg-muted/50"
+                            >
+                              <button
+                                aria-pressed={item.done}
+                                className={cn(
+                                  'grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border-2 transition-colors disabled:cursor-default',
+                                  item.done
+                                    ? 'border-emerald-500 bg-emerald-500 text-white'
+                                    : 'border-muted-foreground/40 hover:border-emerald-500',
+                                )}
+                                disabled={readOnly}
+                                onClick={() =>
+                                  setItems((all) =>
+                                    all.map((x) =>
+                                      x.key === item.key ? { ...x, done: !x.done } : x,
+                                    ),
+                                  )
+                                }
+                                type="button"
+                              >
+                                {item.done && (
+                                  <Check aria-hidden className="size-3.5" strokeWidth={3} />
+                                )}
+                              </button>
+                              <span
+                                className={cn(
+                                  'min-w-0 flex-1 [overflow-wrap:anywhere]',
+                                  item.done &&
+                                    'text-muted-foreground line-through decoration-foreground/30',
+                                )}
+                              >
+                                {item.text}
+                              </span>
+                              {!readOnly && (
+                                <button
+                                  aria-label={t('card.new.removeItem')}
+                                  className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-destructive/10 [@media(hover:none)]:opacity-100 hover:text-destructive focus-visible:opacity-100"
+                                  onClick={() =>
+                                    setItems((all) => all.filter((x) => x.key !== item.key))
+                                  }
+                                  type="button"
+                                >
+                                  <X aria-hidden className="size-4" />
+                                </button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {!readOnly && (
+                        <div className="flex items-center gap-2 rounded-xl bg-muted/50 ps-3 pe-1">
+                          <Plus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                          <input
+                            aria-label={t('card.new.addItem')}
+                            className="min-h-10 min-w-0 flex-1 bg-transparent text-sm placeholder:text-muted-foreground/70"
+                            maxLength={300}
+                            onChange={(e) => setDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault()
+                                addItem()
+                              }
+                            }}
+                            placeholder={t('card.new.itemPlaceholder')}
+                            value={draft}
+                          />
+                          {draft.trim() && (
+                            <Button
+                              className="h-8 rounded-lg"
+                              onClick={addItem}
+                              size="sm"
+                              type="button"
+                              variant="ghost"
+                            >
+                              {t('card.new.addItem')}
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </Section>
+
+                    {(files.length > 0 || uploading.length > 0) && (
+                      <div className="rounded-2xl border bg-muted/20 p-3.5">
+                        <Section
+                          action={
+                            !readOnly && (
+                              <Button
+                                onClick={() => fileInput.current?.click()}
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                              >
+                                {t('card.attach.add')}
+                              </Button>
+                            )
+                          }
+                          icon={Paperclip}
+                          label={t('card.attachments')}
+                        >
+                          <p className="ps-6 text-xs font-bold text-muted-foreground">
+                            {t('card.attach.files')}
+                          </p>
+                          <ul className="flex flex-col gap-3">
+                            {files.map((f) => {
+                              const isImage = Boolean(f.mimeType?.startsWith('image/') && f.url)
+                              const manage = !readOnly && canManageFile(f.id)
+                              return (
+                                <li key={f.id} className="flex items-center gap-3">
+                                  <a
+                                    className="relative grid h-14 w-[5.5rem] shrink-0 place-items-center overflow-hidden rounded-lg bg-muted"
+                                    href={f.url ?? '#'}
+                                    rel="noreferrer"
+                                    target="_blank"
+                                    title={f.name}
+                                  >
+                                    {isImage ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        alt={f.name}
+                                        className="absolute inset-0 size-full object-cover"
+                                        src={f.url!}
+                                      />
+                                    ) : (
+                                      <FileBadge file={f.file} mimeType={f.mimeType} />
+                                    )}
+                                  </a>
+                                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                    <AttachmentName
+                                      editing={renaming === f.id}
+                                      name={f.name}
+                                      onEdit={(on) => setRenaming(on ? f.id : null)}
+                                      onRename={(name) =>
+                                        setFiles((all) =>
+                                          all.map((x) => (x.id === f.id ? { ...x, name } : x)),
+                                        )
+                                      }
+                                      readOnly={!manage}
+                                    />
+                                    {f.createdAt && (
+                                      <p className="text-xs text-muted-foreground">
+                                        {t('card.attach.added', {
+                                          when: addedLabel(f.createdAt, locale),
+                                        })}
+                                      </p>
+                                    )}
+                                    {cover === f.id && (
+                                      <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                                        <ImageIcon aria-hidden className="size-3" />
+                                        {t('card.attach.cover')}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <a
+                                    aria-label={t('card.attach.open')}
+                                    className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                    href={f.url ?? '#'}
+                                    rel="noreferrer"
+                                    target="_blank"
+                                    title={t('card.attach.open')}
+                                  >
+                                    <ExternalLink aria-hidden className="size-4" />
+                                  </a>
+                                  <DropdownMenu dir={dir} modal={false}>
+                                    <DropdownMenuTrigger
+                                      aria-label={t('card.attach.menu')}
+                                      className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg bg-muted/60 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                      title={t('card.attach.menu')}
+                                    >
+                                      <Ellipsis aria-hidden className="size-4" />
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-48">
+                                      {manage && (
+                                        <DropdownMenuItem onSelect={() => setRenaming(f.id)}>
+                                          {t('card.attach.edit')}
+                                        </DropdownMenuItem>
+                                      )}
+                                      <DropdownMenuItem
+                                        onSelect={() => {
+                                          // Mention the file in the new comment (name and link), then jump to the box.
+                                          const link = f.url
+                                            ? new URL(f.url, window.location.origin).href
+                                            : ''
+                                          setCommentDraft((d) => ({
+                                            ...d,
+                                            body: `${d.body}${d.body && !/\s$/.test(d.body) ? ' ' : ''}${f.name}${link ? ` ${link}` : ''} `,
+                                          }))
+                                          requestAnimationFrame(() => {
+                                            const el = document.querySelector<HTMLTextAreaElement>(
+                                              '[data-shortcut="comment"]',
+                                            )
+                                            el?.scrollIntoView({ block: 'center' })
+                                            el?.focus()
+                                          })
+                                        }}
+                                      >
+                                        {t('card.attach.comment')}
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem asChild>
+                                        <a download={f.file} href={f.url ?? '#'}>
+                                          {t('card.attach.download')}
+                                        </a>
+                                      </DropdownMenuItem>
+                                      {manage && isImage && (
+                                        <DropdownMenuItem
+                                          onSelect={() => setCover(cover === f.id ? null : f.id)}
+                                        >
+                                          {t(
+                                            cover === f.id
+                                              ? 'card.attach.removeCover'
+                                              : 'card.attach.makeCover',
+                                          )}
+                                        </DropdownMenuItem>
+                                      )}
+                                      {manage && (
+                                        <DropdownMenuItem
+                                          className="text-destructive-foreground"
+                                          onSelect={() => {
+                                            setFiles((all) => all.filter((x) => x.id !== f.id))
+                                            if (cover === f.id) setCover(null)
+                                          }}
+                                        >
+                                          {t('card.attach.removeShort')}
+                                        </DropdownMenuItem>
+                                      )}
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </li>
+                              )
+                            })}
+                            {uploading.map((u) => (
+                              <li key={u.key} className="flex items-center gap-3">
+                                <div className="grid h-14 w-[5.5rem] shrink-0 place-items-center rounded-lg bg-muted">
+                                  <Loader2
+                                    aria-hidden
+                                    className="size-5 animate-spin text-primary"
+                                  />
+                                </div>
+                                <p
+                                  className="min-w-0 flex-1 truncate text-sm text-muted-foreground"
+                                  title={u.name}
+                                >
+                                  {t('card.attach.uploading')}
+                                </p>
+                              </li>
+                            ))}
+                          </ul>
+                        </Section>
+                      </div>
+                    )}
+                    {!readOnly && files.length === 0 && uploading.length === 0 && (
+                      <button
+                        className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                        onClick={() => fileInput.current?.click()}
+                        type="button"
+                      >
+                        <UploadCloud aria-hidden className="size-4" />
+                        {t('card.attach.hint')}
+                      </button>
+                    )}
+                  </>
                 )}
-              </>
+              </div>
+            </div>
+            {editing && !loading && (
+              <aside className="flex flex-col px-6 pb-5 lg:w-[24rem] lg:shrink-0 lg:overflow-y-auto lg:border-s lg:bg-muted/20 lg:py-5 max-sm:px-4 [scrollbar-width:thin]">
+                <TaskComments
+                  canComment={canEdit}
+                  draft={commentDraft}
+                  isAdmin={isAdmin}
+                  meId={meId}
+                  members={members}
+                  onDraftChange={setCommentDraft}
+                  taskId={taskId}
+                />
+              </aside>
             )}
           </div>
 

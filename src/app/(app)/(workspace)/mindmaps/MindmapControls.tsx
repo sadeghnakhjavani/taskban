@@ -1,8 +1,8 @@
 'use client'
 
-import { Loader2, Pencil, Plus } from 'lucide-react'
+import { Loader2, Pencil } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import React, { useState, useTransition } from 'react'
+import React, { useEffect, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 import { createMindmap, renameMindmap } from '@/app/(app)/shareActions'
@@ -12,12 +12,25 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useI18n } from '@/providers/I18n'
 
+/**
+ * A title; opens the new mind map. No visible button of its own: the global quick-create FAB
+ * (`?new=1`) and the `N` shortcut are what open it.
+ */
 export const NewMindmap: React.FC = () => {
   const { dir, t } = useI18n()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [pending, start] = useTransition()
+
+  // `/mindmaps?new=1` (the global quick-create FAB) opens this dialog at once.
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('new') !== '1') return
+    url.searchParams.delete('new')
+    window.history.replaceState(window.history.state, '', url)
+    setOpen(true)
+  }, [])
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -32,15 +45,7 @@ export const NewMindmap: React.FC = () => {
 
   return (
     <>
-      <Button
-        className="h-11 rounded-xl"
-        data-shortcut="new"
-        onClick={() => setOpen(true)}
-        type="button"
-      >
-        <Plus aria-hidden className="size-4" />
-        {t('mindmaps.new')}
-      </Button>
+      <button className="hidden" data-shortcut="new" onClick={() => setOpen(true)} tabIndex={-1} type="button" />
       <Dialog onOpenChange={setOpen} open={open}>
         <DialogContent dir={dir}>
           <DialogHeader>

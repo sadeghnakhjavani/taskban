@@ -1582,6 +1582,7 @@ export interface Mindmap {
     | number
     | boolean
     | null;
+  preview?: string | null;
   trashedAt?: string | null;
   shares?:
     | {
@@ -2610,6 +2611,7 @@ export interface MindmapsSelect<T extends boolean = true> {
   project?: T;
   title?: T;
   data?: T;
+  preview?: T;
   trashedAt?: T;
   shares?:
     | T

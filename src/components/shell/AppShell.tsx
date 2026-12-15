@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
-  Menu,
   Network,
   NotebookPen,
   PenTool,
@@ -34,6 +33,7 @@ import { BrandMark } from './BrandMark'
 import { InviteDialog } from './InviteDialog'
 import { QuickCreate } from './QuickCreate'
 import { LanguageSwitch } from './LanguageSwitch'
+import { MobileTabBar } from './MobileTabBar'
 import { Shortcuts, SHORTCUTS_EVENT } from './Shortcuts'
 import { ThemeSwitch } from './ThemeSwitch'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
@@ -355,21 +355,6 @@ export const AppShell: React.FC<{
         <SidebarContent user={user} workspace={workspace} />
       </aside>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur-lg lg:hidden">
-        <button
-          aria-expanded={drawer}
-          aria-label={t('nav.open')}
-          className="-ms-2 grid size-11 cursor-pointer place-items-center rounded-xl hover:bg-muted"
-          onClick={() => setDrawer(true)}
-          type="button"
-        >
-          <Menu aria-hidden className="size-5" />
-        </button>
-        <BrandMark className="size-8" />
-        <span className="font-extrabold tracking-tight">{t('appName')}</span>
-      </header>
-
       <Sheet onOpenChange={setDrawer} open={drawer}>
         <SheetContent
           className="w-[86%] max-w-xs gap-0 border-sidebar-border bg-sidebar p-0"
@@ -384,11 +369,14 @@ export const AppShell: React.FC<{
       <main className="lg:ps-72">
         {/* Every page (dashboard, tasks, projects, a project's tabs…) uses the full width with the
             same gutters, so content starts just beside the sidebar. */}
-        <div className="w-full px-4 py-6 sm:px-6">
+        {/* pb-24 keeps the last row clear of the fixed QuickCreate FAB on desktop, and of the
+            mobile tab bar (its own height plus the raised centre button) on phones. */}
+        <div className="w-full px-4 pt-6 pb-32 sm:px-6">
           {children}
         </div>
       </main>
 
+      <MobileTabBar onMore={() => setDrawer(true)} />
       <QuickCreate />
       <Shortcuts onInvite={workspace.adminProjects.length > 0 ? openInvite : undefined} />
 

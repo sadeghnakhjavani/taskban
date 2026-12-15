@@ -96,6 +96,29 @@ export const BoardView: React.FC<{
   const saving = liveRole === 'edit' ? (presence?.saving ?? 'saved') : 'saved'
   const btn = 'relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg transition hover:bg-muted'
 
+  // Link and share: in the bar on wide screens, behind the ⋮ menu on phones.
+  const actions = (
+    <>
+          <button aria-label={t('whiteboard.link.title')} className={btn} onClick={() => setLinkOpen(true)} title={t('whiteboard.link.title')} type="button">
+            <Link2 aria-hidden className="size-[18px]" />
+            {token && <span aria-hidden className="absolute end-1 top-1 size-2 rounded-full bg-emerald-500 ring-2 ring-popover" />}
+          </button>
+          <ShareButton
+            collection="whiteboards"
+            colleagues={colleagues}
+            id={id}
+            onSaved={setShares}
+            shares={shares}
+            title={title}
+            trigger={(open) => (
+              <button aria-label={t('share.action')} className={btn} onClick={open} title={t('share.action')} type="button">
+                <Users aria-hidden className="size-[18px]" />
+              </button>
+            )}
+          />
+    </>
+  )
+
   const bar = (
     <>
       <button
@@ -117,7 +140,7 @@ export const BoardView: React.FC<{
       </span>
       <input
         aria-label={t('whiteboard.titleLabel')}
-        className="h-9 w-36 min-w-0 rounded-lg bg-transparent px-2 text-sm font-semibold outline-none enabled:hover:bg-muted enabled:focus:bg-muted sm:w-44"
+        className="h-9 w-36 min-w-0 rounded-lg bg-transparent px-2 text-sm font-semibold outline-none enabled:hover:bg-muted enabled:focus:bg-muted max-sm:hidden sm:w-44"
         dir="auto"
         disabled={!isOwner}
         maxLength={120}
@@ -133,38 +156,21 @@ export const BoardView: React.FC<{
           {t('whiteboard.viewOnly')}
         </span>
       )}
-      <span className="px-1">
+      <span className="px-1 max-sm:hidden">
         <Presence presence={presence} />
       </span>
       {isOwner && (
-        <>
-          <button aria-label={t('whiteboard.link.title')} className={btn} onClick={() => setLinkOpen(true)} title={t('whiteboard.link.title')} type="button">
-            <Link2 aria-hidden className="size-[18px]" />
-            {token && <span aria-hidden className="absolute end-1 top-1 size-2 rounded-full bg-emerald-500 ring-2 ring-popover" />}
-          </button>
-          <ShareButton
-            collection="whiteboards"
-            colleagues={colleagues}
-            id={id}
-            onSaved={setShares}
-            shares={shares}
-            title={title}
-            trigger={(open) => (
-              <button aria-label={t('share.action')} className={btn} onClick={open} title={t('share.action')} type="button">
-                <Users aria-hidden className="size-[18px]" />
-              </button>
-            )}
-          />
-        </>
+        <span className="contents max-sm:hidden">{actions}</span>
       )}
     </>
   )
 
+  const more = isOwner ? actions : null
   return (
     // Full screen over the whole app, like a handwritten note: the back button saves and leaves.
     <div aria-label={title} aria-modal className="fixed inset-0 z-40 flex flex-col bg-background" dir={dir} role="dialog">
       <div className="relative min-h-0 flex-1">
-        <WhiteboardEditor bar={bar} board={board} initialColor={color} initialElements={initialElements} initialRole={role} onPresence={onPresence} />
+        <WhiteboardEditor bar={bar} board={board} initialColor={color} initialElements={initialElements} initialRole={role} more={more} onPresence={onPresence} />
       </div>
       {isOwner && (
         <WhiteboardLinkDialog id={id} onOpenChange={setLinkOpen} onToken={setToken} open={linkOpen} title={title} token={token} />

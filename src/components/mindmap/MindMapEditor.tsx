@@ -3,6 +3,7 @@
 import {
   Brackets,
   CornerDownLeft,
+  EllipsisVertical,
   FileText,
   Image as ImageIcon,
   LayoutTemplate,
@@ -31,6 +32,7 @@ import NodeImgAdjust from 'simple-mind-map/src/plugins/NodeImgAdjust.js'
 import OuterFrame from 'simple-mind-map/src/plugins/OuterFrame.js'
 import RichText from 'simple-mind-map/src/plugins/RichText.js'
 import Select from 'simple-mind-map/src/plugins/Select.js'
+import { handleSelfCloseTags, removeHTMLEntities } from 'simple-mind-map/src/utils/index.js'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -54,6 +56,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import type { MindMapDoc, MindMapNodeData } from '@/lib/mindmapDoc'
 import { safeUrl, sanitizeMindmap } from '@/lib/mindmapSanitize'
@@ -131,6 +134,11 @@ export type { MindMapNodeData }
 export type MindMapHandle = {
   /** `commit` ends a name still being typed so it is included. */
   getDoc: (commit?: boolean) => Promise<MindMapDoc | null>
+  /**
+   * A small SVG snapshot for the list cover: a string replaces the stored cover, `undefined`
+   * (rendering failed) leaves it as is.
+   */
+  getPreview: () => Promise<string | undefined>
   isEditing: () => boolean
 }
 
@@ -165,7 +173,7 @@ const EXPORT_FORMATS = ['png', 'pdf', 'svg'] as const
 
 const btn =
   'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg transition hover:bg-muted disabled:cursor-default disabled:opacity-40'
-const sep = <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-border" />
+const sep = <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-border max-sm:hidden" />
 
 const plainText = (html: string) =>
   html
@@ -268,6 +276,22 @@ export const MindMapEditor: React.FC<{
     handleRef,
     () => ({
       isEditing: () => !!mapRef.current?.richText?.showTextEdit,
+      getPreview: async () => {
+        const map = mapRef.current
+        if (!map?.doExport) return undefined
+        try {
+          // Not `map.export('svg')`: that ends any name being typed and returns a base64 data
+          // URL, not a raw `<svg>` string.
+          const { node } = await map.doExport.getSvgData()
+          await map.doExport.drawBackgroundToSvg(node)
+          // Node text is HTML inside a foreignObject; an unescaped entity or self-closing tag
+          // (e.g. a stray `&nbsp;` or `<br>`) would make the SVG invalid XML.
+          const svg = handleSelfCloseTags(removeHTMLEntities(node.svg()))
+          return svg.length < 400_000 && svg.startsWith('<svg') ? svg : undefined
+        } catch {
+          return undefined
+        }
+      },
       getDoc: async (commit = true) => {
         const map = mapRef.current
         if (!map) return null
@@ -617,12 +641,6 @@ export const MindMapEditor: React.FC<{
         title: label('یادداشت', 'Note'),
       },
       {
-        disabled: !hasActive,
-        icon: Link2,
-        onClick: () => openField('hyperlink'),
-        title: label('لینک', 'Link'),
-      },
-      {
         disabled: !hasActive || uploading,
         icon: uploading ? Loader2 : ImageIcon,
         onClick: () => fileRef.current?.click(),
@@ -631,9 +649,22 @@ export const MindMapEditor: React.FC<{
       },
     ],
   ]
+  // Reached constantly, on every width: undo/redo and the hyperlink field (link and zoom are
+  // its neighbours on the bar, rendered separately below).
+  const linkTool = {
+    disabled: !hasActive,
+    icon: Link2,
+    onClick: () => openField('hyperlink'),
+    title: label('لینک', 'Link'),
+  }
 
   // A viewer can only look around.
   const shownTools = readOnly ? [] : tools
+  const shownLinkTool = readOnly ? null : linkTool
+  // Node ops, relationships, notes, images, save, layout and theme are reached less often, so
+  // they fold into "more"; undo/redo stay on the bar (the link button joins them, separately).
+  const essentialTools = shownTools.slice(0, 1)
+  const extraTools = shownTools.slice(1)
   const fieldTitle =
     editing && { hyperlink: label('لینک', 'Link'), note: label('یادداشت', 'Note') }[editing.field]
 
@@ -649,6 +680,68 @@ export const MindMapEditor: React.FC<{
     }
   }
 
+  // Each menu renders twice: once on the bar (hidden on phones) and once inside the "more"
+  // popover (phones only), so a bigger trigger size there still fits.
+  const SaveMenu = ({ className }: { className: string }) => (
+    <DropdownMenu dir={dir} modal={false}>
+      <DropdownMenuTrigger aria-label={t('draw.saveAs')} className={className} title={t('draw.saveAs')}>
+        <Save aria-hidden className="size-[18px]" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuLabel>{t('draw.saveAs')}</DropdownMenuLabel>
+        {EXPORT_FORMATS.map((f) => (
+          <DropdownMenuItem key={f} onSelect={() => void saveAs(f)}>
+            {t(`draw.saveAs.${f}`)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  const LayoutMenu = ({ className }: { className: string }) => (
+    <DropdownMenu dir={dir} modal={false}>
+      <DropdownMenuTrigger aria-label={label('ساختار', 'Layout')} className={className} title={label('ساختار', 'Layout')}>
+        <LayoutTemplate aria-hidden className="size-[18px]" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-80 overflow-y-auto">
+        <DropdownMenuRadioGroup onValueChange={changeLayout} value={layout}>
+          {LAYOUTS.map((l) => (
+            <DropdownMenuRadioItem key={l.value} value={l.value}>
+              {fa ? l.fa : l.en}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  const ThemeMenu = ({ className }: { className: string }) => (
+    <DropdownMenu dir={dir} modal={false}>
+      <DropdownMenuTrigger aria-label={label('تم', 'Theme')} className={className} title={label('تم', 'Theme')}>
+        <Palette aria-hidden className="size-[18px]" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-80 overflow-y-auto">
+        <DropdownMenuRadioGroup onValueChange={changeTheme} value={theme}>
+          {(
+            [
+              ['taskban', label('تسک‌بان', 'TaskBan')],
+              ['dark', label('تیره', 'Dark')],
+              ['light', label('روشن', 'Light')],
+            ] as const
+          ).map(([group, title], i) => (
+            <React.Fragment key={group}>
+              {i > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuLabel>{title}</DropdownMenuLabel>
+              {THEME_GROUPS[group].map((v) => (
+                <DropdownMenuRadioItem key={v} value={v}>
+                  {themeName(v, fa)}
+                </DropdownMenuRadioItem>
+              ))}
+            </React.Fragment>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
   return (
     // Full screen like a whiteboard: one floating toolbar over the canvas.
     <div className="mindmap-editor relative size-full" dir={dir} ref={rootRef}>
@@ -661,28 +754,11 @@ export const MindMapEditor: React.FC<{
 
       <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center px-2">
         <div
-          className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-xl border bg-popover p-1 text-popover-foreground shadow-md"
+          className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-xl border max-sm:w-full max-sm:flex-nowrap max-sm:justify-between bg-popover p-1 text-popover-foreground shadow-md"
           role="toolbar"
         >
           {bar}
-          <DropdownMenu dir={dir} modal={false}>
-            <DropdownMenuTrigger
-              aria-label={t('draw.saveAs')}
-              className={btn}
-              title={t('draw.saveAs')}
-            >
-              <Save aria-hidden className="size-[18px]" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuLabel>{t('draw.saveAs')}</DropdownMenuLabel>
-              {EXPORT_FORMATS.map((f) => (
-                <DropdownMenuItem key={f} onSelect={() => void saveAs(f)}>
-                  {t(`draw.saveAs.${f}`)}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {shownTools.map((group, i) => (
+          {essentialTools.map((group, i) => (
             <React.Fragment key={i}>
               {sep}
               {/* Undo sits left of redo in both directions, as their arrows point. */}
@@ -703,59 +779,49 @@ export const MindMapEditor: React.FC<{
               </div>
             </React.Fragment>
           ))}
-          {!readOnly && (
+          {shownLinkTool && (
             <>
               {sep}
-              <DropdownMenu dir={dir} modal={false}>
-                <DropdownMenuTrigger
-                  aria-label={label('ساختار', 'Layout')}
-                  className={btn}
-                  title={label('ساختار', 'Layout')}
-                >
-                  <LayoutTemplate aria-hidden className="size-[18px]" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="max-h-80 overflow-y-auto">
-                  <DropdownMenuRadioGroup onValueChange={changeLayout} value={layout}>
-                    {LAYOUTS.map((l) => (
-                      <DropdownMenuRadioItem key={l.value} value={l.value}>
-                        {fa ? l.fa : l.en}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <DropdownMenu dir={dir} modal={false}>
-                <DropdownMenuTrigger
-                  aria-label={label('تم', 'Theme')}
-                  className={btn}
-                  title={label('تم', 'Theme')}
-                >
-                  <Palette aria-hidden className="size-[18px]" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="max-h-80 overflow-y-auto">
-                  <DropdownMenuRadioGroup onValueChange={changeTheme} value={theme}>
-                    {(
-                      [
-                        ['taskban', label('تسک‌بان', 'TaskBan')],
-                        ['dark', label('تیره', 'Dark')],
-                        ['light', label('روشن', 'Light')],
-                      ] as const
-                    ).map(([group, title], i) => (
-                      <React.Fragment key={group}>
-                        {i > 0 && <DropdownMenuSeparator />}
-                        <DropdownMenuLabel>{title}</DropdownMenuLabel>
-                        {THEME_GROUPS[group].map((v) => (
-                          <DropdownMenuRadioItem key={v} value={v}>
-                            {themeName(v, fa)}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </React.Fragment>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <button
+                aria-label={shownLinkTool.title}
+                className={btn}
+                disabled={shownLinkTool.disabled}
+                onClick={shownLinkTool.onClick}
+                title={shownLinkTool.title}
+                type="button"
+              >
+                <Link2 aria-hidden className="size-[18px]" />
+              </button>
             </>
           )}
+          {/* Everything below stays on the bar from `sm` up; on phones it collapses into "more". */}
+          <div className="hidden items-center gap-0.5 sm:flex">
+            {sep}
+            <SaveMenu className={btn} />
+            {extraTools.map((group, i) => (
+              <div className="flex gap-0.5" key={i}>
+                {group.map(({ disabled, icon: Icon, onClick, spin, title }) => (
+                  <button
+                    aria-label={title}
+                    className={btn}
+                    disabled={disabled}
+                    key={title}
+                    onClick={onClick}
+                    title={title}
+                    type="button"
+                  >
+                    <Icon aria-hidden className={cn('size-[18px]', spin && 'animate-spin')} />
+                  </button>
+                ))}
+              </div>
+            ))}
+            {!readOnly && (
+              <>
+                <LayoutMenu className={btn} />
+                <ThemeMenu className={btn} />
+              </>
+            )}
+          </div>
           {sep}
           <button
             aria-label={t('draw.zoomOut')}
@@ -767,7 +833,7 @@ export const MindMapEditor: React.FC<{
             <ZoomOut aria-hidden className="size-[18px]" />
           </button>
           <button
-            className="h-9 min-w-12 shrink-0 cursor-pointer rounded-lg px-1 text-xs font-medium tabular-nums hover:bg-muted"
+            className="h-9 min-w-12 shrink-0 cursor-pointer rounded-lg px-1 text-xs font-medium tabular-nums hover:bg-muted max-sm:hidden"
             onClick={() => mapRef.current?.view.fit()}
             title={t('draw.zoomReset')}
             type="button"
@@ -790,6 +856,43 @@ export const MindMapEditor: React.FC<{
               {barEnd}
             </>
           )}
+          {/* Phones only: everything `sm:flex` above hid, in one menu. */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                aria-label={t('whiteboard.more')}
+                className={cn(btn, 'sm:hidden')}
+                title={t('whiteboard.more')}
+                type="button"
+              >
+                <EllipsisVertical aria-hidden className="size-[18px]" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-auto max-w-[calc(100vw-1rem)] p-2" dir={dir}>
+              <div className="grid grid-cols-5 gap-1">
+                <SaveMenu className={cn(btn, 'size-10')} />
+                {extraTools.flat().map(({ disabled, icon: Icon, onClick, spin, title }) => (
+                  <button
+                    aria-label={title}
+                    className={cn(btn, 'size-10')}
+                    disabled={disabled}
+                    key={title}
+                    onClick={onClick}
+                    title={title}
+                    type="button"
+                  >
+                    <Icon aria-hidden className={cn('size-[18px]', spin && 'animate-spin')} />
+                  </button>
+                ))}
+                {!readOnly && (
+                  <>
+                    <LayoutMenu className={cn(btn, 'size-10')} />
+                    <ThemeMenu className={cn(btn, 'size-10')} />
+                  </>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
 

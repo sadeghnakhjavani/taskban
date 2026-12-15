@@ -31,6 +31,8 @@ export const Mindmaps: CollectionConfig = {
     { name: 'project', type: 'relationship', relationTo: 'projects', index: true },
     { name: 'title', type: 'text', required: true },
     { name: 'data', type: 'json' },
+    /** A small SVG preview for the list, refreshed by editors on save. */
+    { name: 'preview', type: 'textarea', admin: { hidden: true } },
     /** In the trash since (purged after `PERSONAL_TRASH_DAYS`); only the owner sets it. */
     { name: 'trashedAt', type: 'date', index: true },
     sharesField,

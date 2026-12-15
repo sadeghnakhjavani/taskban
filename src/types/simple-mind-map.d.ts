@@ -18,6 +18,8 @@ declare module 'simple-mind-map/src/core/render/node/quickCreateChildBtn.js' {
 }
 declare module 'simple-mind-map/src/utils/index.js' {
   export function checkSmmFormatData(data: unknown): { data: any; isSmm: boolean }
+  export function handleSelfCloseTags(str: string): string
+  export function removeHTMLEntities(str: string): string
 }
 declare module 'simple-mind-map/src/core/render/TextEdit.js' {
   const TextEdit: { prototype: Record<string, (...args: any[]) => any> }

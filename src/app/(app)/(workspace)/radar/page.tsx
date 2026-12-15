@@ -234,11 +234,11 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader
         actions={
-          <nav aria-label={t('radar.range')} className="flex rounded-full border bg-card p-1 text-sm">
+          <nav aria-label={t('radar.range')} className="flex rounded-full border bg-card p-1 text-sm max-sm:w-full">
             {RANGES.map((r) => (
               <Link
                 aria-current={r === days ? 'page' : undefined}
-                className="rounded-full px-4 py-1.5 text-muted-foreground aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground"
+                className="rounded-full px-4 py-1.5 text-center text-muted-foreground aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground max-sm:flex-1"
                 href={href({ days: r })}
                 key={r}
                 scroll={false}
@@ -248,6 +248,8 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
             ))}
           </nav>
         }
+        // Phones: no title/subtitle; the range switch sits on the page's top padding (pt-6).
+        compactOnPhone
         subtitle={t(mine ? 'radar.subtitle.me' : 'radar.subtitle')}
         title={t('nav.radar')}
       />

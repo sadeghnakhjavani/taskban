@@ -73,7 +73,8 @@ export const MindmapScreen: React.FC<{
         const current = await editor.current?.getDoc(commit)
         if (!current) return false
         const count = changes.current
-        const result = await saveMindmap(id, versionRef.current, current).catch(() => ({
+        const preview = await editor.current?.getPreview()
+        const result = await saveMindmap(id, versionRef.current, current, preview).catch(() => ({
           error: t('common.error'),
           version: undefined,
         }))
@@ -197,7 +198,7 @@ export const MindmapScreen: React.FC<{
       </span>
       <input
         aria-label={t('mindmaps.titleLabel')}
-        className="h-9 w-36 min-w-0 rounded-lg bg-transparent px-2 text-sm font-semibold outline-none enabled:hover:bg-muted enabled:focus:bg-muted sm:w-44"
+        className="h-9 w-36 min-w-0 rounded-lg bg-transparent px-2 text-sm font-semibold outline-none enabled:hover:bg-muted enabled:focus:bg-muted max-sm:hidden sm:w-44"
         dir="auto"
         disabled={!isOwner}
         maxLength={120}

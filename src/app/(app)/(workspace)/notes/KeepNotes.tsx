@@ -5,10 +5,10 @@ import {
   ArchiveRestore,
   Bell,
   Check,
-  CheckSquare,
-  ImagePlus,
+  ChevronDown,
   LayoutGrid,
   Lightbulb,
+  MoreHorizontal,
   Pencil,
   Pin,
   PinOff,
@@ -16,7 +16,6 @@ import {
   RotateCcw,
   Rows3,
   Search,
-  Signature,
   Tag,
   Trash2,
   Users,
@@ -37,7 +36,10 @@ import {
 } from '@/app/(app)/noteActions'
 import { uploadMedia } from '@/components/board/mediaUpload'
 import { ShareButton } from '@/components/shell/ShareDialog'
+import { PageHeader } from '@/components/shell/Page'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { FilterBar, filterPillOn } from '@/components/ui/filter-bar'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { MessageKey } from '@/lib/i18n/messages'
 import type { NoteDTO, NoteImage, NoteLabelDTO, NotePatch, NoteShare } from '@/lib/noteTypes'
 import type { Colleague } from '@/lib/workspace'
@@ -101,7 +103,7 @@ const estimate = (n: NoteDTO, width: number) => {
   } else if (n.content) h += Math.min(12, lines(n.content)) * 24
   for (let i = 0; i < n.images.length; i += 3) h += width / Math.min(3, n.images.length - i)
   const drawn = n.drawing && strokesBounds(n.drawing.strokes)
-  if (drawn) h += Math.min(420, (drawn.height / drawn.width) * width)
+  if (drawn) h += Math.min(1, drawn.height / drawn.width) * width
   h += n.links.filter((l) => !l.hidden).length * 74
   if (n.labels.length || n.reminderAt) h += 32
   if (n.shares.length || !n.mine) h += 38
@@ -452,34 +454,7 @@ export const KeepNotes: React.FC<{
 
   const open = openId === null ? null : (notes.find((n) => n.id === openId) ?? null)
 
-  const nav: { icon: typeof Lightbulb; label: string; view: View }[] = [
-    { icon: Lightbulb, label: t('keep.nav.notes'), view: { kind: 'notes' } },
-    { icon: Bell, label: t('keep.nav.reminders'), view: { kind: 'reminders' } },
-    ...labels.map((l) => ({ icon: Tag, label: l.name, view: { id: l.id, kind: 'label' } as View })),
-  ]
-  const tail: { icon: typeof Lightbulb; label: string; view: View }[] = [
-    { icon: Archive, label: t('keep.nav.archive'), view: { kind: 'archive' } },
-    { icon: Trash2, label: t('keep.nav.trash'), view: { kind: 'trash' } },
-  ]
-  const same = (a: View, b: View) => a.kind === b.kind && (a.kind !== 'label' || (b.kind === 'label' && a.id === b.id))
-  const navItem = (item: { icon: typeof Lightbulb; label: string; view: View }) => {
-    const active = !q && same(item.view, view)
-    const Icon = item.icon
-    return (
-      <button
-        className={cn(
-          'flex h-12 shrink-0 cursor-pointer items-center gap-5 rounded-full px-4 text-sm font-medium transition-colors lg:rounded-s-none lg:rounded-e-full lg:ps-6',
-          active ? 'bg-[#feefc3] text-[#202124] dark:bg-[#41331c] dark:text-[#e8eaed]' : 'hover:bg-muted',
-        )}
-        key={`${item.view.kind}${item.view.kind === 'label' ? item.view.id : ''}`}
-        onClick={() => setView(item.view)}
-        type="button"
-      >
-        <Icon aria-hidden className="size-5 shrink-0" />
-        <span className="max-w-40 truncate" dir="auto">{item.label}</span>
-      </button>
-    )
-  }
+  const activeLabel = view.kind === 'label' ? labels.find((l) => l.id === view.id) : undefined
 
   const emptyState = (() => {
     if (q) return { icon: Search, text: t('keep.noResults') }
@@ -499,22 +474,10 @@ export const KeepNotes: React.FC<{
   const showComposer = !q && (view.kind === 'notes' || view.kind === 'label' || view.kind === 'reminders')
 
   return (
-    <div className="-mx-4 flex flex-col gap-4 sm:-mx-6 lg:-ms-6 lg:flex-row lg:gap-2" dir={dir}>
-      {/* Keep's left rail */}
-      <nav className="flex gap-1 overflow-x-auto px-4 pb-1 lg:sticky lg:top-4 lg:w-[280px] lg:shrink-0 lg:flex-col lg:self-start lg:overflow-visible lg:px-0 lg:pe-2">
-        {nav.map(navItem)}
-        <button
-          className="flex h-12 shrink-0 cursor-pointer items-center gap-5 rounded-full px-4 text-sm font-medium hover:bg-muted lg:rounded-s-none lg:rounded-e-full lg:ps-6"
-          onClick={() => setEditLabels(true)}
-          type="button"
-        >
-          <Pencil aria-hidden className="size-5" />
-          {t('keep.editLabels')}
-        </button>
-        {tail.map(navItem)}
-      </nav>
-
-      <div className="flex min-w-0 flex-1 flex-col gap-6 px-4 sm:px-6">
+    <>
+      <PageHeader compactOnPhone subtitle={t('notes.subtitle')} title={t('nav.notes')} />
+      <div className="flex flex-col gap-4" dir={dir}>
+      <div className="flex min-w-0 flex-1 flex-col gap-6">
         {/* Search and layout, or the selection bar */}
         {selecting ? (
           <div className="sticky top-2 z-20 flex items-center gap-1 rounded-lg border bg-card px-2 py-1.5 shadow-md">
@@ -576,26 +539,120 @@ export const KeepNotes: React.FC<{
             )}
           </div>
         ) : (
-          <div className="flex items-center gap-2">
-            <label className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-lg bg-muted px-4 focus-within:bg-card focus-within:shadow-md focus-within:ring-1 focus-within:ring-border">
-              <Search aria-hidden className="size-5 shrink-0 opacity-70" />
-              <input
-                className="min-w-0 flex-1 bg-transparent text-base outline-none"
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('keep.search')}
-                type="search"
-                value={query}
-              />
-              {query && (
-                <button className={iconButton} onClick={() => setQuery('')} title={t('keep.clearSearch')} type="button">
-                  <X aria-hidden className="size-4" />
+          <FilterBar
+            fold={false}
+            active={Boolean(q) || view.kind !== 'notes'}
+            count=""
+            onClear={() => {
+              setQuery('')
+              setView({ kind: 'notes' })
+            }}
+            onSearch={setQuery}
+            search={t('keep.search')}
+            value={query}
+          >
+            {/* Every label in one drawer: pick one to filter the notes. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className={cn(
+                    'flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted/60 sm:w-auto sm:max-w-56 sm:flex-none',
+                    view.kind === 'label' && filterPillOn,
+                  )}
+                  type="button"
+                >
+                  <Tag aria-hidden className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate" dir="auto">{activeLabel?.name ?? t('keep.labels')}</span>
+                  <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-h-80 w-56">
+                {labels.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">{t('keep.noLabels')}</p>}
+                {labels.map((l) => (
+                  <DropdownMenuItem
+                    className={cn('min-h-10', view.kind === 'label' && view.id === l.id && 'bg-primary/10 text-primary')}
+                    key={l.id}
+                    onSelect={() => setView(view.kind === 'label' && view.id === l.id ? { kind: 'notes' } : { id: l.id, kind: 'label' })}
+                  >
+                    <Tag aria-hidden className="size-4" />
+                    <span className="truncate" dir="auto">{l.name}</span>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="min-h-10" onSelect={() => setEditLabels(true)}>
+                  <Pencil aria-hidden className="size-4" />
+                  {t('keep.editLabels')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {/* A segmented switch, like the calendar's ViewSwitch. */}
+            <div className="flex h-9 items-center gap-0.5 rounded-full border bg-card p-0.5" role="group">
+              {(
+                [
+                  ['notes', Lightbulb, 'keep.nav.notes'],
+                  ['reminders', Bell, 'keep.nav.reminders'],
+                ] as const
+              ).map(([kind, Icon, key]) => (
+                <button
+                  aria-label={t(key)}
+                  aria-pressed={!q && view.kind === kind}
+                  className={cn(
+                    'flex h-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:text-foreground max-sm:px-2.5',
+                    !q && view.kind === kind && 'bg-primary/10 text-primary hover:text-primary',
+                  )}
+                  key={kind}
+                  onClick={() => setView({ kind })}
+                  title={t(key)}
+                  type="button"
+                >
+                  <Icon aria-hidden className="size-4" />
+                  <span className="max-sm:hidden">{t(key)}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              aria-pressed={view.kind === 'trash'}
+              className={cn(
+                'flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted max-sm:size-9 max-sm:justify-center max-sm:px-0',
+                view.kind === 'trash' && 'border-primary/40 bg-primary/10 text-primary',
               )}
-            </label>
-            <button className={cn(iconButton, 'size-12')} data-shortcut="layout" onClick={toggleLayout} title={t(listLayout ? 'keep.gridView' : 'keep.listView')} type="button">
-              {listLayout ? <LayoutGrid aria-hidden className="size-5" /> : <Rows3 aria-hidden className="size-5" />}
+              onClick={() => setView({ kind: view.kind === 'trash' ? 'notes' : 'trash' })}
+              title={t('keep.nav.trash')}
+              type="button"
+            >
+              <Trash2 aria-hidden className="size-4" />
+              <span className="max-sm:hidden">{t('keep.nav.trash')}</span>
             </button>
-          </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  aria-pressed={view.kind === 'archive'}
+                  className={cn(
+                    'flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted max-sm:size-9 max-sm:justify-center max-sm:px-0',
+                    view.kind === 'archive' && 'border-primary/40 bg-primary/10 text-primary',
+                  )}
+                  title={t('keep.more')}
+                  type="button"
+                >
+                  <MoreHorizontal aria-hidden className="size-4" />
+                  <span className="max-sm:hidden">{t('keep.more')}</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem className="min-h-10" onSelect={toggleLayout}>
+                  {listLayout ? <LayoutGrid aria-hidden className="size-4" /> : <Rows3 aria-hidden className="size-4" />}
+                  {t(listLayout ? 'keep.gridView' : 'keep.listView')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className={cn('min-h-10', view.kind === 'archive' && 'bg-primary/10 text-primary')}
+                  onSelect={() => setView({ kind: view.kind === 'archive' ? 'notes' : 'archive' })}
+                >
+                  <Archive aria-hidden className="size-4" />
+                  {t('keep.nav.archive')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </FilterBar>
         )}
 
         {showComposer && (
@@ -722,7 +779,8 @@ export const KeepNotes: React.FC<{
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -914,13 +972,17 @@ const Composer: React.FC<{
     setDraft(blankDraft(me, isList, { ...defaults, ...extra }))
   }
 
-  // `/notes?new=1` (the quick-create button) starts a note at once.
+  // `/notes?new=<type>` (the global quick-create FAB) starts a note of that type at once.
+  // `new=1` is kept for old links/bookmarks and means a plain text note.
   useEffect(() => {
     const url = new URL(window.location.href)
-    if (!canCreate || url.searchParams.get('new') !== '1') return
+    const type = url.searchParams.get('new')
+    if (!canCreate || !type) return
     url.searchParams.delete('new')
     window.history.replaceState(window.history.state, '', url)
-    start(false)
+    if (type === 'image') file.current?.click()
+    else if (type === 'draw') setDrawing(true)
+    else start(type === 'list')
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = useCallback(
@@ -981,21 +1043,16 @@ const Composer: React.FC<{
       <div className="mx-auto w-full max-w-[600px] rounded-lg border px-4 py-3 text-sm text-muted-foreground shadow-sm">{t('plan.limitNote')}</div>
     )
 
+  // No bar: the page's "New note" menu clicks these (the keyboard shortcuts do too).
   if (!draft)
     return (
-      <div className="mx-auto flex h-[46px] w-full max-w-[600px] items-center rounded-lg border bg-card ps-4 pe-2 shadow-[0_1px_2px_0_rgba(60,64,67,.3),0_2px_6px_2px_rgba(60,64,67,.15)] dark:shadow-[0_1px_2px_0_rgba(0,0,0,.6),0_2px_6px_2px_rgba(0,0,0,.3)]">
-        <button className="h-full min-w-0 flex-1 cursor-text text-start text-[0.95rem] font-medium text-muted-foreground" data-shortcut="new" onClick={() => start(false)} type="button">
-          {t('keep.takeNote')}
-        </button>
-        <button className={iconButton} data-shortcut="new-list" onClick={() => start(true)} title={t('keep.newList')} type="button">
-          <CheckSquare aria-hidden className="size-5" />
-        </button>
-        <button className={iconButton} onClick={() => file.current?.click()} title={t('keep.newWithImage')} type="button">
-          <ImagePlus aria-hidden className="size-5" />
-        </button>
-        <button className={iconButton} onClick={() => setDrawing(true)} title={t('keep.newDrawing')} type="button">
-          <Signature aria-hidden className="size-5" />
-        </button>
+      <>
+        <div className="hidden">
+          <button data-shortcut="new" onClick={() => start(false)} tabIndex={-1} type="button" />
+          <button data-shortcut="new-list" onClick={() => start(true)} tabIndex={-1} type="button" />
+          <button data-shortcut="new-image" onClick={() => file.current?.click()} tabIndex={-1} type="button" />
+          <button data-shortcut="new-draw" onClick={() => setDrawing(true)} tabIndex={-1} type="button" />
+        </div>
         {pad}
         <input
           accept="image/*"
@@ -1012,7 +1069,7 @@ const Composer: React.FC<{
           ref={file}
           type="file"
         />
-      </div>
+      </>
     )
 
   return (

@@ -258,7 +258,7 @@ export const NoteToolbar: React.FC<ToolbarProps> = (p) => {
 
   const editable = note.canEdit
   return (
-    <div className="flex items-center gap-0.5" onClick={stop}>
+    <div className="flex flex-wrap items-center gap-0.5" onClick={stop}>
       {editable && <ColorMenu onColor={p.onColor} value={note.color} />}
       {editable && <ReminderMenu onReminder={p.onReminder} recurrence={note.recurrence} value={note.reminderAt} />}
       {note.mine && note.id && p.onShares ? (

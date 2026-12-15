@@ -46,3 +46,13 @@
 .tb-whiteboard .excalidraw .dropdown-menu-container > div:has(+ div > [data-testid='canvas-background-label']) {
   display: none !important;
 }
+
+/* Phones: Excalidraw's own tool row (it has no `shapes-section` class there) duplicates the app's bar. */
+.tb-whiteboard[data-bar] .excalidraw :is(.App-toolbar--mobile, .mobile-misc-tools-container) {
+  display: none !important;
+}
+
+/* Phones: the bottom bar (edit, undo, redo) is replaced by the app's bar; its buttons stay in the DOM for undo/redo. */
+.tb-whiteboard[data-bar] .excalidraw .App-bottom-bar footer.App-toolbar {
+  display: none !important;
+}

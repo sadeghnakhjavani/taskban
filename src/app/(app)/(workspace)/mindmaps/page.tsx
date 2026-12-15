@@ -33,6 +33,7 @@ export default async function MindmapsPage({
       select: {
         createdAt: true,
         owner: true,
+        preview: true,
         shareToken: true,
         shares: true,
         title: true,
@@ -81,6 +82,7 @@ export default async function MindmapsPage({
       (v) => people.get(String(relId(v))) ?? [],
     ),
     mine: String(relId(map.owner)) === String(user.id),
+    preview: map.preview ?? null,
     shareToken: map.shareToken ?? null,
     shares: (map.shares ?? []).map((s) => ({
       permission: s.permission === 'edit' ? 'edit' : 'view',
@@ -93,13 +95,9 @@ export default async function MindmapsPage({
 
   return (
     <>
-      <MindmapsTable
-        colleagues={colleagues}
-        create={<NewMindmap />}
-        rows={rows}
-        trash={trash}
-        trashCount={trashed.totalDocs}
-      />
+      <MindmapsTable colleagues={colleagues} rows={rows} trash={trash} trashCount={trashed.totalDocs} />
+      {/* No visible button: the global quick-create FAB (`/mindmaps?new=1`) opens this. */}
+      <NewMindmap />
     </>
   )
 }

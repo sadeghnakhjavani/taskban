@@ -7,6 +7,7 @@ Start with `.claude/skills/payload/SKILL.md` for a quick reference, then see `.c
 
 - Dropdown (select) arrows must have padding between the arrow and the edge of the box. Use `NativeSelect` (`src/components/ui/native-select.tsx`), never a bare `<select>`.
 - The Farsi panel must show Farsi digits (۰۱۲۳۴۵۶۷۸۹), including values inside inputs. For number fields use `NumberInput` (`src/components/ui/number-input.tsx`), not `type="number"`; for other text use `localizeDigits` / `toAsciiDigits` (`src/lib/i18n/digits.ts`).
+- RTL alignment: in the Farsi panel every element must be right-aligned/mirrored (text, menu and popover contents, icons beside labels, padding and margins). Use logical utilities (`ps-`/`pe-`/`ms-`/`me-`/`start-`/`end-`/`text-start`) rather than `left`/`right`, and set `dir` on Radix roots (`useAppDir`, as in `select.tsx` and `dropdown-menu.tsx`) because portalled content does not inherit it. Whenever you add or change an element, check it in the Farsi (RTL) panel as well as English.
 
 ## graphify
 

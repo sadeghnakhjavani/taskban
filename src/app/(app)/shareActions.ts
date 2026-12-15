@@ -106,23 +106,26 @@ export async function createMindmap(title: string): Promise<Result> {
 
 /**
  * Saves a mind map the user may edit. `version` is the one they started from: if someone else saved
- * meanwhile, nothing is overwritten.
+ * meanwhile, nothing is overwritten. `preview` is a small SVG for the list: a string replaces the
+ * stored cover, `undefined` (the editor could not render one) leaves it untouched.
  */
 export async function saveMindmap(
   id: number,
   version: number,
   doc: MindMapDoc,
+  preview?: string,
 ): Promise<Result & { version?: number }> {
   const user = await getCurrentUser()
   const { t } = await getI18n()
   if (!user || !Number.isInteger(id) || !Number.isInteger(version) || !doc?.root?.data)
     return { error: 'Unauthorized' }
   const payload = await getPayload({ config: configPromise })
+  const svg = typeof preview === 'string' && preview.length < 400_000 && preview.startsWith('<svg') ? preview : undefined
   try {
     const saved = await payload.update({
       collection: 'mindmaps',
       id,
-      data: { data: { layout: doc.layout, root: doc.root, theme: doc.theme }, version },
+      data: { data: { layout: doc.layout, root: doc.root, theme: doc.theme }, version, ...(svg !== undefined ? { preview: svg } : {}) },
       overrideAccess: false,
       user,
     })

@@ -385,8 +385,8 @@ export const MonthView: React.FC<{
   }
 
   return (
-    <div className={cn('flex flex-col gap-3', flat && 'flex-1')}>
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={cn('flex flex-col gap-3 max-sm:gap-6', flat && 'flex-1')}>
+      <div className="flex flex-wrap items-center gap-2 max-sm:gap-y-6">
         {lead}
         <div className="flex items-center gap-2 max-sm:order-first max-sm:w-full">
           <button
@@ -418,7 +418,7 @@ export const MonthView: React.FC<{
         </div>
         <Button
           data-shortcut="today"
-          className="h-9 rounded-xl"
+          className="h-9 rounded-xl max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
           onClick={() => {
             setMonth(ymd(today, locale))
             setSelected(today)
@@ -428,9 +428,8 @@ export const MonthView: React.FC<{
         >
           {t('gantt.today')}
         </Button>
-        <span className="grow sm:hidden" />
         {controls}
-        <span className="grow" />
+        <span className="grow max-sm:hidden" />
         {toolbar}
       </div>
       <div

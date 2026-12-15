@@ -23,18 +23,24 @@ export const FilterBar: React.FC<{
   active: boolean
   children: React.ReactNode
   count: string
+  /** Phones: the filter button and `actions` take the first row, the search the one below. */
+  searchLast?: boolean
+  /** With `searchLast`: the filter button sits after the first action (give later actions `max-sm:order-3`). */
+  filterLast?: boolean
+  /** False when `children` is already short enough to always show (no fold button, never hidden on phones). */
+  fold?: boolean
   onClear: () => void
   onSearch: (value: string) => void // eslint-disable-line no-unused-vars
   search: string
   value: string
-}> = ({ actions, active, children, count, onClear, onSearch, search, value }) => {
+}> = ({ actions, active, children, count, fold = true, filterLast, onClear, onSearch, search, searchLast, value }) => {
   const { t } = useI18n()
   // Phones: the filter pills fold behind one button; a dot on it says a filter is on.
   const [open, setOpen] = useState(false)
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-56 flex-1 max-sm:min-w-0">
+    <div className="flex flex-col gap-2.5 max-sm:gap-1">
+      <div className={cn('flex flex-wrap items-center gap-2', searchLast && 'max-sm:gap-y-6')}>
+        <div className={cn('relative min-w-56 flex-1 max-sm:min-w-0', searchLast && cn('max-sm:basis-full', filterLast ? 'max-sm:order-4' : 'max-sm:order-last'))}>
           <Search
             aria-hidden
             className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -48,25 +54,18 @@ export const FilterBar: React.FC<{
             value={value}
           />
         </div>
-        <button
-          aria-expanded={open}
-          aria-label={t('ptasks.filters')}
-          className={cn(
-            'relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl border bg-card sm:hidden',
-            (open || active) && 'border-primary/40 bg-primary/10 text-primary',
-          )}
-          onClick={() => setOpen((v) => !v)}
-          type="button"
-        >
-          <SlidersHorizontal aria-hidden className="size-4" />
-          {active && (
-            <span aria-hidden className="absolute end-1.5 top-1.5 size-2 rounded-full bg-primary" />
-          )}
-        </button>
+        {fold && (
+          <FilterToggle
+            active={active}
+            className={searchLast ? cn('max-sm:size-9', filterLast ? 'max-sm:order-2' : 'max-sm:order-first') : undefined}
+            onClick={() => setOpen((v) => !v)}
+            open={open}
+          />
+        )}
         {actions}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className={cn('contents', !open && 'max-sm:hidden')}>
+        <div className={cn('contents', fold && !open && 'max-sm:hidden')}>
           {children}
           {active && (
             <button
@@ -83,11 +82,43 @@ export const FilterBar: React.FC<{
             </button>
           )}
         </div>
-        <p aria-live="polite" className="ms-auto px-1 text-xs text-muted-foreground">
-          {count}
-        </p>
+        {/* Omitted (not just empty) when count="": an empty auto-margin item would still
+            soak up the row's slack space, leaving nothing for a flex-1 sibling to grow into. */}
+        {count && (
+          <p aria-live="polite" className="ms-auto px-1 text-xs text-muted-foreground">
+            {count}
+          </p>
+        )}
       </div>
     </div>
+  )
+}
+
+/** The phone button that folds the filter pills open; a dot says a filter is on. */
+export const FilterToggle: React.FC<{
+  active: boolean
+  className?: string
+  onClick: () => void
+  open: boolean
+}> = ({ active, className, onClick, open }) => {
+  const { t } = useI18n()
+  return (
+    <button
+      aria-expanded={open}
+      aria-label={t('ptasks.filters')}
+      className={cn(
+        'relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl border bg-card sm:hidden',
+        (open || active) && 'border-primary/40 bg-primary/10 text-primary',
+        className,
+      )}
+      onClick={onClick}
+      type="button"
+    >
+      <SlidersHorizontal aria-hidden className="size-4" />
+      {active && (
+        <span aria-hidden className="absolute end-1.5 top-1.5 size-2 rounded-full bg-primary" />
+      )}
+    </button>
   )
 }
 

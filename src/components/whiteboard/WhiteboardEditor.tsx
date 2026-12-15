@@ -76,8 +76,10 @@ export const WhiteboardEditor: React.FC<{
   initialElements: SceneElement[]
   /** What the server decided on page load; the live ticket may narrow it later. */
   initialRole: 'edit' | 'view'
+  /** Controls for the phone ⋮ menu. */
+  more?: React.ReactNode
   onPresence?: (p: EditorPresence) => void // eslint-disable-line no-unused-vars
-}> = ({ bar, board, initialColor = 'default', initialElements, initialRole, onPresence }) => {
+}> = ({ bar, board, initialColor = 'default', initialElements, initialRole, more, onPresence }) => {
   const { locale, t } = useI18n()
   const { theme } = useTheme()
   const api = useRef<ExcalidrawImperativeAPI | null>(null)
@@ -163,11 +165,14 @@ export const WhiteboardEditor: React.FC<{
     setSaving('saving')
     const elements = api.current.getSceneElementsIncludingDeleted()
     const run = (async () => {
-      let preview: null | string = null
+      // null clears the stored cover (the board is now empty); undefined leaves it as is (the
+      // export failed, which says nothing about what the board actually holds).
+      let preview: null | string | undefined
       try {
         const { exportToSvg } = await loadExcalidraw()
         const live = elements.filter((e) => !e.isDeleted)
-        if (live.length) {
+        if (!live.length) preview = null
+        else {
           const svg = await exportToSvg({
             appState: { exportBackground: false, exportWithDarkMode: false },
             elements: live,
@@ -177,7 +182,7 @@ export const WhiteboardEditor: React.FC<{
           preview = svg.outerHTML
         }
       } catch {
-        // The preview is optional.
+        // Unknown: keep whatever cover was already stored.
       }
       const result = await saveScene(boardId, elements, preview).catch(() => ({ error: t('common.error') }))
       if (result.error) {
@@ -404,7 +409,7 @@ export const WhiteboardEditor: React.FC<{
       {bar && (
         <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center px-2">
           <div
-            className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-xl border bg-popover p-1 text-popover-foreground shadow-md"
+            className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-xl border max-sm:w-full max-sm:flex-nowrap max-sm:justify-between bg-popover p-1 text-popover-foreground shadow-md"
             ref={pill}
           >
             {bar}
@@ -412,6 +417,7 @@ export const WhiteboardEditor: React.FC<{
               api={api}
               canEdit={canEdit}
               color={color}
+              more={more}
               onClear={clearBoard}
               onColor={(next) => void pickColor(next)}
               onExport={exportImage}

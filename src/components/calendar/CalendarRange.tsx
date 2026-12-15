@@ -84,7 +84,7 @@ export const RangeMenu: React.FC<{
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
-            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full border bg-card ps-4 pe-3 text-sm font-medium transition-colors hover:bg-muted data-[state=open]:bg-muted max-sm:ps-3 max-sm:pe-2"
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full border bg-card ps-4 pe-3 text-sm font-medium transition-colors hover:bg-muted data-[state=open]:bg-muted max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none max-sm:justify-between max-sm:ps-3 max-sm:pe-2"
             type="button"
           >
             {t(`calendar.range.${value}`)}
@@ -138,7 +138,7 @@ export const ModeToggle: React.FC<{ onChange: (mode: CalMode) => void; value: Ca
 }) => {
   const { t } = useI18n()
   return (
-    <div className="flex h-9 overflow-hidden rounded-full border bg-card" role="group">
+    <div className="flex h-9 overflow-hidden rounded-full border bg-card max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none" role="group">
       {(['calendar', 'tasks'] as const).map((mode, i) => {
         const Icon = mode === 'calendar' ? CalendarDays : CircleCheck
         return (
@@ -146,7 +146,7 @@ export const ModeToggle: React.FC<{ onChange: (mode: CalMode) => void; value: Ca
             aria-label={t(`calendar.mode.${mode}`)}
             aria-pressed={value === mode}
             className={cn(
-              'grid w-12 cursor-pointer place-items-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-sm:w-10',
+              'grid w-12 cursor-pointer place-items-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-sm:w-auto max-sm:flex-1',
               i > 0 && 'border-s',
               value === mode && 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary',
             )}
@@ -728,8 +728,8 @@ export const RangeView: React.FC<{
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-1 flex-col gap-3 max-sm:gap-6">
+      <div className="flex flex-wrap items-center gap-2 max-sm:gap-y-6">
         {lead}
         <div className="flex items-center gap-2 max-sm:order-first max-sm:w-full">
           <button
@@ -766,7 +766,7 @@ export const RangeView: React.FC<{
           </button>
         </div>
         <Button
-          className="h-9 rounded-xl"
+          className="h-9 rounded-xl max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
           data-shortcut="today"
           onClick={() => onAnchor(today)}
           type="button"
@@ -774,7 +774,6 @@ export const RangeView: React.FC<{
         >
           {t('gantt.today')}
         </Button>
-        <span className="grow sm:hidden" />
         {controls}
         <span className="grow max-sm:hidden" />
         {toolbar}

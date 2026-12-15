@@ -108,7 +108,8 @@ export async function deleteWhiteboard(id: number): Promise<Result> {
 /**
  * Saves an editor's elements, merged element by element into the stored scene (see
  * `mergeElements`), so two editors saving at once never lose each other's work. `preview` is a
- * small SVG for the list.
+ * small SVG for the list: `null` clears it (the board is empty), a string replaces it, and
+ * `undefined` (export failed) leaves the stored one untouched — never both at once.
  */
 export async function saveScene(id: number, elements: unknown, preview?: null | string): Promise<Result> {
   const user = await getCurrentUser()
@@ -120,10 +121,11 @@ export async function saveScene(id: number, elements: unknown, preview?: null | 
   if (!a?.canEdit) return { error: t('workspace.notAllowed') }
   const merged = mergeElements(sceneOf(a.doc.scene).elements, incoming)
   if (JSON.stringify(merged).length > MAX_SCENE_BYTES) return { error: t('whiteboard.tooBig') }
-  const svg = typeof preview === 'string' && preview.length < 400_000 && preview.startsWith('<svg') ? preview : undefined
+  const svg =
+    preview === null ? null : typeof preview === 'string' && preview.length < 400_000 && preview.startsWith('<svg') ? preview : undefined
   await payload.update({
     collection: 'whiteboards',
-    data: { scene: { elements: merged }, ...(svg ? { preview: svg } : {}) },
+    data: { scene: { elements: merged }, ...(svg !== undefined ? { preview: svg } : {}) },
     depth: 0,
     id,
     overrideAccess: false,

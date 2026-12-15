@@ -112,7 +112,7 @@ export const NoteCard: React.FC<{
         </button>
       )}
       <ImageGrid images={note.images} rounded />
-      <DrawingPreview drawing={note.drawing} maxHeight={420} />
+      <DrawingPreview drawing={note.drawing} square />
       <div className={cn('flex flex-col gap-3 px-4 pt-3 pb-2', !note.images.length && !note.drawing && 'min-h-[3.5rem]')}>
         {note.title && (
           <h3 className="pe-6 text-base leading-6 font-medium break-words" dir="auto">

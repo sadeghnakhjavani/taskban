@@ -71,7 +71,9 @@ export const DrawingPreview: React.FC<{
   maxHeight?: number
   onOpen?: () => void
   onRemove?: () => void
-}> = ({ drawing, maxHeight, onOpen, onRemove }) => {
+  /** Cards: at most 1:1; a longer page shows its top part and the rest is cropped. */
+  square?: boolean
+}> = ({ drawing, maxHeight, onOpen, onRemove, square }) => {
   const { t } = useI18n()
   const shapes = useMemo(
     () => (drawing ? { box: strokesBounds(drawing.strokes), paths: drawing.strokes.map((s) => ({ d: strokePath(s), s })) } : null),
@@ -79,6 +81,7 @@ export const DrawingPreview: React.FC<{
   )
   if (!shapes?.box) return null
   const { box, paths } = shapes
+  const cropped = Boolean(square) && box.height > box.width
   return (
     <div
       className={cn('group/draw relative overflow-hidden border-b border-current/10', onOpen && 'cursor-pointer')}
@@ -89,10 +92,16 @@ export const DrawingPreview: React.FC<{
           onOpen()
         })
       }
-      style={maxHeight ? { maxHeight } : undefined}
+      style={cropped ? { aspectRatio: '1 / 1' } : maxHeight ? { maxHeight } : undefined}
       title={onOpen ? t('keep.editDrawing') : undefined}
     >
-      <svg aria-label={t('draw.title')} className="block w-full" role="img" viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}>
+      <svg
+        aria-label={t('draw.title')}
+        className={cn('block w-full', cropped && 'h-full')}
+        preserveAspectRatio={cropped ? 'xMidYMin slice' : undefined}
+        role="img"
+        viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
+      >
         {/* The paper's ruled lines / grid, as on the handwriting page. */}
         {drawing!.paper !== 'plain' && (
           <g opacity={0.14} stroke="currentColor" strokeWidth={1} vectorEffect="non-scaling-stroke">

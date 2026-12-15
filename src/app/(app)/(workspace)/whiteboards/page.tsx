@@ -103,13 +103,12 @@ export default async function WhiteboardsPage({
     <>
       <WhiteboardsTable
         colleagues={colleagues}
-        create={
-          <NewWhiteboard projects={workspace.projects.map((p) => ({ id: p.id, name: p.name }))} />
-        }
         rows={rows}
         trash={trash}
         trashCount={trashed.totalDocs}
       />
+      {/* No visible button: the global quick-create FAB (`/whiteboards?new=1`) opens this. */}
+      <NewWhiteboard projects={workspace.projects.map((p) => ({ id: p.id, name: p.name }))} />
     </>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { Link2, Loader2, Pencil, Plus } from 'lucide-react'
+import { Link2, Loader2, Pencil } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useState, useTransition } from 'react'
 import { toast } from 'sonner'
@@ -17,16 +17,28 @@ import { WhiteboardLinkDialog } from '@/components/whiteboard/WhiteboardLinkDial
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-/** "New whiteboard": a title and, optionally, one of the user's projects; opens the new board. */
-export const NewWhiteboard: React.FC<{ projects: Array<{ id: number; name: string }> }> = ({
-  projects,
-}) => {
+/**
+ * A title and, optionally, one of the user's projects; opens the new board. No visible button of
+ * its own: the global quick-create FAB (`?new=1`) and the `N` shortcut are what open it.
+ */
+export const NewWhiteboard: React.FC<{
+  projects: Array<{ id: number; name: string }>
+}> = ({ projects }) => {
   const { dir, t } = useI18n()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [project, setProject] = useState('')
   const [pending, start] = useTransition()
+
+  // `/whiteboards?new=1` (the global quick-create FAB) opens this dialog at once.
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('new') !== '1') return
+    url.searchParams.delete('new')
+    window.history.replaceState(window.history.state, '', url)
+    setOpen(true)
+  }, [])
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -40,15 +52,7 @@ export const NewWhiteboard: React.FC<{ projects: Array<{ id: number; name: strin
 
   return (
     <>
-      <Button
-        className="h-11 rounded-xl"
-        data-shortcut="new"
-        onClick={() => setOpen(true)}
-        type="button"
-      >
-        <Plus aria-hidden className="size-4" />
-        {t('whiteboard.new')}
-      </Button>
+      <button className="hidden" data-shortcut="new" onClick={() => setOpen(true)} tabIndex={-1} type="button" />
       <Dialog onOpenChange={setOpen} open={open}>
         <DialogContent dir={dir}>
           <DialogHeader>

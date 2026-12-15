@@ -7,16 +7,29 @@ import { cn } from '@/utilities/cn'
 export const PageHeader: React.FC<{
   actions?: React.ReactNode
   back?: { href: string; label: string }
+  className?: string
+  /** Phones: only the actions show, on one full-width row. */
+  compactOnPhone?: boolean
   subtitle?: string
   title: string
 }> = ({
   actions,
   back,
+  className,
+  compactOnPhone,
   subtitle,
   title,
 }) => (
-  <header className="tb-rise mb-8 flex flex-wrap items-end justify-between gap-4">
-    <div>
+  <header
+    className={cn(
+      'tb-rise mb-8 flex flex-wrap items-end justify-between gap-4',
+      // With no actions, the header is empty on phones (title/subtitle hidden too): drop its
+      // margin so the next element sits right on the page's own top padding (pt-6).
+      compactOnPhone && !actions && 'max-sm:mb-0',
+      className,
+    )}
+  >
+    <div className={cn(compactOnPhone && 'max-sm:hidden')}>
       {back && (
         <Link className="mb-1 flex min-h-8 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary" href={back.href}>
           <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />

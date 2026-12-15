@@ -96,7 +96,7 @@ export default async function MindmapsPage({
   return (
     <>
       <MindmapsTable colleagues={colleagues} rows={rows} trash={trash} trashCount={trashed.totalDocs} />
-      {/* No visible button: the global quick-create FAB (`/mindmaps?new=1`) opens this. */}
+      {/* No visible button: the `N` shortcut and `/mindmaps?new=1` open this. */}
       <NewMindmap />
     </>
   )

@@ -186,7 +186,7 @@ export const ReminderDialog: React.FC<{
   return (
     <Dialog onOpenChange={(open) => !open && !pending && onClose()} open>
       <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
-        <form className="flex flex-col max-sm:h-dvh sm:max-h-[92dvh]" noValidate onSubmit={submit}>
+        <form className="flex max-h-[92dvh] flex-col max-sm:max-h-[calc(92dvh-1.25rem-var(--kb,0px))]" noValidate onSubmit={submit}>
           <DialogTitle className="sr-only">
             {t(reminder ? 'calendar.reminder.title' : 'calendar.reminder.new')}
           </DialogTitle>

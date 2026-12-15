@@ -15,14 +15,16 @@ export type CreateKind = 'meeting' | 'reminder' | 'task'
 /** What to make on a day, and in which project: three big buttons under a project picker. */
 export const CalendarCreate: React.FC<{
   day: Date
+  /** Chosen at first, instead of the first project. */
+  initialProjectId?: number
   /** Already chosen (from the quick-create button): only the project is asked. */
   kind?: CreateKind
   onClose: () => void
   onPick: (what: CreateKind, projectId: number) => void
   projects: { id: number; name: string }[]
-}> = ({ day, kind, onClose, onPick, projects }) => {
+}> = ({ day, initialProjectId, kind, onClose, onPick, projects }) => {
   const { dir, locale, t } = useI18n()
-  const [projectId, setProjectId] = useState(projects[0]?.id ?? 0)
+  const [projectId, setProjectId] = useState(initialProjectId ?? projects[0]?.id ?? 0)
   const kinds = [
     [
       'reminder',

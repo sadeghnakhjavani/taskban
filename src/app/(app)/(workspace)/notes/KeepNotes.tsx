@@ -38,7 +38,7 @@ import { uploadMedia } from '@/components/board/mediaUpload'
 import { ShareButton } from '@/components/shell/ShareDialog'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/shell/Page'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, SheetHandle } from '@/components/ui/dialog'
 import { FilterBar, filterPillOn, useFilterFold } from '@/components/ui/filter-bar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { MessageKey } from '@/lib/i18n/messages'
@@ -60,6 +60,13 @@ type View = { kind: 'archive' | 'notes' | 'reminders' | 'trash' } | { id: number
 type Snap = Pick<NoteDTO, 'content' | 'isList' | 'items' | 'title'>
 
 const TRASH_DAYS = 7
+/** A note's window and the shade behind it; on phones, a bottom sheet. */
+const NOTE_BACKDROP =
+  'fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-[8vh] pb-8 max-sm:items-end max-sm:overflow-hidden max-sm:p-0 max-sm:pb-[var(--kb,0px)] dark:bg-black/60'
+const NOTE_WINDOW =
+  'relative animate-in fade-in-0 sm:zoom-in-95 flex max-h-[84vh] w-full max-w-[600px] flex-col rounded-lg border shadow-[0_4px_16px_rgba(0,0,0,.4)] duration-150 max-sm:max-h-[calc(92dvh-var(--kb,0px))] max-sm:max-w-none max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:pt-5 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:duration-300 max-sm:slide-in-from-bottom'
+/** A note made by the "+" menu while the notes page is open: the page adds it to its list. */
+const NOTE_CREATED_EVENT = 'taskban:note-created'
 const COL = 240
 const GAP = 16
 
@@ -162,6 +169,22 @@ const toggledList = (n: NoteDTO): Partial<NoteDTO> =>
           .map((text) => ({ done: false, id: newItemId(), text })),
       }
 
+/** Uploads pictures for a note; the ones that fail are reported and left out. */
+const uploadImages = async (files: File[], t: ReturnType<typeof useI18n>['t']) => {
+  const added: NoteImage[] = []
+  const toastId = toast.loading(t('keep.uploading'))
+  for (const file of files) {
+    try {
+      const { attachment } = await uploadMedia(file, file.name || 'image', (name) => t('keep.uploadFailed', { name }))
+      if (attachment.url) added.push({ height: null, id: attachment.id, url: attachment.url, width: null })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('common.error'))
+    }
+  }
+  toast.dismiss(toastId)
+  return added
+}
+
 export const KeepNotes: React.FC<{
   canCreate: boolean
   initialLabels: NoteLabelDTO[]
@@ -183,6 +206,15 @@ export const KeepNotes: React.FC<{
   const [dragId, setDragId] = useState<null | number>(null)
   const notesRef = useRef(notes)
   notesRef.current = notes
+
+  useEffect(() => {
+    const onNew = (e: Event) => {
+      const note = (e as CustomEvent<NoteDTO>).detail
+      setNotes((list) => [note, ...list.filter((n) => n.id !== note.id)])
+    }
+    window.addEventListener(NOTE_CREATED_EVENT, onNew)
+    return () => window.removeEventListener(NOTE_CREATED_EVENT, onNew)
+  }, [])
 
   // View and layout survive reloads (URL and this browser).
   useEffect(() => {
@@ -301,17 +333,7 @@ export const KeepNotes: React.FC<{
     toast(t('keep.copied'))
   }
   const addImages = async (id: number, files: File[]) => {
-    const added: NoteImage[] = []
-    const toastId = toast.loading(t('keep.uploading'))
-    for (const file of files) {
-      try {
-        const { attachment } = await uploadMedia(file, file.name || 'image', (name) => t('keep.uploadFailed', { name }))
-        if (attachment.url) added.push({ height: null, id: attachment.id, url: attachment.url, width: null })
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : t('common.error'))
-      }
-    }
-    toast.dismiss(toastId)
+    const added = await uploadImages(files, t)
     if (!added.length) return []
     if (id) change(id, { images: [...(get(id)?.images ?? []), ...added] }, true)
     return added
@@ -904,7 +926,7 @@ const Editor: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-[8vh] pb-8 dark:bg-black/60"
+      className={NOTE_BACKDROP}
       dir={dir}
       // An open picker or menu closes first; the note stays.
       onMouseDown={(e) =>
@@ -913,10 +935,11 @@ const Editor: React.FC<{
     >
       <div
         aria-modal
-        className="keep-note animate-in fade-in-0 zoom-in-95 flex max-h-[84vh] w-full max-w-[600px] flex-col rounded-lg border shadow-[0_4px_16px_rgba(0,0,0,.4)] duration-150"
+        className={cn('keep-note', NOTE_WINDOW)}
         role="dialog"
         style={noteStyle(note.color)}
       >
+        <SheetHandle onDismiss={onClose} />
         <div className="min-h-0 flex-1 overflow-y-auto">
           <NoteBody labels={labels} me={me} note={note} onDraw={openPad} onHideLink={onHideLink} onPatch={patch} people={colleagues} />
           {note.trashedAt ? (
@@ -1035,9 +1058,11 @@ const Composer: React.FC<{
   onCreateLabel: (name: string) => Promise<NoteLabelDTO | null> // eslint-disable-line no-unused-vars
   onCreated: (n: NoteDTO) => void // eslint-disable-line no-unused-vars
   onAsked: () => void // eslint-disable-line no-unused-vars
+  /** The "+" menu: starts a note of this type at once, in a window over any page. */
+  quick?: { onDone: () => void; type: QuickNoteType }
   onImages: (files: File[]) => Promise<NoteImage[] | undefined> // eslint-disable-line no-unused-vars
-}> = ({ ask, canCreate, colleagues, defaults, labels, me, onAsked, onCreateLabel, onCreated, onImages }) => {
-  const { t } = useI18n()
+}> = ({ ask, canCreate, colleagues, defaults, labels, me, onAsked, onCreateLabel, onCreated, onImages, quick }) => {
+  const { dir, t } = useI18n()
   const [draft, setDraft] = useState<NoteDTO | null>(null)
   const [focus, setFocus] = useState<'body' | 'list' | 'title'>('title')
   /** The handwriting paper is open: over the composer, or before there is a draft. */
@@ -1063,18 +1088,33 @@ const Composer: React.FC<{
     if (canCreate) start(false)
   }, [ask]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // `/notes?new=<type>` (the global quick-create FAB) starts a note of that type at once.
+  const quickRef = useRef(quick)
+  quickRef.current = quick
+  const started = useRef(false)
+  // `/notes?new=<type>` starts a note of that type at once.
   // `new=1` is kept for old links/bookmarks and means a plain text note.
   useEffect(() => {
+    if (started.current) return
     const url = new URL(window.location.href)
-    const type = url.searchParams.get('new')
+    const type = quick?.type ?? url.searchParams.get('new')
     if (!canCreate || !type) return
-    url.searchParams.delete('new')
-    window.history.replaceState(window.history.state, '', url)
+    started.current = true
+    if (!quick) {
+      url.searchParams.delete('new')
+      window.history.replaceState(window.history.state, '', url)
+    }
     if (type === 'image') file.current?.click()
     else if (type === 'draw') setDrawing(true)
     else start(type === 'list')
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Leaving the picture chooser without one ends a quick note.
+  useEffect(() => {
+    const input = file.current
+    const onCancel = () => quickRef.current?.onDone()
+    input?.addEventListener('cancel', onCancel)
+    return () => input?.removeEventListener('cancel', onCancel)
+  }, [draft])
 
   const close = useCallback(
     async (extra: Partial<NoteDTO> = {}) => {
@@ -1082,6 +1122,7 @@ const Composer: React.FC<{
       if (!d || saving.current) return
       const note = { ...d, ...extra, items: d.items.filter((i) => i.text.trim()) }
       setDraft(null)
+      quickRef.current?.onDone()
       if (isEmpty(note)) return
       saving.current = true
       const res = await createNote({ ...toPatch(note), trashed: false })
@@ -1125,6 +1166,7 @@ const Composer: React.FC<{
         setDrawing(false)
         if (draftRef.current) patch(r)
         else if (r.drawing) start(false, r)
+        else quick?.onDone()
       }}
     />
   )
@@ -1139,7 +1181,7 @@ const Composer: React.FC<{
     return (
       <>
         <div className="hidden">
-          <button data-shortcut="new" onClick={() => start(false)} tabIndex={-1} type="button" />
+          <button data-shortcut={quick ? undefined : 'new'} onClick={() => start(false)} tabIndex={-1} type="button" />
           <button data-shortcut="new-list" onClick={() => start(true)} tabIndex={-1} type="button" />
           <button data-shortcut="new-image" onClick={() => file.current?.click()} tabIndex={-1} type="button" />
           <button data-shortcut="new-draw" onClick={() => setDrawing(true)} tabIndex={-1} type="button" />
@@ -1163,13 +1205,24 @@ const Composer: React.FC<{
       </>
     )
 
-  return (
+  const form = (
     <div
-      className="keep-note mx-auto w-full max-w-[600px] rounded-lg border shadow-[0_1px_2px_0_rgba(60,64,67,.3),0_2px_6px_2px_rgba(60,64,67,.15)] dark:shadow-[0_1px_2px_0_rgba(0,0,0,.6),0_2px_6px_2px_rgba(0,0,0,.3)]"
+      aria-label={quick ? t('quick.note') : undefined}
+      aria-modal={quick ? true : undefined}
+      className={cn(
+        'keep-note mx-auto w-full max-w-[600px] rounded-lg border',
+        quick
+          ? NOTE_WINDOW
+          : 'shadow-[0_1px_2px_0_rgba(60,64,67,.3),0_2px_6px_2px_rgba(60,64,67,.15)] dark:shadow-[0_1px_2px_0_rgba(0,0,0,.6),0_2px_6px_2px_rgba(0,0,0,.3)]',
+      )}
       ref={box}
+      role={quick ? 'dialog' : undefined}
       style={noteStyle(draft.color)}
     >
-      <NoteBody autoFocus={draft.drawing ? undefined : focus} labels={labels} me={me} note={draft} onDraw={() => setDrawing(true)} onPatch={patch} people={colleagues} />
+      {quick && <SheetHandle onDismiss={() => void close()} />}
+      <div className={cn(quick && 'min-h-0 flex-1 overflow-y-auto')}>
+        <NoteBody autoFocus={draft.drawing ? undefined : focus} labels={labels} me={me} note={draft} onDraw={() => setDrawing(true)} onPatch={patch} people={colleagues} />
+      </div>
       <div className="px-2.5 py-1.5">
         <NoteToolbar
           canRedo={history.canRedo}
@@ -1195,8 +1248,64 @@ const Composer: React.FC<{
           onUndo={history.undo}
         />
       </div>
+      {!quick && pad}
+    </div>
+  )
+  if (!quick) return form
+  return (
+    <div className={NOTE_BACKDROP} dir={dir}>
+      {form}
       {pad}
     </div>
+  )
+}
+
+export type QuickNoteType = 'draw' | 'image' | 'list' | 'text'
+
+/** A new note in a window over any page (the "+" menu), saved when it closes. */
+export const QuickNote: React.FC<{
+  canCreate: boolean
+  colleagues: Colleague[]
+  initialLabels: NoteLabelDTO[]
+  me: Colleague
+  onCreated: () => void
+  onDone: () => void
+  type: QuickNoteType
+}> = ({ canCreate, colleagues, initialLabels, me, onCreated, onDone, type }) => {
+  const { t } = useI18n()
+  const [labels, setLabels] = useState(initialLabels)
+  useEffect(() => {
+    if (canCreate) return
+    toast.error(t('plan.limitNote'))
+    onDone()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!canCreate) return null
+  return (
+    <Composer
+      ask={false}
+      canCreate
+      colleagues={colleagues}
+      defaults={{}}
+      labels={labels}
+      me={me}
+      onAsked={() => undefined}
+      onCreated={(note) => {
+        toast.success(t('note.created'))
+        window.dispatchEvent(new CustomEvent(NOTE_CREATED_EVENT, { detail: note }))
+        onCreated()
+      }}
+      onCreateLabel={async (name) => {
+        const res = await createNoteLabel(name)
+        if (res.error || !res.data) {
+          toast.error(res.error ?? t('common.error'))
+          return null
+        }
+        setLabels((list) => [...list, res.data!].sort((a, b) => a.name.localeCompare(b.name)))
+        return res.data
+      }}
+      onImages={(files) => uploadImages(files, t)}
+      quick={{ onDone, type }}
+    />
   )
 }
 

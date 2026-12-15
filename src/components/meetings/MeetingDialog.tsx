@@ -90,6 +90,8 @@ export const MeetingDialog: React.FC<{
   onDeleted?: () => void
   people: Person[]
   projects: MeetingProject[]
+  /** A new meeting leaves the user on this page (with a link to its own) instead of opening it. */
+  stay?: boolean
   workspaceId: number
   /** Offers moving the meeting between these (for those who may delete it) and links its page. */
   workspaces?: MeetingWorkspace[]
@@ -100,6 +102,7 @@ export const MeetingDialog: React.FC<{
   meeting,
   onClose,
   onDeleted,
+  stay,
   workspaceId,
   workspaces,
   ...own
@@ -224,8 +227,18 @@ export const MeetingDialog: React.FC<{
         else if (series?.active && scope === 'all')
           check(await updateMeetingSeries(series.id, { fromMeetingId: id }))
       }
-      toast.success(t('meetings.saved'))
-      if (!meeting && doc) router.push(`/meetings/${doc.id}`)
+      toast.success(
+        t('meetings.saved'),
+        stay && doc
+          ? {
+              action: {
+                label: t('meetings.openPage'),
+                onClick: () => router.push(`/meetings/${doc.id}`),
+              },
+            }
+          : undefined,
+      )
+      if (!meeting && doc && !stay) router.push(`/meetings/${doc.id}`)
       else router.refresh()
       onClose()
     } catch (err) {
@@ -254,7 +267,7 @@ export const MeetingDialog: React.FC<{
   return (
     <Dialog onOpenChange={(open) => !open && !pending && onClose()} open>
       <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
-        <form className="flex flex-col max-sm:h-dvh sm:max-h-[92dvh]" noValidate onSubmit={submit}>
+        <form className="flex max-h-[92dvh] flex-col max-sm:max-h-[calc(92dvh-1.25rem-var(--kb,0px))]" noValidate onSubmit={submit}>
           <DialogTitle className="sr-only">
             {t(meeting ? 'meetings.edit' : 'meetings.new')}
           </DialogTitle>

@@ -20,25 +20,31 @@ import { cn } from '@/utilities/cn'
 
 /**
  * A title and, optionally, one of the user's projects; opens the new board. No visible button of
- * its own: the global quick-create FAB (`?new=1`) and the `N` shortcut are what open it.
+ * its own: the "+" menu (`onClose`), `?new=1` links and the `N` shortcut are what open it.
  */
 export const NewWhiteboard: React.FC<{
+  /** Given by the "+" menu: the form is open from the start, over any page. */
+  onClose?: () => void
   projects: Array<{ id: number; name: string }>
-}> = ({ projects }) => {
+}> = ({ onClose, projects }) => {
   const { dir, t } = useI18n()
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpenState] = useState(Boolean(onClose))
+  const setOpen = (next: boolean) => {
+    setOpenState(next)
+    if (!next) onClose?.()
+  }
   const [title, setTitle] = useState('')
   const [project, setProject] = useState('')
   const [pending, start] = useTransition()
 
-  // `/whiteboards?new=1` (the global quick-create FAB) opens this dialog at once.
+  // `/whiteboards?new=1` opens this dialog at once.
   useEffect(() => {
     const url = new URL(window.location.href)
     if (url.searchParams.get('new') !== '1') return
     url.searchParams.delete('new')
     window.history.replaceState(window.history.state, '', url)
-    setOpen(true)
+    setOpenState(true)
   }, [])
 
   const submit = (event: React.FormEvent) => {
@@ -53,7 +59,9 @@ export const NewWhiteboard: React.FC<{
 
   return (
     <>
-      <button className="hidden" data-shortcut="new" onClick={() => setOpen(true)} tabIndex={-1} type="button" />
+      {!onClose && (
+        <button className="hidden" data-shortcut="new" onClick={() => setOpen(true)} tabIndex={-1} type="button" />
+      )}
       <Dialog onOpenChange={setOpen} open={open}>
         <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
           <form className={CREATE_FORM} onSubmit={submit}>

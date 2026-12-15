@@ -112,7 +112,7 @@ export default async function WhiteboardsPage({
         trash={trash}
         trashCount={trashed.totalDocs}
       />
-      {/* No visible button: the global quick-create FAB (`/whiteboards?new=1`) opens this. */}
+      {/* No visible button: the `N` shortcut and `/whiteboards?new=1` open this. */}
       <NewWhiteboard projects={workspace.projects.map((p) => ({ id: p.id, name: p.name }))} />
     </>
   )

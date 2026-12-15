@@ -14,23 +14,30 @@ import { Label } from '@/components/ui/label'
 import { useI18n } from '@/providers/I18n'
 
 /**
- * A title; opens the new mind map. No visible button of its own: the global quick-create FAB
- * (`?new=1`) and the `N` shortcut are what open it.
+ * A title; opens the new mind map. No visible button of its own: the "+" menu
+ * (`onClose`), `?new=1` links and the `N` shortcut are what open it.
  */
-export const NewMindmap: React.FC = () => {
+export const NewMindmap: React.FC<{
+  /** Given by the "+" menu: the form is open from the start, over any page. */
+  onClose?: () => void
+}> = ({ onClose }) => {
   const { dir, t } = useI18n()
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpenState] = useState(Boolean(onClose))
+  const setOpen = (next: boolean) => {
+    setOpenState(next)
+    if (!next) onClose?.()
+  }
   const [title, setTitle] = useState('')
   const [pending, start] = useTransition()
 
-  // `/mindmaps?new=1` (the global quick-create FAB) opens this dialog at once.
+  // `/mindmaps?new=1` opens this dialog at once.
   useEffect(() => {
     const url = new URL(window.location.href)
     if (url.searchParams.get('new') !== '1') return
     url.searchParams.delete('new')
     window.history.replaceState(window.history.state, '', url)
-    setOpen(true)
+    setOpenState(true)
   }, [])
 
   const submit = (event: React.FormEvent) => {
@@ -46,7 +53,9 @@ export const NewMindmap: React.FC = () => {
 
   return (
     <>
-      <button className="hidden" data-shortcut="new" onClick={() => setOpen(true)} tabIndex={-1} type="button" />
+      {!onClose && (
+        <button className="hidden" data-shortcut="new" onClick={() => setOpen(true)} tabIndex={-1} type="button" />
+      )}
       <Dialog onOpenChange={setOpen} open={open}>
         <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
           <form className={CREATE_FORM} onSubmit={submit}>

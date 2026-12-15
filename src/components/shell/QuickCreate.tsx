@@ -1,30 +1,41 @@
 'use client'
 
 import { ArrowRight, BellRing, CheckSquare, ImagePlus, Network, NotebookPen, Pencil, PenTool, Plus, Signature, SquareCheckBig, Users, type LucideIcon } from 'lucide-react'
-import { usePathname, useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
+import { usePathname } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 
+import type { QuickCreateContext } from '@/app/(app)/quick-create/route'
 import type { MessageKey } from '@/lib/i18n/messages'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-type Item = { href: string; icon: LucideIcon; label: MessageKey; tone: string }
+/** What the menu makes (draw, image, list and text are kinds of note). */
+export type QuickKind = 'draw' | 'image' | 'list' | 'meeting' | 'mindmap' | 'reminder' | 'task' | 'text' | 'whiteboard'
+
+/** `kind: null` opens the kinds of note. */
+type Item = { icon: LucideIcon; kind: null | QuickKind; label: MessageKey; tone: string }
+
+// The forms are heavy, so they load when the menu first opens, not with every page.
+const loadForm = () => import('./QuickCreateForm').then((m) => m.QuickCreateForm)
+const QuickCreateForm = dynamic(loadForm, { ssr: false })
 
 const ITEMS: Item[] = [
-  { href: '/mindmaps?new=1', icon: Network, label: 'quick.mindmap', tone: 'bg-fuchsia-500 text-white' },
-  { href: '/whiteboards?new=1', icon: PenTool, label: 'quick.whiteboard', tone: 'bg-teal-500 text-white' },
-  { href: '', icon: NotebookPen, label: 'quick.note', tone: 'bg-amber-500 text-white' },
-  { href: '/calendar?new=reminder', icon: BellRing, label: 'quick.reminder', tone: 'bg-rose-500 text-white' },
-  { href: '/calendar?new=meeting', icon: Users, label: 'quick.meeting', tone: 'bg-orange-500 text-white' },
-  { href: '/calendar?new=task', icon: SquareCheckBig, label: 'quick.task', tone: 'bg-primary text-primary-foreground' },
+  { kind: 'mindmap', icon: Network, label: 'quick.mindmap', tone: 'bg-fuchsia-500 text-white' },
+  { kind: 'whiteboard', icon: PenTool, label: 'quick.whiteboard', tone: 'bg-teal-500 text-white' },
+  { kind: null, icon: NotebookPen, label: 'quick.note', tone: 'bg-amber-500 text-white' },
+  { kind: 'reminder', icon: BellRing, label: 'quick.reminder', tone: 'bg-rose-500 text-white' },
+  { kind: 'meeting', icon: Users, label: 'quick.meeting', tone: 'bg-orange-500 text-white' },
+  { kind: 'task', icon: SquareCheckBig, label: 'quick.task', tone: 'bg-primary text-primary-foreground' },
 ]
 
-/** The note item above drills into these instead of navigating straight away, since notes come in several types. */
+/** The note item above drills into these instead of opening a form straight away, since notes come in several types. */
 const NOTE_TYPES: Item[] = [
-  { href: '/notes?new=text', icon: Pencil, label: 'keep.newText', tone: 'bg-amber-500 text-white' },
-  { href: '/notes?new=list', icon: CheckSquare, label: 'keep.newList', tone: 'bg-amber-500 text-white' },
-  { href: '/notes?new=draw', icon: Signature, label: 'keep.newDrawing', tone: 'bg-amber-500 text-white' },
-  { href: '/notes?new=image', icon: ImagePlus, label: 'keep.newWithImage', tone: 'bg-amber-500 text-white' },
+  { kind: 'text', icon: Pencil, label: 'keep.newText', tone: 'bg-amber-500 text-white' },
+  { kind: 'list', icon: CheckSquare, label: 'keep.newList', tone: 'bg-amber-500 text-white' },
+  { kind: 'draw', icon: Signature, label: 'keep.newDrawing', tone: 'bg-amber-500 text-white' },
+  { kind: 'image', icon: ImagePlus, label: 'keep.newWithImage', tone: 'bg-amber-500 text-white' },
 ]
 
 /** Opens the menu from the mobile tab bar's centre button (its own trigger is desktop-only). */
@@ -34,14 +45,34 @@ export const QUICK_CREATE_EVENT = 'taskban:quick-create'
  * A floating "+" in the bottom corner on desktop (the end side: the left in Farsi); on phones the
  * tab bar's centre button opens the same fan-out instead, so only the menu renders here, centred
  * above that bar. It fans out a task, a meeting, a reminder and a note (which drills into its own
- * text/list/drawing/image choice).
+ * text/list/drawing/image choice). Each opens its form over the current page, which stays put.
  */
 export const QuickCreate: React.FC = () => {
   const { t } = useI18n()
-  const router = useRouter()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const [noteMenu, setNoteMenu] = useState(false)
+
+  const [kind, setKind] = useState<null | QuickKind>(null)
+  const [ctx, setCtx] = useState<null | QuickCreateContext>(null)
+
+  // Fetched while the user is choosing, so the form is usually ready when they have.
+  useEffect(() => {
+    if (!open) return
+    void loadForm()
+    setCtx(null)
+    const failed = () => {
+      // A reminder and a mind map need nothing from here: their form stays.
+      setKind((k) => {
+        if (!k || k === 'reminder' || k === 'mindmap') return k
+        toast.error(t('common.error'))
+        return null
+      })
+    }
+    fetch('/quick-create', { credentials: 'include' })
+      .then(async (res) => (res.ok ? setCtx((await res.json()) as QuickCreateContext) : failed()))
+      .catch(failed)
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const closeAll = () => {
     setOpen(false)
@@ -68,6 +99,7 @@ export const QuickCreate: React.FC = () => {
 
   return (
     <>
+      {kind && <QuickCreateForm ctx={ctx} kind={kind} onClose={() => setKind(null)} />}
       {open && <div aria-hidden className="fixed inset-0 z-40 bg-background/50 backdrop-blur-[1px]" onClick={closeAll} />}
       <div className="pointer-events-none fixed inset-x-0 bottom-32 z-50 flex flex-col items-center gap-3 lg:inset-x-auto lg:end-5 lg:bottom-5 lg:items-end">
         <ul aria-hidden={!open} className="flex flex-col items-center gap-3 lg:items-end">
@@ -86,7 +118,7 @@ export const QuickCreate: React.FC = () => {
               </button>
             </li>
           )}
-          {items.map(({ href, icon: Icon, label, tone }, i) => (
+          {items.map(({ icon: Icon, label, kind: itemKind, tone }, i) => (
             <li
               key={label}
               className={cn(
@@ -99,11 +131,9 @@ export const QuickCreate: React.FC = () => {
               <button
                 className="flex h-12 cursor-pointer items-center gap-2.5 rounded-full border bg-card ps-2 pe-5 text-sm font-semibold shadow-lg transition-colors hover:border-primary/40 hover:bg-muted"
                 onClick={() => {
-                  if (!noteMenu && !href) setNoteMenu(true)
-                  else {
-                    closeAll()
-                    router.push(href)
-                  }
+                  if (!itemKind) return setNoteMenu(true)
+                  closeAll()
+                  setKind(itemKind)
                 }}
                 tabIndex={open ? 0 : -1}
                 type="button"

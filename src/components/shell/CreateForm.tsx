@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import React from 'react'
 
 import { Button } from '@/components/ui/button'
+import { DIALOG_FLUSH } from '@/components/ui/dialog'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 import { textDir } from '@/utilities/textDir'
@@ -13,10 +14,10 @@ import { textDir } from '@/utilities/textDir'
  * whiteboard, mind map) so they all look and work alike: a big borderless title on a soft wash,
  * properties as chips under small captions, and a footer with the create button at the end.
  */
-export const CREATE_DIALOG = 'gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-lg'
+export const CREATE_DIALOG = cn('gap-0 overflow-hidden rounded-3xl sm:max-w-lg', DIALOG_FLUSH)
 
-/** The form fills a phone's screen, so the footer (with the create button) sits at its bottom. */
-export const CREATE_FORM = 'flex flex-col max-sm:min-h-dvh'
+/** On phones the form scrolls inside the bottom sheet (92dvh, less the handle's row). */
+export const CREATE_FORM = 'flex flex-col max-sm:max-h-[calc(92dvh-1.25rem-var(--kb,0px))] max-sm:overflow-y-auto'
 
 /** A chip-shaped control, as on the card form. */
 export const CREATE_CHIP =
@@ -37,7 +38,7 @@ export const CreateField: React.FC<{
 /** The title and the properties under it, on the form's soft wash. */
 export const CreateHeader: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div
-    className="flex flex-col gap-3 px-6 pt-6 pb-4 max-sm:px-4 max-sm:pt-5"
+    className="flex flex-col gap-3 px-6 pt-6 pb-4 max-sm:px-4 max-sm:pt-2"
   >
     {children}
   </div>
@@ -93,7 +94,7 @@ export const CreateFooter: React.FC<{
 }> = ({ children, disabled, onCancel, pending, submit }) => {
   const { t } = useI18n()
   return (
-    <footer className="mt-auto flex items-center gap-2 border-t bg-muted/20 px-6 py-3.5 sm:justify-end max-sm:flex-row max-sm:bg-background max-sm:px-3 max-sm:pt-2.5 max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+    <footer className="mt-auto flex items-center gap-2 border-t bg-muted/20 px-6 py-3.5 sm:justify-end max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:flex-row max-sm:bg-background max-sm:px-3 max-sm:pt-2.5 max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))]">
       {children}
       <Button
         className="h-11 rounded-xl max-sm:hidden"

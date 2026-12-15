@@ -34,7 +34,13 @@ import type {
 } from '@/app/(app)/taskHistory'
 import { taskHistory } from '@/app/(app)/taskHistory'
 import { Avatar } from '@/components/shell/Avatar'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DIALOG_FLUSH,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import type { MessageKey } from '@/lib/i18n/messages'
 import { timeAgo } from '@/lib/i18n/relative'
 import { useI18n } from '@/providers/I18n'
@@ -408,7 +414,10 @@ export const TaskHistoryDialog: React.FC<{
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
-        className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-xl"
+        className={cn(
+          'flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-3xl sm:max-w-xl',
+          DIALOG_FLUSH,
+        )}
         dir={dir}
       >
         <header className="flex items-start gap-3 border-b bg-gradient-to-b from-primary/10 to-transparent px-6 pt-5 pb-4">

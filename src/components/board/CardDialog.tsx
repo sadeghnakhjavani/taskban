@@ -49,7 +49,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { LinkPreviews } from '@/components/links/LinkPreviews'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DIALOG_FLUSH,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -1091,7 +1097,10 @@ export const CardDialog: React.FC<{
     // open picker closes only that picker.
     <Dialog onBack={requestClose} onOpenChange={() => undefined} open>
       <DialogContent
-        className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-4xl lg:max-w-6xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none"
+        className={cn(
+          'max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none shadow-2xl sm:max-w-4xl lg:max-w-6xl',
+          DIALOG_FLUSH,
+        )}
         dir={dir}
         // Escape and the backdrop work like Cancel: unsaved changes are asked about first.
         onEscapeKeyDown={(e) => {
@@ -1207,11 +1216,11 @@ export const CardDialog: React.FC<{
         )}
 
         <form
-          className="flex max-h-[92dvh] flex-col max-sm:h-dvh max-sm:max-h-dvh max-sm:overflow-y-auto max-sm:overscroll-contain"
+          className="flex max-h-[92dvh] flex-col max-sm:max-h-[calc(92dvh-1.25rem-var(--kb,0px))] max-sm:overflow-y-auto max-sm:overscroll-contain"
           noValidate
           onSubmit={submit}
         >
-          {/* Mobile: a full-screen sheet whose top bar stays put; the rest scrolls under it. */}
+          {/* Mobile: a bottom sheet whose top bar stays put; the rest scrolls under it. */}
           <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-background/95 px-2 py-1.5 backdrop-blur sm:hidden">
             <button
               aria-label={t('common.cancel')}
@@ -1280,16 +1289,7 @@ export const CardDialog: React.FC<{
                   )}
                 </div>
               )}
-              <header
-                className="flex flex-col gap-3 px-6 pt-5 pb-4 max-sm:gap-2.5 max-sm:px-4 max-sm:pt-3 max-sm:pb-3"
-                style={
-                  editing
-                    ? {
-                        background: `linear-gradient(180deg, color-mix(in oklch, ${STATUS_COLOR[status]} 18%, transparent), transparent)`,
-                      }
-                    : undefined
-                }
-              >
+              <header className="flex flex-col gap-3 px-6 pt-5 pb-4 max-sm:gap-2.5 max-sm:px-4 max-sm:pt-3 max-sm:pb-3">
                 <div className="flex items-center justify-between gap-2 max-sm:hidden">
                   {pills}
                   {tools}

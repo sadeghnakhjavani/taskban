@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -88,7 +89,12 @@ export const SettingsDialog: React.FC<{
     try {
       const res = await fetch(`/api/projects/${project.id}`, {
         // `avatar.id` stays undefined (left as it is) unless it was changed here.
-        body: JSON.stringify({ avatar: avatar.id, color, description: description.trim(), name: name.trim() }),
+        body: JSON.stringify({
+          avatar: avatar.id,
+          color,
+          description: description.trim(),
+          name: name.trim(),
+        }),
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         method: 'PATCH',
@@ -138,7 +144,13 @@ export const SettingsDialog: React.FC<{
             <span className="text-sm font-medium text-foreground/80">{t('project.color')}</span>
             <ColorPicker onChange={setColor} value={color} />
           </div>
-          <ProjectAvatarField color={color} name={name} onChange={setAvatar} onUploading={setUploading} value={avatar} />
+          <ProjectAvatarField
+            color={color}
+            name={name}
+            onChange={setAvatar}
+            onUploading={setUploading}
+            value={avatar}
+          />
           {error && (
             <p
               className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
@@ -324,12 +336,16 @@ export const ProjectNav: React.FC<{
         })}
       </ScrollTabs>
 
-      <div className="flex items-center gap-0.5 pb-1.5">
+      <div className="flex items-center gap-0.5 pb-1.5 max-sm:absolute max-sm:end-0 max-sm:top-2 max-sm:pb-0">
         {onBoard && (
           <button
             aria-label={t(showProgress ? 'board.progress.hide' : 'board.progress.show')}
             aria-pressed={showProgress}
-            className={cn(toolButton, 'size-9 justify-center px-0', showProgress && 'text-primary')}
+            className={cn(
+              toolButton,
+              'size-9 justify-center px-0 max-sm:hidden',
+              showProgress && 'text-primary',
+            )}
             onClick={() => setShowProgress(!showProgress)}
             title={t(showProgress ? 'board.progress.hide' : 'board.progress.show')}
             type="button"
@@ -341,18 +357,66 @@ export const ProjectNav: React.FC<{
           <button
             aria-label={t(showCovers ? 'board.covers.hide' : 'board.covers.show')}
             aria-pressed={showCovers}
-            className={cn(toolButton, 'size-9 justify-center px-0', showCovers && 'text-primary')}
+            className={cn(
+              toolButton,
+              'size-9 justify-center px-0 max-sm:hidden',
+              showCovers && 'text-primary',
+            )}
             onClick={() => setShowCovers(!showCovers)}
             title={t(showCovers ? 'board.covers.hide' : 'board.covers.show')}
             type="button"
           >
-            {showCovers ? <ImageIcon aria-hidden className="size-4" /> : <ImageOff aria-hidden className="size-4" />}
+            {showCovers ? (
+              <ImageIcon aria-hidden className="size-4" />
+            ) : (
+              <ImageOff aria-hidden className="size-4" />
+            )}
+          </button>
+        )}
+        {/* Wide screens: the actions sit in the toolbar; phones keep them in the menu below. */}
+        {canEdit && (
+          <button
+            aria-label={t('project.settings')}
+            className={cn(toolButton, 'size-9 justify-center px-0 max-sm:hidden')}
+            onClick={() => setSettings(true)}
+            title={t('project.settings')}
+            type="button"
+          >
+            <Settings aria-hidden className="size-4" />
+          </button>
+        )}
+        <button
+          aria-label={t(copying ? 'project.copying' : 'project.copy')}
+          className={cn(toolButton, 'size-9 justify-center px-0 max-sm:hidden')}
+          disabled={copying}
+          onClick={copy}
+          title={t(copying ? 'project.copying' : 'project.copy')}
+          type="button"
+        >
+          {copying ? (
+            <Loader2 aria-hidden className="size-4 animate-spin" />
+          ) : (
+            <Copy aria-hidden className="size-4" />
+          )}
+        </button>
+        {canDelete && (
+          <button
+            aria-label={t('project.delete')}
+            className={cn(
+              toolButton,
+              'size-9 justify-center px-0 hover:text-destructive max-sm:hidden',
+            )}
+            onClick={() => setDeleting(true)}
+            title={t('project.delete')}
+            type="button"
+          >
+            <Trash2 aria-hidden className="size-4" />
           </button>
         )}
         <DropdownMenu dir={dir} modal={false}>
           <DropdownMenuTrigger
             aria-label={t('project.menu')}
-            className={cn(toolButton, 'size-9 justify-center px-0')}
+            className={cn(toolButton, 'size-9 justify-center px-0 sm:hidden')}
             title={t('project.menu')}
           >
             {copying ? (
@@ -362,6 +426,28 @@ export const ProjectNav: React.FC<{
             )}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {onBoard && (
+              <>
+                {/* Phones: the board's two view toggles live here instead of in the toolbar. */}
+                <DropdownMenuCheckboxItem
+                  checked={showProgress}
+                  className="sm:hidden"
+                  onCheckedChange={setShowProgress}
+                >
+                  <ChartPie aria-hidden />
+                  {t(showProgress ? 'board.progress.hide' : 'board.progress.show')}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={showCovers}
+                  className="sm:hidden"
+                  onCheckedChange={setShowCovers}
+                >
+                  <ImageIcon aria-hidden />
+                  {t(showCovers ? 'board.covers.hide' : 'board.covers.show')}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator className="sm:hidden" />
+              </>
+            )}
             {canEdit && (
               <DropdownMenuItem onSelect={() => setSettings(true)}>
                 <Settings aria-hidden />

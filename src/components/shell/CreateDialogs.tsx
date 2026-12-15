@@ -6,7 +6,13 @@ import React, { useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -16,7 +22,16 @@ import { cn } from '@/utilities/cn'
 
 import { type AvatarValue, ProjectAvatarField } from './ProjectAvatarField'
 
-export const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#f43f5e', '#a855f7', '#14b8a6', '#64748b']
+export const COLORS = [
+  '#6366f1',
+  '#0ea5e9',
+  '#10b981',
+  '#f59e0b',
+  '#f43f5e',
+  '#a855f7',
+  '#14b8a6',
+  '#64748b',
+]
 
 const field = 'h-11 rounded-xl text-base'
 
@@ -32,7 +47,11 @@ const create = async (collection: string, data: Record<string, unknown>, fallbac
   if (!res.ok) throw new Error(body.errors?.[0]?.message || fallback)
 }
 
-export const ColorPicker: React.FC<{ onChange: (c: string) => void; value: string }> = ({ onChange, value }) => ( // eslint-disable-line no-unused-vars
+export const ColorPicker: React.FC<{ onChange: (c: string) => void; value: string }> = ({
+  onChange,
+  value,
+}) => (
+  // eslint-disable-line no-unused-vars
   <div className="flex flex-wrap gap-2" role="radiogroup">
     {COLORS.map((c) => (
       <button
@@ -56,16 +75,21 @@ export const ColorPicker: React.FC<{ onChange: (c: string) => void; value: strin
  * "New …" button. When the free-plan quota is used up it stays visible but disabled, with the
  * reason underneath, so people know why.
  */
-const Trigger: React.FC<{ allowed: boolean; label: MessageKey; limitText: MessageKey; onClick: () => void }> = ({
-  allowed,
-  label,
-  limitText,
-  onClick,
-}) => {
+const Trigger: React.FC<{
+  allowed: boolean
+  label: MessageKey
+  limitText: MessageKey
+  onClick: () => void
+}> = ({ allowed, label, limitText, onClick }) => {
   const { t } = useI18n()
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <Button data-shortcut="new" className="h-11 rounded-xl px-4 shadow-md shadow-primary/20" disabled={!allowed} onClick={onClick}>
+      <Button
+        data-shortcut="new"
+        className="h-11 rounded-xl px-4 shadow-md shadow-primary/20 max-sm:h-9"
+        disabled={!allowed}
+        onClick={onClick}
+      >
         <Plus aria-hidden className="size-4" />
         {t(label)}
       </Button>
@@ -92,7 +116,16 @@ export const CreateProject: React.FC<{ allowed: boolean }> = ({ allowed }) => {
     setPending(true)
     setError(null)
     try {
-      await create('projects', { avatar: avatar.id ?? undefined, color, description: description.trim() || undefined, name: name.trim() }, t('common.error'))
+      await create(
+        'projects',
+        {
+          avatar: avatar.id ?? undefined,
+          color,
+          description: description.trim() || undefined,
+          name: name.trim(),
+        },
+        t('common.error'),
+      )
       toast.success(t('project.created'))
       setOpen(false)
       setName('')
@@ -108,7 +141,12 @@ export const CreateProject: React.FC<{ allowed: boolean }> = ({ allowed }) => {
 
   return (
     <>
-      <Trigger allowed={allowed} label="project.new" limitText="plan.limitProject" onClick={() => setOpen(true)} />
+      <Trigger
+        allowed={allowed}
+        label="project.new"
+        limitText="plan.limitProject"
+        onClick={() => setOpen(true)}
+      />
       <Dialog onOpenChange={setOpen} open={open}>
         <DialogContent className="rounded-3xl sm:max-w-md" dir={dir}>
           <DialogHeader>
@@ -116,7 +154,9 @@ export const CreateProject: React.FC<{ allowed: boolean }> = ({ allowed }) => {
               <FolderPlus aria-hidden className="size-5" />
             </span>
             <DialogTitle className="text-start">{t('project.create.title')}</DialogTitle>
-            <DialogDescription className="text-start leading-6">{t('project.create.body')}</DialogDescription>
+            <DialogDescription className="text-start leading-6">
+              {t('project.create.body')}
+            </DialogDescription>
           </DialogHeader>
           <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
             <div className="flex flex-col gap-2">
@@ -144,17 +184,35 @@ export const CreateProject: React.FC<{ allowed: boolean }> = ({ allowed }) => {
               <span className="text-sm font-medium text-foreground/80">{t('project.color')}</span>
               <ColorPicker onChange={setColor} value={color} />
             </div>
-            <ProjectAvatarField color={color} name={name} onChange={setAvatar} onUploading={setUploading} value={avatar} />
+            <ProjectAvatarField
+              color={color}
+              name={name}
+              onChange={setAvatar}
+              onUploading={setUploading}
+              value={avatar}
+            />
             {error && (
-              <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+              <p
+                className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                role="alert"
+              >
                 {error}
               </p>
             )}
             <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button className="h-11 rounded-xl" onClick={() => setOpen(false)} type="button" variant="ghost">
+              <Button
+                className="h-11 rounded-xl"
+                onClick={() => setOpen(false)}
+                type="button"
+                variant="ghost"
+              >
                 {t('common.cancel')}
               </Button>
-              <Button className="h-11 rounded-xl px-5" disabled={!name.trim() || pending || uploading} type="submit">
+              <Button
+                className="h-11 rounded-xl px-5"
+                disabled={!name.trim() || pending || uploading}
+                type="submit"
+              >
                 {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
                 {pending ? t('project.creating') : t('project.create')}
               </Button>
@@ -182,7 +240,11 @@ export const CreateNote: React.FC<{ allowed: boolean }> = ({ allowed }) => {
     setPending(true)
     setError(null)
     try {
-      await create('notes', { color, content: content.trim(), title: title.trim() || undefined }, t('common.error'))
+      await create(
+        'notes',
+        { color, content: content.trim(), title: title.trim() || undefined },
+        t('common.error'),
+      )
       toast.success(t('note.created'))
       setOpen(false)
       setTitle('')
@@ -197,7 +259,12 @@ export const CreateNote: React.FC<{ allowed: boolean }> = ({ allowed }) => {
 
   return (
     <>
-      <Trigger allowed={allowed} label="note.new" limitText="plan.limitNote" onClick={() => setOpen(true)} />
+      <Trigger
+        allowed={allowed}
+        label="note.new"
+        limitText="plan.limitNote"
+        onClick={() => setOpen(true)}
+      />
       <Dialog onOpenChange={setOpen} open={open}>
         <DialogContent className="rounded-3xl sm:max-w-md" dir={dir}>
           <DialogHeader>
@@ -209,7 +276,14 @@ export const CreateNote: React.FC<{ allowed: boolean }> = ({ allowed }) => {
           <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
             <div className="flex flex-col gap-2">
               <Label htmlFor="note-title">{t('note.title')}</Label>
-              <Input autoFocus className={field} id="note-title" maxLength={200} onChange={(e) => setTitle(e.target.value)} value={title} />
+              <Input
+                autoFocus
+                className={field}
+                id="note-title"
+                maxLength={200}
+                onChange={(e) => setTitle(e.target.value)}
+                value={title}
+              />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="note-content">{t('note.content')}</Label>
@@ -223,15 +297,27 @@ export const CreateNote: React.FC<{ allowed: boolean }> = ({ allowed }) => {
             </div>
             <ColorPicker onChange={setColor} value={color} />
             {error && (
-              <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+              <p
+                className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                role="alert"
+              >
                 {error}
               </p>
             )}
             <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button className="h-11 rounded-xl" onClick={() => setOpen(false)} type="button" variant="ghost">
+              <Button
+                className="h-11 rounded-xl"
+                onClick={() => setOpen(false)}
+                type="button"
+                variant="ghost"
+              >
                 {t('common.cancel')}
               </Button>
-              <Button className="h-11 rounded-xl px-5" disabled={(!title.trim() && !content.trim()) || pending} type="submit">
+              <Button
+                className="h-11 rounded-xl px-5"
+                disabled={(!title.trim() && !content.trim()) || pending}
+                type="submit"
+              >
                 {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
                 {pending ? t('common.saving') : t('note.create')}
               </Button>

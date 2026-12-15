@@ -13,7 +13,7 @@ import { MultiFilter } from '@/components/board/MultiFilter'
 import { Avatar } from '@/components/shell/Avatar'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { DataTable } from '@/components/ui/data-table'
-import { FilterBar, filterPill, TogglePill } from '@/components/ui/filter-bar'
+import { FilterBar, filterPill, TogglePill, useFilterFold } from '@/components/ui/filter-bar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { toAsciiDigits } from '@/lib/i18n/digits'
 import { HEARTBEAT_MS } from '@/lib/presenceTimes'
@@ -41,7 +41,12 @@ const ProjectChip: React.FC<{ project: WorkspaceProject }> = ({ project }) => (
     href={`/projects/${project.id}`}
     title={project.name}
   >
-    <ProjectAvatar className="size-5 rounded-md text-[0.55rem]" color={project.color} name={project.name} src={project.avatarUrl} />
+    <ProjectAvatar
+      className="size-5 rounded-md text-[0.55rem]"
+      color={project.color}
+      name={project.name}
+      src={project.avatarUrl}
+    />
     <span className="truncate" dir="auto">
       {project.name}
     </span>
@@ -49,7 +54,10 @@ const ProjectChip: React.FC<{ project: WorkspaceProject }> = ({ project }) => (
 )
 
 /** The owner ticks the projects a person belongs to; each tick adds or removes them at once. */
-const AssignProjects: React.FC<{ person: Teammate; projects: WorkspaceProject[] }> = ({ person, projects }) => {
+const AssignProjects: React.FC<{ person: Teammate; projects: WorkspaceProject[] }> = ({
+  person,
+  projects,
+}) => {
   const { t } = useI18n()
   const router = useRouter()
   const [pending, start] = useTransition()
@@ -83,7 +91,12 @@ const AssignProjects: React.FC<{ person: Teammate; projects: WorkspaceProject[] 
               onChange={(e) => toggle(project, e.target.checked)}
               type="checkbox"
             />
-            <ProjectAvatar className="size-5 rounded-md text-[0.55rem]" color={project.color} name={project.name} src={project.avatarUrl} />
+            <ProjectAvatar
+              className="size-5 rounded-md text-[0.55rem]"
+              color={project.color}
+              name={project.name}
+              src={project.avatarUrl}
+            />
             <span className="truncate" dir="auto">
               {project.name}
             </span>
@@ -104,6 +117,7 @@ export const TeamTable: React.FC<{
   projects: WorkspaceProject[]
 }> = ({ busy, manage, onRemove, pending, people, projects }) => {
   const { digits, locale, t } = useI18n()
+  const filterFold = useFilterFold()
   const router = useRouter()
   const [q, setQ] = useState('')
   const [roles, setRoles] = useState<string[]>([])
@@ -119,7 +133,10 @@ export const TeamTable: React.FC<{
   }, [router])
 
   const projectsOf = useMemo(
-    () => new Map(people.map((p) => [p.id, projects.filter((project) => project.memberIds.includes(p.id))])),
+    () =>
+      new Map(
+        people.map((p) => [p.id, projects.filter((project) => project.memberIds.includes(p.id))]),
+      ),
     [people, projects],
   )
 
@@ -130,7 +147,8 @@ export const TeamTable: React.FC<{
     return (
       (!query || haystack.includes(toAsciiDigits(query))) &&
       (!roles.length || (p.role !== null && roles.includes(p.role))) &&
-      (!inProjects.length || inProjects.some((id) => projectsOf.get(p.id)!.some((x) => String(x.id) === id))) &&
+      (!inProjects.length ||
+        inProjects.some((id) => projectsOf.get(p.id)!.some((x) => String(x.id) === id))) &&
       (!onlineOnly || p.online)
     )
   })
@@ -141,10 +159,18 @@ export const TeamTable: React.FC<{
         accessorFn: (p) => p.name ?? '',
         cell: ({ row: { original: p } }) => (
           <span className="flex min-w-48 items-center gap-3">
-            <Avatar id={p.id} name={p.name} online={p.online} onlineRing="ring-card" src={p.avatarUrl} />
+            <Avatar
+              id={p.id}
+              name={p.name}
+              online={p.online}
+              onlineRing="ring-card"
+              src={p.avatarUrl}
+            />
             <span className="min-w-0 font-semibold">
               <span dir="auto">{p.name || t('team.noName')}</span>
-              {p.you && <span className="ms-2 text-xs font-medium text-primary">({t('team.you')})</span>}
+              {p.you && (
+                <span className="ms-2 text-xs font-medium text-primary">({t('team.you')})</span>
+              )}
               {p.online && <span className="sr-only">{t('team.online')}</span>}
             </span>
           </span>
@@ -166,7 +192,12 @@ export const TeamTable: React.FC<{
         accessorFn: (p) => (p.role ? ROLES.indexOf(p.role) : ROLES.length),
         cell: ({ row: { original: p } }) =>
           p.role && (
-            <span className={cn('inline-block rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', ROLE_TONE[p.role])}>
+            <span
+              className={cn(
+                'inline-block rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+                ROLE_TONE[p.role],
+              )}
+            >
               {t(`role.${p.role}`)}
             </span>
           ),
@@ -177,7 +208,8 @@ export const TeamTable: React.FC<{
         accessorFn: (p) => projectsOf.get(p.id)!.length,
         cell: ({ row: { original: p } }) => {
           const mine = projectsOf.get(p.id)!
-          if (!mine.length) return <span className="text-xs text-muted-foreground">{t('team.noProjects')}</span>
+          if (!mine.length)
+            return <span className="text-xs text-muted-foreground">{t('team.noProjects')}</span>
           return (
             <span className="flex min-w-56 flex-wrap items-center gap-1">
               {mine.slice(0, SHOWN_PROJECTS).map((project) => (
@@ -212,7 +244,10 @@ export const TeamTable: React.FC<{
             {!p.you && (
               <a
                 aria-label={t('team.call', { name: p.name || digits(localMobile(p.mobile)) })}
-                className={cn(iconButton, 'hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400')}
+                className={cn(
+                  iconButton,
+                  'hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400',
+                )}
                 href={`tel:${p.mobile}`}
                 title={t('team.call', { name: p.name || digits(localMobile(p.mobile)) })}
               >
@@ -222,7 +257,10 @@ export const TeamTable: React.FC<{
             {manage && !p.you && p.role !== 'owner' ? (
               <button
                 aria-label={t('team.remove')}
-                className={cn(iconButton, 'hover:bg-destructive/10 hover:text-destructive-foreground')}
+                className={cn(
+                  iconButton,
+                  'hover:bg-destructive/10 hover:text-destructive-foreground',
+                )}
                 disabled={pending}
                 onClick={() => onRemove(p.id)}
                 title={t('team.remove')}
@@ -249,9 +287,47 @@ export const TeamTable: React.FC<{
     [busy, digits, locale, manage, onRemove, pending, projects, projectsOf, t],
   )
 
+  const pills = (
+    <>
+      <MultiFilter
+        allIcon={<ShieldCheck aria-hidden className="size-4" />}
+        allLabel={t('team.role.all')}
+        className={filterPill}
+        label={t('team.col.role')}
+        onChange={setRoles}
+        options={ROLES.map((r) => ({ label: t(`role.${r}`), value: r }))}
+        value={roles}
+      />
+      <MultiFilter
+        allLabel={t('team.project.all')}
+        className={filterPill}
+        label={t('team.col.projects')}
+        onChange={setInProjects}
+        options={projects.map((p) => ({
+          icon: (
+            <ProjectAvatar
+              className="size-5 rounded-md text-[0.55rem]"
+              color={p.color}
+              name={p.name}
+              src={p.avatarUrl}
+            />
+          ),
+          label: p.name,
+          value: String(p.id),
+        }))}
+        value={inProjects}
+      />
+      <TogglePill on={onlineOnly} onChange={setOnlineOnly}>
+        <Wifi aria-hidden className="size-4" />
+        {t('team.onlineOnly')}
+      </TogglePill>
+    </>
+  )
+
   return (
     <div className="tb-rise flex flex-col gap-3">
       <FilterBar
+        {...filterFold.bar}
         active={Boolean(q || roles.length || inProjects.length || onlineOnly)}
         count={t('team.count', { n: shown.length })}
         onClear={() => {
@@ -264,33 +340,20 @@ export const TeamTable: React.FC<{
         search={t('team.search')}
         value={q}
       >
-        <MultiFilter
-          allIcon={<ShieldCheck aria-hidden className="size-4" />}
-          allLabel={t('team.role.all')}
-          className={filterPill}
-          label={t('team.col.role')}
-          onChange={setRoles}
-          options={ROLES.map((r) => ({ label: t(`role.${r}`), value: r }))}
-          value={roles}
-        />
-        <MultiFilter
-          allLabel={t('team.project.all')}
-          className={filterPill}
-          label={t('team.col.projects')}
-          onChange={setInProjects}
-          options={projects.map((p) => ({
-            icon: <ProjectAvatar className="size-5 rounded-md text-[0.55rem]" color={p.color} name={p.name} src={p.avatarUrl} />,
-            label: p.name,
-            value: String(p.id),
-          }))}
-          value={inProjects}
-        />
-        <TogglePill on={onlineOnly} onChange={setOnlineOnly}>
-          <Wifi aria-hidden className="size-4" />
-          {t('team.onlineOnly')}
-        </TogglePill>
+        {pills}
       </FilterBar>
       <DataTable
+        toolbar={filterFold.toggle(Boolean(q || roles.length || inProjects.length || onlineOnly))}
+        toolbarBelow={filterFold.below(
+          pills,
+          Boolean(q || roles.length || inProjects.length || onlineOnly),
+          () => {
+            setQ('')
+            setRoles([])
+            setInProjects([])
+            setOnlineOnly(false)
+          },
+        )}
         columns={columns}
         data={shown}
         empty={t('team.noMatch')}

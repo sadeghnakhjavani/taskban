@@ -13,7 +13,13 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { describeRecurrence, sameRule, type Recurrence } from '@/lib/recurrence'
 import { useI18n } from '@/providers/I18n'
@@ -63,7 +69,17 @@ export const ReminderDialog: React.FC<{
   projects?: ReminderTarget[]
   /** The reminder being opened; absent for a new one. */
   reminder?: ReminderItem
-}> = ({ canDelete, canEdit, initialStart, meId, members, onClose, projectId, projects, reminder }) => {
+}> = ({
+  canDelete,
+  canEdit,
+  initialStart,
+  meId,
+  members,
+  onClose,
+  projectId,
+  projects,
+  reminder,
+}) => {
   const { dir, locale, t } = useI18n()
   const router = useRouter()
   const [title, setTitle] = useState(reminder?.title ?? '')
@@ -110,17 +126,43 @@ export const ReminderDialog: React.FC<{
     const saved = t('calendar.reminder.saved')
     const shift = reminder ? Date.parse(start) - Date.parse(reminder.start) : 0
     // A moved start drags a later end along, keeping the reminder's length.
-    const end = reminder?.end && shift ? new Date(Date.parse(reminder.end) + shift).toISOString() : undefined
-    const data = { allDay, description: description.trim() || null, end, mentions, title: title.trim() }
+    const end =
+      reminder?.end && shift ? new Date(Date.parse(reminder.end) + shift).toISOString() : undefined
+    const data = {
+      allDay,
+      description: description.trim() || null,
+      end,
+      mentions,
+      title: title.trim(),
+    }
     const moved = project !== projectId ? { project } : {}
-    if (!reminder) return void send([['', 'POST', { ...data, kind: 'reminder', project: projectId, recurrence: rule, start }]], saved)
-    if (!repeating) return void send([[`/${reminder.id}`, 'PATCH', { ...data, ...moved, recurrence: rule, start }]], saved)
+    if (!reminder)
+      return void send(
+        [['', 'POST', { ...data, kind: 'reminder', project: projectId, recurrence: rule, start }]],
+        saved,
+      )
+    if (!repeating)
+      return void send(
+        [[`/${reminder.id}`, 'PATCH', { ...data, ...moved, recurrence: rule, start }]],
+        saved,
+      )
     if (only === 'this')
       // This occurrence leaves the series and becomes a reminder of its own.
       return void send(
         [
           [`/${reminder.id}`, 'PATCH', { exceptions: [...reminder.exceptions, reminder.start] }],
-          ['', 'POST', { ...data, end: reminder.end ? (end ?? reminder.end) : null, kind: 'reminder', project, recurrence: null, start }],
+          [
+            '',
+            'POST',
+            {
+              ...data,
+              end: reminder.end ? (end ?? reminder.end) : null,
+              kind: 'reminder',
+              project,
+              recurrence: null,
+              start,
+            },
+          ],
         ],
         saved,
       )
@@ -128,9 +170,22 @@ export const ReminderDialog: React.FC<{
     const seriesStart = new Date(Date.parse(reminder.seriesStart) + shift).toISOString()
     const seriesEnd =
       reminder.end && shift
-        ? new Date(Date.parse(reminder.seriesStart) + (Date.parse(reminder.end) - Date.parse(reminder.start)) + shift).toISOString()
+        ? new Date(
+            Date.parse(reminder.seriesStart) +
+              (Date.parse(reminder.end) - Date.parse(reminder.start)) +
+              shift,
+          ).toISOString()
         : undefined
-    void send([[`/${reminder.id}`, 'PATCH', { ...data, ...moved, end: seriesEnd, recurrence: rule, start: seriesStart }]], saved)
+    void send(
+      [
+        [
+          `/${reminder.id}`,
+          'PATCH',
+          { ...data, ...moved, end: seriesEnd, recurrence: rule, start: seriesStart },
+        ],
+      ],
+      saved,
+    )
   }
 
   const submit = (e: React.FormEvent) => {
@@ -145,7 +200,11 @@ export const ReminderDialog: React.FC<{
     if (!reminder) return
     setScope(null)
     const deleted = t('calendar.reminder.deleted')
-    if (only === 'this') void send([[`/${reminder.id}`, 'PATCH', { exceptions: [...reminder.exceptions, reminder.start] }]], deleted)
+    if (only === 'this')
+      void send(
+        [[`/${reminder.id}`, 'PATCH', { exceptions: [...reminder.exceptions, reminder.start] }]],
+        deleted,
+      )
     else void send([[`/${reminder.id}`, 'DELETE', null]], deleted)
   }
 
@@ -183,7 +242,11 @@ export const ReminderDialog: React.FC<{
                 }}
                 value={String(project)}
               >
-                <SelectTrigger aria-label={t('calendar.reminder.project')} className="h-10 rounded-xl" dir={dir}>
+                <SelectTrigger
+                  aria-label={t('calendar.reminder.project')}
+                  className="h-10 rounded-xl"
+                  dir={dir}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent dir={dir}>
@@ -216,7 +279,12 @@ export const ReminderDialog: React.FC<{
           {rule && (
             <p className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-primary">
               <Repeat aria-hidden className="size-3.5" />
-              {describeRecurrence(rule, reminder && repeating ? reminder.seriesStart : start, locale, t)}
+              {describeRecurrence(
+                rule,
+                reminder && repeating ? reminder.seriesStart : start,
+                locale,
+                t,
+              )}
             </p>
           )}
           <div className="flex flex-col gap-2">
@@ -271,7 +339,11 @@ export const ReminderDialog: React.FC<{
               {t('common.cancel')}
             </Button>
             {!readOnly && (
-              <Button className="h-11 rounded-xl px-5" disabled={!title.trim() || pending} type="submit">
+              <Button
+                className="h-11 rounded-xl px-5"
+                disabled={!title.trim() || pending}
+                type="submit"
+              >
                 {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
                 {t('common.save')}
               </Button>
@@ -298,13 +370,23 @@ export const ScopeChoice: React.FC<{
         {title}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button className="h-10 rounded-xl" onClick={() => onPick('this')} type="button" variant="outline">
+        <Button
+          className="h-10 rounded-xl"
+          onClick={() => onPick('this')}
+          type="button"
+          variant="outline"
+        >
           {t('repeat.scope.this')}
         </Button>
         <Button className="h-10 rounded-xl" onClick={() => onPick('all')} type="button">
           {t(following ? 'repeat.scope.following' : 'repeat.scope.all')}
         </Button>
-        <Button className="ms-auto h-10 rounded-xl" onClick={onCancel} type="button" variant="ghost">
+        <Button
+          className="ms-auto h-10 rounded-xl"
+          onClick={onCancel}
+          type="button"
+          variant="ghost"
+        >
           {t('common.cancel')}
         </Button>
       </div>

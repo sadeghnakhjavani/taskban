@@ -31,6 +31,9 @@ export const FilterBar: React.FC<{
   fold?: boolean
   /** The caller draws the phone filter button itself (see `FilterToggle`) and owns the open state. */
   hideToggle?: boolean
+  /** Phones: `children` show elsewhere (under the table's toolbar), not in this bar. */
+  detached?: boolean
+  hideCountOnPhone?: boolean
   onOpenChange?: (open: boolean) => void // eslint-disable-line no-unused-vars
   /** With `onOpenChange`: whether the folded filters are open. */
   open?: boolean
@@ -46,6 +49,8 @@ export const FilterBar: React.FC<{
   fold = true,
   filterLast,
   hideToggle,
+  detached,
+  hideCountOnPhone,
   onClear,
   onOpenChange,
   onSearch,
@@ -101,7 +106,7 @@ export const FilterBar: React.FC<{
         {actions}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className={cn('contents', fold && !open && 'max-sm:hidden')}>
+        <div className={cn('contents', (detached || (fold && !open)) && 'max-sm:hidden')}>
           {children}
           {active && (
             <button
@@ -121,7 +126,13 @@ export const FilterBar: React.FC<{
         {/* Omitted (not just empty) when count="": an empty auto-margin item would still
             soak up the row's slack space, leaving nothing for a flex-1 sibling to grow into. */}
         {count && (
-          <p aria-live="polite" className="ms-auto px-1 text-xs text-muted-foreground">
+          <p
+            aria-live="polite"
+            className={cn(
+              'ms-auto px-1 text-xs text-muted-foreground',
+              hideCountOnPhone && 'max-sm:hidden',
+            )}
+          >
             {count}
           </p>
         )}
@@ -177,3 +188,40 @@ export const TogglePill: React.FC<{
     {children}
   </button>
 )
+
+/**
+ * Phones: the filter button sits beside the sort button above the cards (`DataTable` `toolbar`),
+ * so the search box can take the whole row. Spread `bar` on the `FilterBar`, pass `toggle` to the table.
+ */
+export const useFilterFold = () => {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  return {
+    bar: { detached: true, hideToggle: true, onOpenChange: setOpen, open },
+    /** Phones: the opened filters, under the toolbar row. */
+    below: (pills: React.ReactNode, active: boolean, onClear: () => void) =>
+      open ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {pills}
+          {active && (
+            <button
+              className={cn(filterPill, 'border-transparent bg-transparent text-muted-foreground')}
+              onClick={onClear}
+              type="button"
+            >
+              <FilterX aria-hidden className="size-4" />
+              {t('ptasks.clear')}
+            </button>
+          )}
+        </div>
+      ) : null,
+    toggle: (active: boolean) => (
+      <FilterToggle
+        active={active}
+        className="max-sm:size-9"
+        onClick={() => setOpen((v) => !v)}
+        open={open}
+      />
+    ),
+  }
+}

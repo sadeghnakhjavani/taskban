@@ -30,6 +30,8 @@ declare module '@tanstack/react-table' {
   interface ColumnMeta<TData extends RowData, TValue> {
     /** Classes for the column's header and cells (width, alignment, hiding). */
     className?: string
+    /** Cards: a full-width line at the foot of the card, without a caption. */
+    footer?: boolean
   }
 }
 
@@ -37,6 +39,10 @@ declare module '@tanstack/react-table' {
 type Props<T> = {
   /** Phones: next to the sort button (e.g. the filter button). */
   toolbar?: React.ReactNode
+  /** Phones: shown under the toolbar row (e.g. the opened filters). */
+  toolbarBelow?: React.ReactNode
+  /** Phones: leads the toolbar row (the sort/filter buttons sit at the other end). */
+  toolbarStart?: React.ReactNode
   /** Phones: show these cards in place of the table (the table is still used from md up). */
   card?: (row: T) => React.ReactNode // eslint-disable-line no-unused-vars
   columns: ColumnDef<T, any>[] // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -58,6 +64,8 @@ type Props<T> = {
 /** shadcn data table: click a header to sort. Scrolls sideways when the screen is too narrow. */
 export function DataTable<T>({
   toolbar,
+  toolbarBelow,
+  toolbarStart,
   card,
   columns,
   data,
@@ -88,6 +96,7 @@ export function DataTable<T>({
   // unlabelled ones after it are actions, and the rest are label/value fields.
   const headers = table.getAllLeafColumns().map((c) => c.columnDef.header)
   const titleAt = headers.findIndex((h) => typeof h === 'string')
+  const columnsList = table.getAllLeafColumns()
   const roleOf = (index: number) =>
     index < titleAt
       ? 'lead'
@@ -95,7 +104,9 @@ export function DataTable<T>({
         ? 'title'
         : typeof headers[index] !== 'string'
           ? 'actions'
-          : 'field'
+          : columnsList[index]?.columnDef.meta?.footer
+            ? 'footer'
+            : 'field'
   const sorted = table.getRowModel().rows
   const rows = pinned
     ? [...sorted].sort((a, b) => Number(pinned(b.original)) - Number(pinned(a.original)))
@@ -110,40 +121,44 @@ export function DataTable<T>({
     <div className="flex flex-col gap-2">
       {(sortable.length > 0 || toolbar) && (
         <div className="flex items-center gap-2 md:hidden">
-          {sortable.length > 0 && (
-            <DropdownMenu dir={dir}>
-              <DropdownMenuTrigger
-                aria-label={t('list.sort')}
-                className="flex h-9 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-[0.8125rem] font-medium transition-colors hover:bg-muted"
-                type="button"
-              >
-                <ArrowUpDown aria-hidden className="size-4 text-muted-foreground" />
-                {t('list.sort')}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {sortable.map((column) => {
-                  const direction = column.getIsSorted()
-                  const Icon = direction === 'desc' ? ArrowDown : ArrowUp
-                  return (
-                    <DropdownMenuItem
-                      key={column.id}
-                      onSelect={() => column.toggleSorting(direction === 'asc')}
-                    >
-                      {direction ? (
-                        <Icon aria-hidden />
-                      ) : (
-                        <Check aria-hidden className="opacity-0" />
-                      )}
-                      {column.columnDef.header as string}
-                    </DropdownMenuItem>
-                  )
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          {toolbar}
+          {toolbarStart}
+          <div className={cn('flex items-center gap-2', toolbarStart && 'ms-auto')}>
+            {sortable.length > 0 && (
+              <DropdownMenu dir={dir}>
+                <DropdownMenuTrigger
+                  aria-label={t('list.sort')}
+                  className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border bg-card transition-colors hover:bg-muted"
+                  title={t('list.sort')}
+                  type="button"
+                >
+                  <ArrowUpDown aria-hidden className="size-4 text-muted-foreground" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {sortable.map((column) => {
+                    const direction = column.getIsSorted()
+                    const Icon = direction === 'desc' ? ArrowDown : ArrowUp
+                    return (
+                      <DropdownMenuItem
+                        key={column.id}
+                        onSelect={() => column.toggleSorting(direction === 'asc')}
+                      >
+                        {direction ? (
+                          <Icon aria-hidden />
+                        ) : (
+                          <Check aria-hidden className="opacity-0" />
+                        )}
+                        {column.columnDef.header as string}
+                      </DropdownMenuItem>
+                    )
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {toolbar}
+          </div>
         </div>
       )}
+      {toolbarBelow && <div className="sm:hidden">{toolbarBelow}</div>}
       {card && (
         <ul className="flex flex-col gap-3 md:hidden">
           {rows.length ? (

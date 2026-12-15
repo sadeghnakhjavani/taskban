@@ -55,6 +55,9 @@ export async function createNote(patch: NotePatch): Promise<Result<NoteDTO>> {
   const { payload, t, user } = await context()
   if (!user) return { error: 'Unauthorized' }
   const data = { ...toData(patch), trashedAt: null }
+  // A completely empty note is never created.
+  if (!data.title?.trim() && !data.content?.trim() && !data.checklist?.length && !data.images?.length && !(data.drawing as { strokes?: unknown[] } | null)?.strokes?.length)
+    return { error: t('common.error') }
   data.order ??= Date.now()
   try {
     const links = await refreshLinks(noteText(data), [])

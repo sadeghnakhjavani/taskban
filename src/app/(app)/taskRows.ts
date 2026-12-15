@@ -50,9 +50,19 @@ export const loadTaskRows = async (
   const projectIds = projects.docs.map((p) => p.id)
   const avatarIds = projects.docs.map((p) => relId(p.avatar)).filter((id) => id !== null)
   const avatarDocs = avatarIds.length
-    ? (await payload.find({ collection: 'media', depth: 0, pagination: false, where: { id: { in: avatarIds } }, ...asUser })).docs
+    ? (
+        await payload.find({
+          collection: 'media',
+          depth: 0,
+          pagination: false,
+          where: { id: { in: avatarIds } },
+          ...asUser,
+        })
+      ).docs
     : []
-  const avatars = new Map(avatarDocs.flatMap((m) => (m.url ? [[String(m.id), m.url] as const] : [])))
+  const avatars = new Map(
+    avatarDocs.flatMap((m) => (m.url ? [[String(m.id), m.url] as const] : [])),
+  )
   const inScope: Where = { project: { in: projectIds.length ? projectIds : [0] } }
   const [tasks, labels] = await Promise.all([
     payload.find({
@@ -69,6 +79,7 @@ export const loadTaskRows = async (
         attachments: true,
         checklists: true,
         completed: true,
+        cover: true,
         createdAt: true,
         createdBy: true,
         dependsOn: true,
@@ -94,6 +105,28 @@ export const loadTaskRows = async (
       ...asUser,
     }),
   ])
+
+  // Cover images: the file's address, so rows and cards show them without another request each.
+  const coverIds = [
+    ...new Set(
+      tasks.docs.map((task) => relId(task.cover)).filter((x): x is number => typeof x === 'number'),
+    ),
+  ]
+  const covers = new Map<number, string>()
+  if (coverIds.length) {
+    const media = await payload.find({
+      collection: 'media',
+      depth: 0,
+      overrideAccess: true,
+      pagination: false,
+      select: { filename: true, url: true },
+      where: { id: { in: coverIds } },
+    })
+    for (const m of media.docs) {
+      const url = m.url || (m.filename ? `/api/media/file/${encodeURIComponent(m.filename)}` : null)
+      if (url) covers.set(m.id, url)
+    }
+  }
 
   // Fellow members' names and photos only (no other account fields reach the browser).
   const memberIds = [
@@ -143,6 +176,7 @@ export const loadTaskRows = async (
         completed: Boolean(task.completed),
         completedAt: task.completedAt ?? null,
         completedBy: relId(task.completedBy) as null | number,
+        cover: covers.get(relId(task.cover) as number) ?? null,
         createdAt: task.createdAt,
         createdBy: relId(task.createdBy) as null | number,
         dependsOn: ids(task.dependsOn),

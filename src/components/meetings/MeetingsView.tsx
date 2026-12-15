@@ -22,7 +22,7 @@ import { PageHeader } from '@/components/shell/Page'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { MultiFilter } from '@/components/board/MultiFilter'
 import { DataTable } from '@/components/ui/data-table'
-import { FilterBar, filterPill, TogglePill } from '@/components/ui/filter-bar'
+import { FilterBar, filterPill, TogglePill, useFilterFold } from '@/components/ui/filter-bar'
 import { normalize } from '@/lib/search'
 import { replaceQuery } from '@/lib/taskFilters'
 import { Avatar } from '@/components/shell/Avatar'
@@ -99,6 +99,7 @@ export const MeetingsView: React.FC<{
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => setNow(new Date()), [])
   const { dir, locale, t } = useI18n()
+  const filterFold = useFilterFold()
   const { trash } = props
   const [view, setView] = useState<View>('upcoming')
   const [creating, setCreating] = useState<null | { start?: string }>(null)
@@ -393,6 +394,52 @@ export const MeetingsView: React.FC<{
     </div>
   )
 
+  const pills = (
+    <>
+      {trash ? (
+        <>
+          <span
+            className={cn(
+              filterPill,
+              'cursor-default border-transparent bg-transparent text-muted-foreground',
+            )}
+          >
+            {t('list.trash.note', { n: digits(PERSONAL_TRASH_DAYS) })}
+          </span>
+          {meetings.length > 0 && (
+            <EmptyTrashButton kind="meetings" workspaceId={props.workspaceId} />
+          )}
+        </>
+      ) : (
+        viewSwitch
+      )}
+      <MultiFilter
+        allIcon={<FolderKanban aria-hidden className="size-4" />}
+        allLabel={t('meetings.filter.projects')}
+        className={filterPill}
+        label={t('meetings.col.project')}
+        onChange={(v) => write('project', v)}
+        options={projects.map((p) => ({
+          icon: (
+            <ProjectAvatar
+              className="size-5 rounded-md text-[0.55rem]"
+              color={p.color ?? null}
+              name={p.name}
+              src={p.avatarUrl}
+            />
+          ),
+          label: p.name,
+          value: String(p.id),
+        }))}
+        value={projectIds}
+      />
+      <TogglePill on={attending} onChange={(on) => write('mine', on ? ['1'] : [])}>
+        <UserCheck aria-hidden className="size-4" />
+        {t('meetings.filter.mine')}
+      </TogglePill>
+    </>
+  )
+
   return (
     <>
       <PageHeader
@@ -451,6 +498,7 @@ export const MeetingsView: React.FC<{
         ) : (
           <>
             <FilterBar
+              {...filterFold.bar}
               active={active}
               count={t('meetings.count', { n: digits(shown.length) })}
               onClear={() => {
@@ -463,49 +511,16 @@ export const MeetingsView: React.FC<{
               search={t('meetings.search')}
               value={q}
             >
-              {trash ? (
-                <>
-                  <span
-                    className={cn(
-                      filterPill,
-                      'cursor-default border-transparent bg-transparent text-muted-foreground',
-                    )}
-                  >
-                    {t('list.trash.note', { n: digits(PERSONAL_TRASH_DAYS) })}
-                  </span>
-                  {meetings.length > 0 && (
-                    <EmptyTrashButton kind="meetings" workspaceId={props.workspaceId} />
-                  )}
-                </>
-              ) : (
-                viewSwitch
-              )}
-              <MultiFilter
-                allIcon={<FolderKanban aria-hidden className="size-4" />}
-                allLabel={t('meetings.filter.projects')}
-                className={filterPill}
-                label={t('meetings.col.project')}
-                onChange={(v) => write('project', v)}
-                options={projects.map((p) => ({
-                  icon: (
-                    <ProjectAvatar
-                      className="size-5 rounded-md text-[0.55rem]"
-                      color={p.color ?? null}
-                      name={p.name}
-                      src={p.avatarUrl}
-                    />
-                  ),
-                  label: p.name,
-                  value: String(p.id),
-                }))}
-                value={projectIds}
-              />
-              <TogglePill on={attending} onChange={(on) => write('mine', on ? ['1'] : [])}>
-                <UserCheck aria-hidden className="size-4" />
-                {t('meetings.filter.mine')}
-              </TogglePill>
+              {pills}
             </FilterBar>
             <DataTable
+              toolbar={filterFold.toggle(active)}
+              toolbarBelow={filterFold.below(pills, active, () => {
+                const next = new URLSearchParams(window.location.search)
+                for (const key of ['q', 'project', 'mine']) next.delete(key)
+                replaceQuery(next.toString())
+                setParams(next)
+              })}
               columns={columns}
               data={shown}
               empty={t(

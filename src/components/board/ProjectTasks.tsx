@@ -6,6 +6,9 @@ import {
   Circle,
   CircleCheck,
   CircleDashed,
+  FilterX,
+  ImageIcon,
+  ImageOff,
   CircleDot,
   Flag,
   ListChecks,
@@ -25,7 +28,13 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Avatar } from '@/components/shell/Avatar'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { DataTable } from '@/components/ui/data-table'
-import { FilterBar, filterPill, filterPillOn, FilterToggle } from '@/components/ui/filter-bar'
+import {
+  FilterBar,
+  filterPill,
+  filterPillOn,
+  FilterToggle,
+  TogglePill,
+} from '@/components/ui/filter-bar'
 import {
   Select,
   SelectContent,
@@ -38,11 +47,19 @@ import { formatNumber, type MessageKey } from '@/lib/i18n/messages'
 import { timeAgo } from '@/lib/i18n/relative'
 import { dayStart } from '@/lib/report'
 import { normalize } from '@/lib/search'
-import { DUES, type Filters, INITIAL, parseTaskFilters, replaceQuery, taskQuery } from '@/lib/taskFilters'
+import {
+  DUES,
+  type Filters,
+  INITIAL,
+  parseTaskFilters,
+  replaceQuery,
+  taskQuery,
+} from '@/lib/taskFilters'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import { type BoardTask, CardFace } from './Board'
+import { useShowCovers } from './boardPrefs'
 import type { BoardLabel, BoardMember } from './CardDialog'
 import { CardLauncher } from './CardLauncher'
 import { TaskTick, useTaskTick } from './TaskTick'
@@ -66,6 +83,8 @@ export type ProjectTask = {
   attachments: number
   checklist: { done: number; total: number }
   completed: boolean
+  /** Address of the cover image, if the card has one. */
+  cover: null | string
   createdAt: string
   /** Who made the card (for "assigned by me"). */
   createdBy: null | number
@@ -134,8 +153,13 @@ const ListCard: React.FC<{
 }> = ({ across, labels, members, onOpen, onTick, project, task }) => {
   const { dir } = useI18n()
   const canTick = task.completed || task.assignees.length > 0
-  const { done, toggle } = useTaskTick({ canTick, completed: task.completed, onChange: onTick, taskId: task.id })
-  const face: BoardTask = { ...task, archived: false, completed: done, cover: null, order: '', repeats: false }
+  const { done, toggle } = useTaskTick({
+    canTick,
+    completed: task.completed,
+    onChange: onTick,
+    taskId: task.id,
+  })
+  const face: BoardTask = { ...task, archived: false, completed: done, order: '', repeats: false }
   return (
     <div
       className="cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -149,7 +173,10 @@ const ListCard: React.FC<{
         canTick={canTick}
         footer={
           across && project ? (
-            <span className="flex items-center gap-2 ps-6 text-xs font-medium text-muted-foreground" title={project.name}>
+            <span
+              className="flex items-center gap-2 ps-6 text-xs font-medium text-muted-foreground"
+              title={project.name}
+            >
               <ProjectAvatar
                 className="size-5 rounded-md text-[0.55rem]"
                 color={project.color}
@@ -171,7 +198,10 @@ const ListCard: React.FC<{
 }
 
 /** A filter that arrived with a link: shown so the list explains itself, and removable. */
-const RemovablePill: React.FC<{ children: React.ReactNode; onRemove: () => void }> = ({ children, onRemove }) => (
+const RemovablePill: React.FC<{ children: React.ReactNode; onRemove: () => void }> = ({
+  children,
+  onRemove,
+}) => (
   <button className={cn(filterPill, filterPillOn)} onClick={onRemove} type="button">
     {children}
     <X aria-hidden className="size-3.5" />
@@ -223,6 +253,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
   const [openId, setOpenId] = useState<null | number>(null)
   // Ticks done here show at once (and count for the status filter) until fresh data arrives.
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [showCovers, setShowCovers] = useShowCovers()
   const [ticks, setTicks] = useState<Record<number, boolean>>({})
   useEffect(() => setTicks({}), [tasks])
   const all = useMemo(
@@ -256,13 +287,20 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
         return false
       if (
         filters.done &&
-        !(task.completed && task.completedAt && Date.parse(task.completedAt) >= dayStart(now.getTime()) - (filters.done - 1) * DAY)
+        !(
+          task.completed &&
+          task.completedAt &&
+          Date.parse(task.completedAt) >= dayStart(now.getTime()) - (filters.done - 1) * DAY
+        )
       )
         return false
       if (filters.approval) {
         if (task.status !== 'done') return false
         if (filters.approval === 'pending' && task.approved) return false
-        if (filters.approval === 'mine' && (!task.approvers.includes(meId) || task.approvals.includes(meId)))
+        if (
+          filters.approval === 'mine' &&
+          (!task.approvers.includes(meId) || task.approvals.includes(meId))
+        )
           return false
       }
       if (
@@ -290,7 +328,11 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
       if (filters.priority.length && !filters.priority.includes(task.priority)) return false
       // The dashboard's list: my late cards, and done ones waiting for my tick (dated or not).
       if (filters.due === 'followup') {
-        const late = !task.completed && !!task.dueDate && new Date(task.dueDate) < now && task.assignees.includes(meId)
+        const late =
+          !task.completed &&
+          !!task.dueDate &&
+          new Date(task.dueDate) < now &&
+          task.assignees.includes(meId)
         const toApprove =
           task.status === 'done' && task.approvers.includes(meId) && !task.approvals.includes(meId)
         if (!late && !toApprove) return false
@@ -362,32 +404,45 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
             .map((id) => lookup.labels.get(id))
             .filter((l): l is BoardLabel => Boolean(l))
           return (
-            <span className="flex min-w-60 flex-col items-start gap-1">
-              <button data-shortcut="item"
-                className={cn(
-                  'cursor-pointer text-start leading-6 font-medium [overflow-wrap:anywhere] hover:text-primary focus-visible:text-primary',
-                  task.completed && 'text-muted-foreground line-through decoration-foreground/30',
-                )}
-                dir={dir}
-                onClick={() => setOpenId(task.id)}
-                type="button"
-              >
-                {task.title}
-              </button>
-              {taskLabels.length > 0 && (
-                <span className="flex flex-wrap gap-1">
-                  {taskLabels.map((l) => (
-                    <span
-                      key={l.id}
-                      className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-bold text-white"
-                      style={{ background: l.color }}
-                    >
-                      <Tag aria-hidden className="size-3 shrink-0" />
-                      {l.name}
-                    </span>
-                  ))}
-                </span>
+            <span className="flex min-w-60 items-center gap-3">
+              {showCovers && task.cover && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  alt=""
+                  className="h-10 w-16 shrink-0 cursor-pointer rounded-lg object-cover"
+                  loading="lazy"
+                  onClick={() => setOpenId(task.id)}
+                  src={task.cover}
+                />
               )}
+              <span className="flex min-w-0 flex-col items-start gap-1">
+                <button
+                  data-shortcut="item"
+                  className={cn(
+                    'cursor-pointer text-start leading-6 font-medium [overflow-wrap:anywhere] hover:text-primary focus-visible:text-primary',
+                    task.completed && 'text-muted-foreground line-through decoration-foreground/30',
+                  )}
+                  dir={dir}
+                  onClick={() => setOpenId(task.id)}
+                  type="button"
+                >
+                  {task.title}
+                </button>
+                {taskLabels.length > 0 && (
+                  <span className="flex flex-wrap gap-1">
+                    {taskLabels.map((l) => (
+                      <span
+                        key={l.id}
+                        className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-bold text-white"
+                        style={{ background: l.color }}
+                      >
+                        <Tag aria-hidden className="size-3 shrink-0" />
+                        {l.name}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </span>
             </span>
           )
         },
@@ -486,10 +541,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
             .filter((m): m is BoardMember => Boolean(m))
           if (!people.length) return none
           return (
-            <span
-              className="flex -space-x-1.5"
-              title={people.map((m) => m.display).join('، ')}
-            >
+            <span className="flex -space-x-1.5" title={people.map((m) => m.display).join('، ')}>
               {people.slice(0, 3).map((m) => (
                 <Avatar
                   key={m.id}
@@ -561,7 +613,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
         sortDescFirst: true,
       },
     ]
-  }, [across, locale, lookup, t])
+  }, [across, locale, lookup, showCovers, t])
 
   if (!tasks.length)
     return (
@@ -575,6 +627,191 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
       </section>
     )
 
+  const pills = (
+    <>
+      <span className="contents max-sm:hidden">
+        <TogglePill on={showCovers} onChange={setShowCovers}>
+          <ImageIcon aria-hidden className="size-4" />
+          {t('ptasks.filter.covers')}
+        </TogglePill>
+      </span>
+      <div
+        aria-label={t('ptasks.status')}
+        className="flex h-9 shrink-0 items-center gap-0.5 rounded-full border bg-card p-0.5"
+        role="group"
+      >
+        {(['open', 'done', 'any'] as const).map((value) => {
+          const Icon = value === 'open' ? Circle : value === 'done' ? CircleCheck : CircleDashed
+          return (
+            <button
+              aria-pressed={status === value}
+              className={cn(
+                'flex h-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:text-foreground',
+                status === value && 'bg-primary/10 text-primary hover:text-primary',
+              )}
+              key={value}
+              onClick={() => set('status', value === 'any' ? [] : [value])}
+              type="button"
+            >
+              <Icon aria-hidden className="size-4" />
+              {t(`ptasks.status.${value}`)}
+            </button>
+          )
+        })}
+      </div>
+      {filters.done && (
+        <RemovablePill onRemove={() => set('done', null)}>
+          <CircleCheck aria-hidden className="size-4" />
+          {t('ptasks.doneWithin', { n: filters.done })}
+        </RemovablePill>
+      )}
+      {filters.approval && (
+        <RemovablePill onRemove={() => set('approval', null)}>
+          <Stamp aria-hidden className="size-4" />
+          {t(`ptasks.approval.${filters.approval}`)}
+        </RemovablePill>
+      )}
+      <MultiFilter
+        className={filterPill}
+        allIcon={<Tag aria-hidden className="size-4 text-muted-foreground" />}
+        allLabel={t('ptasks.label.all')}
+        label={t('ptasks.label')}
+        onChange={(v) => set('label', v)}
+        options={labelOptions.map(([key, l]) => ({
+          icon: <Tag aria-hidden className="size-4" style={{ color: l.color }} />,
+          label: l.name,
+          value: key,
+        }))}
+        value={filters.label}
+      />
+      {across && (
+        <MultiFilter
+          className={filterPill}
+          allIcon={<ProjectIcon aria-hidden className="size-4 text-muted-foreground" />}
+          allLabel={t('ptasks.project.all')}
+          label={t('ptasks.project')}
+          onChange={(v) => set('project', v)}
+          options={projects.map((p) => ({
+            icon: (
+              <ProjectIcon aria-hidden className="size-4" style={{ color: listColor(p.color) }} />
+            ),
+            label: p.name,
+            value: String(p.id),
+          }))}
+          value={filters.project}
+        />
+      )}
+      <MultiFilter
+        className={filterPill}
+        allIcon={<CircleDot aria-hidden className="size-4 text-muted-foreground" />}
+        allLabel={t('ptasks.stage.all')}
+        label={t('ptasks.stage')}
+        onChange={(v) => set('stage', v)}
+        options={BOARD_STATUSES.map((s) => ({
+          icon: <CircleDot aria-hidden className="size-4" style={{ color: STATUS_COLOR[s] }} />,
+          label: t(STATUS_LABEL[s]),
+          value: s,
+        }))}
+        value={filters.stage}
+      />
+      <MultiFilter
+        className={filterPill}
+        allIcon={<Flag aria-hidden className="size-4 text-muted-foreground" />}
+        allLabel={t('ptasks.priority.all')}
+        label={t('ptasks.priority')}
+        onChange={(v) => set('priority', v)}
+        options={PRIORITIES.map((p) => ({
+          icon: <Flag aria-hidden className={cn('size-4', PRIORITY_FLAG[p])} />,
+          label: t(PRIORITY_LABEL[p]),
+          value: p,
+        }))}
+        value={filters.priority}
+      />
+      {/* Presets, then a date range picked on a calendar that opens under the filter. */}
+      <DueRangePicker
+        onChange={(range) =>
+          setFilters((f) => ({ ...f, due: range ? 'range' : 'all', range: range ?? null }))
+        }
+        onOpenChange={setRanging}
+        open={ranging}
+        value={filters.range}
+      >
+        <FilterSelect
+          label={t('ptasks.due')}
+          onChange={(v) => {
+            // The last option only opens the calendar; the filter changes on "Apply".
+            if (v === 'pick') {
+              setTimeout(() => setRanging(true), 0)
+              return
+            }
+            setFilters((f) => ({ ...f, due: v as Filters['due'], range: null }))
+          }}
+          value={filters.due}
+        >
+          {DUES.map((d) => (
+            <SelectItem key={d} value={d}>
+              <CalendarClock
+                aria-hidden
+                className={cn(
+                  'size-4',
+                  d === 'overdue' ? 'text-destructive' : 'text-muted-foreground',
+                )}
+              />
+              {t(`ptasks.due.${d}` as MessageKey)}
+            </SelectItem>
+          ))}
+          {filters.range && (
+            <SelectItem value="range">
+              <CalendarRange aria-hidden className="size-4 text-primary" />
+              {rangeLabel(filters.range, locale)}
+            </SelectItem>
+          )}
+          <SelectSeparator />
+          <SelectItem value="pick">
+            <CalendarRange aria-hidden className="size-4 text-muted-foreground" />
+            {t(filters.range ? 'ptasks.due.rangeChange' : 'ptasks.due.rangePick')}
+          </SelectItem>
+        </FilterSelect>
+      </DueRangePicker>
+      <MultiFilter
+        className={filterPill}
+        allIcon={<Users aria-hidden className="size-4 text-muted-foreground" />}
+        allLabel={t('ptasks.assignee.all')}
+        label={t('ptasks.assignee')}
+        onChange={(v) => set('assignee', v)}
+        options={[
+          {
+            icon: <UserRoundCheck aria-hidden className="size-4 text-muted-foreground" />,
+            label: t('ptasks.assignee.me'),
+            value: 'me',
+          },
+          {
+            icon: <CircleCheck aria-hidden className="size-4 text-muted-foreground" />,
+            label: t('ptasks.assignee.mine'),
+            value: 'mine',
+          },
+          {
+            icon: <Send aria-hidden className="size-4 text-muted-foreground" />,
+            label: t('ptasks.assignee.byMe'),
+            value: 'byMe',
+          },
+          {
+            icon: <UserRoundX aria-hidden className="size-4 text-muted-foreground" />,
+            label: t('ptasks.assignee.none'),
+            value: 'none',
+          },
+          ...members.map((m, i) => ({
+            divider: i === 0,
+            icon: <Avatar className="size-5" id={m.id} name={m.name} src={m.avatarUrl} />,
+            label: m.display,
+            value: String(m.id),
+          })),
+        ]}
+        value={filters.assignee}
+      />
+    </>
+  )
+
   return (
     <section
       aria-label={t(across ? 'nav.tasks' : 'project.tab.tasks')}
@@ -582,6 +819,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
     >
       <FilterBar
         active={filtered}
+        detached
         hideToggle
         onOpenChange={setFiltersOpen}
         open={filtersOpen}
@@ -595,188 +833,56 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
         search={t('ptasks.search')}
         value={filters.q}
       >
-        <div
-          aria-label={t('ptasks.status')}
-          className="flex h-9 shrink-0 items-center gap-0.5 rounded-full border bg-card p-0.5"
-          role="group"
-        >
-          {(['open', 'done', 'any'] as const).map((value) => {
-            const Icon = value === 'open' ? Circle : value === 'done' ? CircleCheck : CircleDashed
-            return (
-              <button
-                aria-pressed={status === value}
-                className={cn(
-                  'flex h-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:text-foreground',
-                  status === value && 'bg-primary/10 text-primary hover:text-primary',
-                )}
-                key={value}
-                onClick={() => set('status', value === 'any' ? [] : [value])}
-                type="button"
-              >
-                <Icon aria-hidden className="size-4" />
-                {t(`ptasks.status.${value}`)}
-              </button>
-            )
-          })}
-        </div>
-        {filters.done && (
-          <RemovablePill onRemove={() => set('done', null)}>
-            <CircleCheck aria-hidden className="size-4" />
-            {t('ptasks.doneWithin', { n: filters.done })}
-          </RemovablePill>
-        )}
-        {filters.approval && (
-          <RemovablePill onRemove={() => set('approval', null)}>
-            <Stamp aria-hidden className="size-4" />
-            {t(`ptasks.approval.${filters.approval}`)}
-          </RemovablePill>
-        )}
-        <MultiFilter
-          className={filterPill}
-          allIcon={<Tag aria-hidden className="size-4 text-muted-foreground" />}
-          allLabel={t('ptasks.label.all')}
-          label={t('ptasks.label')}
-          onChange={(v) => set('label', v)}
-          options={labelOptions.map(([key, l]) => ({
-            icon: <Tag aria-hidden className="size-4" style={{ color: l.color }} />,
-            label: l.name,
-            value: key,
-          }))}
-          value={filters.label}
-        />
-        {across && (
-          <MultiFilter
-            className={filterPill}
-            allIcon={<ProjectIcon aria-hidden className="size-4 text-muted-foreground" />}
-            allLabel={t('ptasks.project.all')}
-            label={t('ptasks.project')}
-            onChange={(v) => set('project', v)}
-            options={projects.map((p) => ({
-              icon: (
-                <ProjectIcon aria-hidden className="size-4" style={{ color: listColor(p.color) }} />
-              ),
-              label: p.name,
-              value: String(p.id),
-            }))}
-            value={filters.project}
-          />
-        )}
-        <MultiFilter
-          className={filterPill}
-          allIcon={<CircleDot aria-hidden className="size-4 text-muted-foreground" />}
-          allLabel={t('ptasks.stage.all')}
-          label={t('ptasks.stage')}
-          onChange={(v) => set('stage', v)}
-          options={BOARD_STATUSES.map((s) => ({
-            icon: <CircleDot aria-hidden className="size-4" style={{ color: STATUS_COLOR[s] }} />,
-            label: t(STATUS_LABEL[s]),
-            value: s,
-          }))}
-          value={filters.stage}
-        />
-        <MultiFilter
-          className={filterPill}
-          allIcon={<Flag aria-hidden className="size-4 text-muted-foreground" />}
-          allLabel={t('ptasks.priority.all')}
-          label={t('ptasks.priority')}
-          onChange={(v) => set('priority', v)}
-          options={PRIORITIES.map((p) => ({
-            icon: <Flag aria-hidden className={cn('size-4', PRIORITY_FLAG[p])} />,
-            label: t(PRIORITY_LABEL[p]),
-            value: p,
-          }))}
-          value={filters.priority}
-        />
-        {/* Presets, then a date range picked on a calendar that opens under the filter. */}
-        <DueRangePicker
-          onChange={(range) => setFilters((f) => ({ ...f, due: range ? 'range' : 'all', range: range ?? null }))}
-          onOpenChange={setRanging}
-          open={ranging}
-          value={filters.range}
-        >
-          <FilterSelect
-            label={t('ptasks.due')}
-            onChange={(v) => {
-              // The last option only opens the calendar; the filter changes on "Apply".
-              if (v === 'pick') {
-                setTimeout(() => setRanging(true), 0)
-                return
-              }
-              setFilters((f) => ({ ...f, due: v as Filters['due'], range: null }))
-            }}
-            value={filters.due}
-          >
-            {DUES.map((d) => (
-              <SelectItem key={d} value={d}>
-                <CalendarClock
-                  aria-hidden
-                  className={cn(
-                    'size-4',
-                    d === 'overdue' ? 'text-destructive' : 'text-muted-foreground',
-                  )}
-                />
-                {t(`ptasks.due.${d}` as MessageKey)}
-              </SelectItem>
-            ))}
-            {filters.range && (
-              <SelectItem value="range">
-                <CalendarRange aria-hidden className="size-4 text-primary" />
-                {rangeLabel(filters.range, locale)}
-              </SelectItem>
-            )}
-            <SelectSeparator />
-            <SelectItem value="pick">
-              <CalendarRange aria-hidden className="size-4 text-muted-foreground" />
-              {t(filters.range ? 'ptasks.due.rangeChange' : 'ptasks.due.rangePick')}
-            </SelectItem>
-          </FilterSelect>
-        </DueRangePicker>
-        <MultiFilter
-          className={filterPill}
-          allIcon={<Users aria-hidden className="size-4 text-muted-foreground" />}
-          allLabel={t('ptasks.assignee.all')}
-          label={t('ptasks.assignee')}
-          onChange={(v) => set('assignee', v)}
-          options={[
-            {
-              icon: <UserRoundCheck aria-hidden className="size-4 text-muted-foreground" />,
-              label: t('ptasks.assignee.me'),
-              value: 'me',
-            },
-            {
-              icon: <CircleCheck aria-hidden className="size-4 text-muted-foreground" />,
-              label: t('ptasks.assignee.mine'),
-              value: 'mine',
-            },
-            {
-              icon: <Send aria-hidden className="size-4 text-muted-foreground" />,
-              label: t('ptasks.assignee.byMe'),
-              value: 'byMe',
-            },
-            {
-              icon: <UserRoundX aria-hidden className="size-4 text-muted-foreground" />,
-              label: t('ptasks.assignee.none'),
-              value: 'none',
-            },
-            ...members.map((m, i) => ({
-              divider: i === 0,
-              icon: <Avatar className="size-5" id={m.id} name={m.name} src={m.avatarUrl} />,
-              label: m.display,
-              value: String(m.id),
-            })),
-          ]}
-          value={filters.assignee}
-        />
+        {pills}
       </FilterBar>
 
       <DataTable
         toolbar={
-          <FilterToggle
-            active={filtered}
-            className="max-sm:size-9"
-            onClick={() => setFiltersOpen((v) => !v)}
-            open={filtersOpen}
-          />
+          <>
+            <FilterToggle
+              active={filtered}
+              className="max-sm:size-9"
+              onClick={() => setFiltersOpen((v) => !v)}
+              open={filtersOpen}
+            />
+            <button
+              aria-label={t(showCovers ? 'board.covers.hide' : 'board.covers.show')}
+              aria-pressed={showCovers}
+              className={cn(
+                'grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border bg-card transition-colors hover:bg-muted',
+                showCovers && 'border-primary/40 bg-primary/10 text-primary',
+              )}
+              onClick={() => setShowCovers(!showCovers)}
+              title={t(showCovers ? 'board.covers.hide' : 'board.covers.show')}
+              type="button"
+            >
+              {showCovers ? (
+                <ImageIcon aria-hidden className="size-4" />
+              ) : (
+                <ImageOff aria-hidden className="size-4" />
+              )}
+            </button>
+          </>
+        }
+        toolbarBelow={
+          filtersOpen ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {pills}
+              {filtered && (
+                <button
+                  className={cn(
+                    filterPill,
+                    'border-transparent bg-transparent text-muted-foreground',
+                  )}
+                  onClick={() => setFilters((f) => ({ ...NONE, sort: f.sort, status: f.status }))}
+                  type="button"
+                >
+                  <FilterX aria-hidden className="size-4" />
+                  {t('ptasks.clear')}
+                </button>
+              )}
+            </div>
+          ) : null
         }
         card={(task) => (
           <ListCard

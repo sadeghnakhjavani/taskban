@@ -580,7 +580,14 @@ body {
     z-index: 1;
     width: auto;
   }
-  .tb-cards tr:has(td[data-role='lead']) td[data-role='title'] {
+  /* A lead control that joins the actions on cards (it is repeated inside the actions cell). */
+  .tb-cards td.tb-lead-hidden {
+    display: none;
+  }
+  .tb-cards tr:has(td.tb-lead-hidden) td[data-role='title'] {
+    padding-inline-end: 3.25rem;
+  }
+  .tb-cards tr:has(td[data-role='lead']:not(.tb-lead-hidden)) td[data-role='title'] {
     padding-inline-start: 2.25rem;
   }
   .tb-cards tr:has(td[data-role='actions']) td[data-role='title'] {
@@ -593,6 +600,9 @@ body {
     font-size: 0.6875rem;
     font-weight: 500;
     color: var(--muted-foreground);
+  }
+  .tb-cards td[data-role='footer'] {
+    grid-column: 1 / -1;
   }
   /* Cells keep their desktop minimum widths inside the narrow card. */
   .tb-cards td [class*='min-w-'] {

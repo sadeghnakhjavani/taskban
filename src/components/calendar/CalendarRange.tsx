@@ -138,7 +138,10 @@ export const ModeToggle: React.FC<{ onChange: (mode: CalMode) => void; value: Ca
 }) => {
   const { t } = useI18n()
   return (
-    <div className="flex h-9 overflow-hidden rounded-full border bg-card max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none" role="group">
+    <div
+      className="flex h-9 overflow-hidden rounded-full border bg-card max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
+      role="group"
+    >
       {(['calendar', 'tasks'] as const).map((mode, i) => {
         const Icon = mode === 'calendar' ? CalendarDays : CircleCheck
         return (

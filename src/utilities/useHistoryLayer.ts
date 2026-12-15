@@ -34,12 +34,14 @@ export const useHistoryLayer = (key: string, open: boolean, onBack: () => void) 
     return () => {
       window.removeEventListener('popstate', onPop)
       openRef.current = false
-      // Closed without Back: drop our entry (later, so a remount in development keeps it).
+      // Closed without Back: drop our entry. Later, so a remount in development keeps it, and so a
+      // dialog that closes and then navigates (router.push) has pushed its new page by then: that
+      // replaces the history state, so the check below sees our key gone and leaves the new page be.
       setTimeout(() => {
         if (openRef.current || !pushed.current) return
         pushed.current = false
         if ((window.history.state as Record<string, unknown> | null)?.[key]) window.history.back()
-      }, 0)
+      }, 200)
     }
   }, [key, open])
 }

@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ScrollTabs } from '@/components/ui/scroll-tabs'
 import { Textarea } from '@/components/ui/textarea'
 import type { MessageKey } from '@/lib/i18n/messages'
 import { useI18n } from '@/providers/I18n'
@@ -297,7 +298,7 @@ export const ProjectNav: React.FC<{
       aria-label={project.name}
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b"
     >
-      <div className="-mb-px flex items-end gap-1 overflow-x-auto">
+      <ScrollTabs className="-mb-px flex max-w-full min-w-0 items-end gap-1">
         {tabs.map(({ href, icon: Icon, label }) => {
           const active = pathname === href
           return (
@@ -318,7 +319,7 @@ export const ProjectNav: React.FC<{
             </Link>
           )
         })}
-      </div>
+      </ScrollTabs>
 
       <div className="flex items-center gap-0.5 pb-1.5">
         {onBoard && (

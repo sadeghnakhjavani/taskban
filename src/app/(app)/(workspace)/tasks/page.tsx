@@ -21,7 +21,7 @@ export default async function TasksPage() {
   const payload = await getPayload({ config: configPromise })
   return (
     <>
-      <PageHeader subtitle={t('tasks.subtitle')} title={t('nav.tasks')} />
+      <PageHeader compactOnPhone subtitle={t('tasks.subtitle')} title={t('nav.tasks')} />
       <ProjectTasks scope="all" {...await loadTaskRows(payload, user)} />
     </>
   )

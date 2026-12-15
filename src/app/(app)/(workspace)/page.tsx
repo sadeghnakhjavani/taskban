@@ -387,9 +387,14 @@ export default async function Dashboard() {
                 {t('dash.chip.clear')}
               </li>
             )}
-            <li className="flex min-h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold ring-1 ring-white/15 backdrop-blur">
-              <CalendarDays aria-hidden className="size-3.5" />
-              <time dateTime={new Date(now).toISOString()}>{longDay.format(now)}</time>
+            <li>
+              <Link
+                className="flex min-h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold ring-1 ring-white/15 backdrop-blur transition-colors hover:bg-white/20"
+                href="/calendar"
+              >
+                <CalendarDays aria-hidden className="size-3.5" />
+                <time dateTime={new Date(now).toISOString()}>{longDay.format(now)}</time>
+              </Link>
             </li>
           </ul>
         </div>

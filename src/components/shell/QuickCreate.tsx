@@ -69,10 +69,10 @@ export const QuickCreate: React.FC = () => {
   return (
     <>
       {open && <div aria-hidden className="fixed inset-0 z-40 bg-background/50 backdrop-blur-[1px]" onClick={closeAll} />}
-      <div className="fixed inset-x-0 bottom-32 z-50 flex flex-col items-center gap-3 lg:inset-x-auto lg:end-5 lg:bottom-5 lg:items-end">
+      <div className="pointer-events-none fixed inset-x-0 bottom-32 z-50 flex flex-col items-center gap-3 lg:inset-x-auto lg:end-5 lg:bottom-5 lg:items-end">
         <ul aria-hidden={!open} className="flex flex-col items-center gap-3 lg:items-end">
           {noteMenu && (
-            <li className="origin-bottom transition-all duration-200 ease-out lg:origin-bottom-right" style={{ transitionDelay: open ? `${items.length * 45}ms` : '0ms' }}>
+            <li className="pointer-events-auto origin-bottom transition-all duration-200 ease-out lg:origin-bottom-right" style={{ transitionDelay: open ? `${items.length * 45}ms` : '0ms' }}>
               <button
                 className="flex h-12 cursor-pointer items-center gap-2.5 rounded-full border bg-card ps-2 pe-5 text-sm font-semibold shadow-lg transition-colors hover:border-primary/40 hover:bg-muted"
                 onClick={() => setNoteMenu(false)}
@@ -91,7 +91,7 @@ export const QuickCreate: React.FC = () => {
               key={label}
               className={cn(
                 'origin-bottom transition-all duration-200 ease-out lg:origin-bottom-right',
-                open ? 'translate-y-0 scale-100 opacity-100' : 'pointer-events-none translate-y-4 scale-75 opacity-0',
+                open ? 'pointer-events-auto translate-y-0 scale-100 opacity-100' : 'pointer-events-none translate-y-4 scale-75 opacity-0',
               )}
               // The nearest item comes out first.
               style={{ transitionDelay: open ? `${(items.length - 1 - i) * 45}ms` : '0ms' }}
@@ -119,7 +119,7 @@ export const QuickCreate: React.FC = () => {
         <button
           aria-expanded={open}
           aria-label={t('quick.new')}
-          className="hidden size-14 cursor-pointer place-items-center rounded-2xl bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 active:scale-95 lg:grid"
+          className="pointer-events-auto hidden size-14 cursor-pointer place-items-center rounded-2xl bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 active:scale-95 lg:grid"
           onClick={() => (noteMenu ? setNoteMenu(false) : setOpen((o) => !o))}
           title={t('quick.new')}
           type="button"

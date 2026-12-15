@@ -513,3 +513,72 @@ body {
   border-radius: 0.5rem;
   box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.35) !important;
 }
+
+/* Data tables (DataTable) become cards on phones: one card per row, the first labelled column as its title,
+   leading controls (tick, pin) and actions pinned to the card's corners, and the other columns as
+   small label/value pairs in two columns. Columns that are `hidden` stay hidden. */
+@media (max-width: 767.98px) {
+  .tb-cards table,
+  .tb-cards tbody {
+    display: block;
+  }
+  .tb-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .tb-cards tbody > tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem 0.75rem;
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .tb-cards td {
+    display: block;
+    min-width: 0;
+    width: auto;
+    padding: 0;
+  }
+  .tb-cards td.hidden {
+    display: none;
+  }
+  .tb-cards td:not([data-role]),
+  .tb-cards td[data-role='title'] {
+    grid-column: 1 / -1;
+  }
+  .tb-cards td[data-role='lead'] {
+    position: absolute;
+    inset-inline-start: 0.75rem;
+    top: 0.75rem;
+    z-index: 1;
+  }
+  .tb-cards td[data-role='actions'] {
+    position: absolute;
+    inset-inline-end: 0.5rem;
+    top: 0.5rem;
+    z-index: 1;
+    width: auto;
+  }
+  .tb-cards tr:has(td[data-role='lead']) td[data-role='title'] {
+    padding-inline-start: 2.25rem;
+  }
+  .tb-cards tr:has(td[data-role='actions']) td[data-role='title'] {
+    padding-inline-end: 4.5rem;
+  }
+  .tb-cards td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  /* Cells keep their desktop minimum widths inside the narrow card. */
+  .tb-cards td [class*='min-w-'] {
+    min-width: 0;
+  }
+}

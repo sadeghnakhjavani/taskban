@@ -68,13 +68,20 @@ export function DataTable<T>({
     sortDescFirst: false,
     state: { sorting: sorting ?? own },
   })
+  // Below md the table is laid out as cards (see .tb-cards in globals.css): the first labelled
+  // column is the card's title, the unlabelled columns before it are leading controls (tick, pin),
+  // unlabelled ones after it are actions, and the rest are label/value fields.
+  const headers = table.getAllLeafColumns().map((c) => c.columnDef.header)
+  const titleAt = headers.findIndex((h) => typeof h === 'string')
+  const roleOf = (index: number) =>
+    index < titleAt ? 'lead' : index === titleAt ? 'title' : typeof headers[index] !== 'string' ? 'actions' : 'field'
   const sorted = table.getRowModel().rows
   const rows = pinned
     ? [...sorted].sort((a, b) => Number(pinned(b.original)) - Number(pinned(a.original)))
     : sorted
 
   return (
-    <div className="overflow-hidden rounded-2xl border bg-card">
+    <div className="tb-cards overflow-hidden rounded-2xl border bg-card">
       <Table aria-label={label}>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
@@ -127,11 +134,20 @@ export function DataTable<T>({
                     : undefined
                 }
               >
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell className={cell.column.columnDef.meta?.className} key={cell.id}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
+                {row.getVisibleCells().map((cell, index) => {
+                  const role = roleOf(index)
+                  const header = cell.column.columnDef.header
+                  return (
+                    <TableCell
+                      className={cell.column.columnDef.meta?.className}
+                      data-label={role === 'field' && typeof header === 'string' ? header : undefined}
+                      data-role={role}
+                      key={cell.id}
+                    >
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  )
+                })}
               </TableRow>
             ))
           ) : (

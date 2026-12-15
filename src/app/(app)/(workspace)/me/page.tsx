@@ -27,6 +27,7 @@ import { Avatar } from '@/components/shell/Avatar'
 import { LanguageSwitch } from '@/components/shell/LanguageSwitch'
 import { Card, PageHeader } from '@/components/shell/Page'
 import { ThemeSwitch } from '@/components/shell/ThemeSwitch'
+import { ScrollTabs } from '@/components/ui/scroll-tabs'
 import { cn } from '@/utilities/cn'
 import { localizeDigits } from '@/lib/i18n/digits'
 import { userReq } from '@/lib/auth/userReq'
@@ -201,7 +202,7 @@ export default async function MePage({
           </Card>
 
           <nav aria-label={t('me.title')} className="border-b">
-            <div className="-mb-px flex items-end gap-1 overflow-x-auto [scrollbar-width:none]">
+            <ScrollTabs className="-mb-px flex items-end gap-1">
               {SECTIONS.map((id) => {
                 const Icon = TAB_ICONS[id]
                 const active = id === tab
@@ -224,7 +225,7 @@ export default async function MePage({
                   </Link>
                 )
               })}
-            </div>
+            </ScrollTabs>
           </nav>
 
           {tab === 'profile' && (

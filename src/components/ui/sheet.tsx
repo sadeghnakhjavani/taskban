@@ -5,9 +5,21 @@ import * as SheetPrimitive from '@radix-ui/react-dialog'
 import { XIcon } from 'lucide-react'
 
 import { cn } from '@/utilities/cn'
+import { useHistoryLayer } from '@/utilities/useHistoryLayer'
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+/**
+ * Like Radix's root, plus a browser-history layer while open: Back (or the phone's back gesture)
+ * closes this overlay and leaves you on the page behind it, instead of going to the previous page.
+ */
+function Sheet({ defaultOpen, onOpenChange, open, ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  const [own, setOwn] = React.useState(defaultOpen ?? false)
+  const isOpen = open ?? own
+  const change = (next: boolean) => {
+    setOwn(next)
+    onOpenChange?.(next)
+  }
+  useHistoryLayer(`tbSheet${React.useId()}`, isOpen, () => change(false))
+  return <SheetPrimitive.Root data-slot="sheet" onOpenChange={change} open={isOpen} {...props} />
 }
 
 function SheetTrigger({ ...props }: React.ComponentProps<typeof SheetPrimitive.Trigger>) {

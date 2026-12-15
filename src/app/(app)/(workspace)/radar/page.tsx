@@ -30,6 +30,7 @@ import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { formatNumber, type MessageKey } from '@/lib/i18n/messages'
 import { asRange, buildReport, RANGES, type ReportTask } from '@/lib/report'
 import { type Filters, tasksHref } from '@/lib/taskFilters'
+import { ScrollTabs } from '@/components/ui/scroll-tabs'
 import { cn } from '@/utilities/cn'
 
 import { pageContext } from '../session'
@@ -254,7 +255,8 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
         title={t('nav.radar')}
       />
 
-      <nav aria-label={t('nav.radar')} className="tb-rise -mt-4 mb-5 flex gap-6 border-b">
+      <nav aria-label={t('nav.radar')} className="tb-rise -mt-4 mb-5 border-b">
+        <ScrollTabs className="flex gap-6">
         {TABS.map(({ icon: Icon, key }) => (
           <Link
             aria-current={key === tab ? 'page' : undefined}
@@ -267,6 +269,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
             {t(`radar.tab.${key}`)}
           </Link>
         ))}
+        </ScrollTabs>
       </nav>
 
       {!projects.length ? (

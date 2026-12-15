@@ -109,6 +109,7 @@ export const ProjectMembers: React.FC<{
           </span>
         ),
         header: t('team.col.mobile'),
+        meta: { noCaption: true },
       },
       {
         accessorFn: (p) => p.projectRole ?? '',
@@ -134,6 +135,7 @@ export const ProjectMembers: React.FC<{
         ),
         header: t('team.col.role'),
         id: 'role',
+        meta: { noCaption: true },
       },
       {
         cell: ({ row: { original: p } }) => (

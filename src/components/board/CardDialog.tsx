@@ -1282,9 +1282,13 @@ export const CardDialog: React.FC<{
               )}
               <header
                 className="flex flex-col gap-3 px-6 pt-5 pb-4 max-sm:gap-2.5 max-sm:px-4 max-sm:pt-3 max-sm:pb-3"
-                style={{
-                  background: `linear-gradient(180deg, color-mix(in oklch, ${STATUS_COLOR[status]} 18%, transparent), transparent)`,
-                }}
+                style={
+                  editing
+                    ? {
+                        background: `linear-gradient(180deg, color-mix(in oklch, ${STATUS_COLOR[status]} 18%, transparent), transparent)`,
+                      }
+                    : undefined
+                }
               >
                 <div className="flex items-center justify-between gap-2 max-sm:hidden">
                   {pills}

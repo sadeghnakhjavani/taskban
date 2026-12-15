@@ -32,6 +32,8 @@ declare module '@tanstack/react-table' {
     className?: string
     /** Cards: a full-width line at the foot of the card, without a caption. */
     footer?: boolean
+    /** Cards: a field shown without its caption. */
+    noCaption?: boolean
   }
 }
 
@@ -259,7 +261,9 @@ export function DataTable<T>({
                       <TableCell
                         className={cell.column.columnDef.meta?.className}
                         data-label={
-                          role === 'field' && typeof header === 'string' ? header : undefined
+                          role === 'field' && typeof header === 'string' && !cell.column.columnDef.meta?.noCaption
+                            ? header
+                            : undefined
                         }
                         data-role={role}
                         key={cell.id}

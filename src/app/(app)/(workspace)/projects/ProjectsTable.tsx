@@ -475,15 +475,15 @@ export const ProjectsTable: React.FC<{
           const pins = list.filter((p) => p.pinned).sort((a, b) => order(a) - order(b))
           const rest = list.filter((p) => !p.pinned)
           return (
-            <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex min-w-0 flex-col gap-4">
               {pins.length > 0 && (
                 <SortablePins
-                  className="flex flex-col gap-3"
+                  className="flex flex-col gap-4"
                   items={pins.map((p) => ({ card: card(p), id: p.id }))}
                 />
               )}
               {rest.length > 0 && (
-                <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
                   {rest.map((p) => (
                     <ProjectTile
                       key={p.id}

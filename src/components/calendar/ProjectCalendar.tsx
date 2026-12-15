@@ -37,7 +37,8 @@ import {
   startOfDay,
   ymd,
 } from '@/components/board/DuePicker'
-import { MonthJump, ViewSwitch } from './CalendarViews'
+import { ScheduleList } from './CalendarRange'
+import { type CalItem, MonthJump, ViewSwitch } from './CalendarViews'
 import { MultiFilter } from '@/components/board/MultiFilter'
 import { useFilterFold } from '@/components/ui/filter-bar'
 import type { ProjectTask, ProjectTaskData } from '@/components/board/ProjectTasks'
@@ -430,49 +431,62 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
     )
   }
 
+  // The same schedule list as «My calendar»: a row per day, each card as a dot, its time and title.
   const upcoming = () => {
-    const late = shown.filter(overdue)
-    const days = Array.from({ length: AHEAD_DAYS }, (_, i) => shiftDays(today, i))
-      .map((day) => ({
-        day,
-        // Overdue cards are listed once, at the top.
-        entries: entriesOf(day).filter((e) => e.kind !== 'task' || !overdue(e.task)),
-        holiday: holidays.get(dayKey(day)),
-      }))
-      .filter((x) => x.entries.length || x.holiday)
-    const group = (title: string, children: React.ReactNode, danger = false) => (
-      <section className="flex flex-col gap-2 rounded-2xl border bg-card p-3" key={title}>
-        <h3 className={cn('text-sm font-bold', danger && 'text-destructive-foreground')}>
-          {title}
-        </h3>
-        {children}
-      </section>
-    )
+    const toItem = (entry: Entry): CalItem | null => {
+      if (entry.kind === 'task')
+        return {
+          color: overdue(entry.task) ? '#ef4444' : STATUS_COLOR[entry.task.status],
+          done: done(entry.task),
+          key: entry.key,
+          kind: 'task',
+          onOpen: () => setOpenTask(entry.task.id),
+          start: entry.task.dueDate!,
+          title: entry.task.title,
+        }
+      if (entry.kind === 'planned')
+        return {
+          key: entry.key,
+          kind: 'task',
+          planned: true,
+          start: entry.planned.at,
+          title: entry.planned.title,
+        }
+      if (entry.kind === 'reminder')
+        return {
+          allDay: entry.reminder.allDay,
+          end: entry.reminder.end,
+          key: entry.key,
+          kind: 'reminder',
+          onOpen: () => setOpenReminder(entry.reminder),
+          start: entry.reminder.start,
+          title: entry.reminder.title,
+        }
+      return null
+    }
+    const seen = new Set<string>()
+    const items: CalItem[] = []
+    const add = (entry: Entry) => {
+      const item = seen.has(entry.key) ? null : toItem(entry)
+      if (!item) return
+      seen.add(entry.key)
+      items.push(item)
+    }
+    for (const task of shown.filter(overdue)) add({ key: `t${task.id}`, kind: 'task', task })
+    for (let i = 0; i < AHEAD_DAYS; i++) entriesOf(shiftDays(today, i)).forEach(add)
+    const lateKeys = new Set(shown.filter(overdue).map((task) => `t${task.id}`))
     return (
-      <div className="flex max-w-3xl flex-col gap-3">
-        {late.length > 0 &&
-          group(
-            t('gantt.overdue'),
-            late.map((task) => chip({ key: `t${task.id}`, kind: 'task', task }, true)),
-            true,
-          )}
-        {days.map(({ day, entries, holiday }) =>
-          group(
-            formatLongDay(day, locale),
-            <>
-              {holiday && (
-                <p className="text-sm text-destructive-foreground">{holiday.join('، ')}</p>
-              )}
-              {entries.map((entry) => chip(entry, true))}
-            </>,
-          ),
-        )}
-        {!late.length && !days.length && (
+      <ScheduleList
+        empty={
           <p className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
             {t('calendar.upcoming.empty')}
           </p>
-        )}
-      </div>
+        }
+        from={today}
+        items={items}
+        keep={(item) => lateKeys.has(item.key)}
+        now={now}
+      />
     )
   }
 

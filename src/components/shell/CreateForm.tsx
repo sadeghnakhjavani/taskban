@@ -38,10 +38,6 @@ export const CreateField: React.FC<{
 export const CreateHeader: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div
     className="flex flex-col gap-3 px-6 pt-6 pb-4 max-sm:px-4 max-sm:pt-5"
-    style={{
-      background:
-        'linear-gradient(180deg, color-mix(in oklch, var(--primary) 12%, transparent), transparent)',
-    }}
   >
     {children}
   </div>

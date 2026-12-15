@@ -267,19 +267,7 @@ export const TimeGrid: React.FC<{
   const now = useNow(start)
   const today = startOfDay(now)
   const scroller = useRef<HTMLDivElement>(null)
-  // Phones: the 24 hours are squeezed into the box (no inner scroll); elsewhere an hour is HOUR tall.
-  const [fit, setFit] = useState<null | number>(null)
-  useEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const measure = () =>
-      setFit(window.matchMedia('(max-width: 1023px)').matches ? Math.max(16, el.clientHeight / 24) : null)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-  const hour = fit ?? HOUR
+  const hour = HOUR
   const allDay = useMemo(() => byDay(items.filter((i) => i.allDay)), [items])
   const timed = useMemo(() => items.filter((i) => !i.allDay), [items])
   const showsToday = days.some((d) => dayKey(d) === dayKey(today))
@@ -288,11 +276,10 @@ export const TimeGrid: React.FC<{
   useEffect(() => {
     const el = scroller.current
     if (!el) return
-    if (fit) return // everything fits; nothing to scroll to
     const startHour = showsToday ? minutesOf(new Date()) / 60 - 1.5 : 7
     el.scrollTop = Math.max(0, startHour * HOUR)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [daysKey, showsToday, fit === null])
+  }, [daysKey, showsToday])
   const digits = (n: number) => localizeDigits(String(n), locale)
   const cols = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` }
   const weekday = (day: Date) =>
@@ -367,7 +354,7 @@ export const TimeGrid: React.FC<{
         </div>
       )}
       <div
-        className="relative min-h-0 flex-1 overflow-y-auto max-lg:basis-0 lg:max-h-[calc(100dvh-14rem)]"
+        className="relative min-h-0 flex-1 overflow-y-auto max-lg:basis-0 max-lg:pb-28 lg:max-h-[calc(100dvh-14rem)]"
         ref={scroller}
       >
         <div className="relative grid" style={{ ...cols, height: 24 * hour }}>

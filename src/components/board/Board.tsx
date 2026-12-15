@@ -681,21 +681,20 @@ export const Board: React.FC<{
   const lastDragEnd = useRef(0)
   const scroller = useRef<HTMLDivElement>(null)
 
-  // On wide screens the page itself never scrolls: the columns fill what is left of the window
+  // The page itself never scrolls: the columns fill what is left of the window
   // and scroll on their own.
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el) return
     const root = document.documentElement
     const fit = () => {
-      const wide = window.innerWidth >= 1024
-      root.style.overflowY = wide ? 'hidden' : ''
-      if (wide)
-        el.style.setProperty(
-          '--board-h',
-          `${Math.max(240, window.innerHeight - el.getBoundingClientRect().top - 24)}px`,
-        )
-      else el.style.removeProperty('--board-h')
+      // Phones keep the tab bar and its + button clear below the lists.
+      const reserve = window.innerWidth >= 1024 ? 24 : 112
+      root.style.overflowY = 'hidden'
+      el.style.setProperty(
+        '--board-h',
+        `${Math.max(240, window.innerHeight - el.getBoundingClientRect().top - reserve)}px`,
+      )
     }
     fit()
     window.addEventListener('resize', fit)

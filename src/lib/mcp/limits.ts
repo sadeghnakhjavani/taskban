@@ -22,7 +22,7 @@ export type LimitVerdict = { message: string; ok: false; retryAfterSeconds: numb
  * Whether one more tool call of this kind is allowed, checked against the connection's own limits
  * and the owner's plan caps (which also bound all their connections together):
  * - per minute: in memory (a burst limit, losing it on restart is harmless);
- * - per day, writes per day, deletes per day: counted from the `mcp-calls` log, so they hold
+ * - per day, writes per day, deletes per day (free plan only; `null` is unlimited): counted from the `mcp-calls` log, so they hold
  *   across restarts.
  */
 export const checkCallLimits = async (payload: Payload, caller: McpCaller, kind: CallKind): Promise<LimitVerdict> => {
@@ -53,7 +53,7 @@ export const checkCallLimits = async (payload: Payload, caller: McpCaller, kind:
       })
       .then((r) => r.totalDocs)
 
-  const checks: [number, () => Promise<number>, string][] = [
+  const checks: [null | number, () => Promise<number>, string][] = [
     [caller.limits.perDay, () => count({ connection: { equals: connectionId } }), 'tool calls per day on this connection'],
     [caps.perDay, () => count({ user: { equals: userId } }), 'tool calls per day for your account'],
   ]
@@ -75,7 +75,7 @@ export const checkCallLimits = async (payload: Payload, caller: McpCaller, kind:
     ])
   }
   for (const [limit, used, what] of checks) {
-    if ((await used()) >= limit)
+    if (limit !== null && (await used()) >= limit)
       return { message: `Daily limit reached: at most ${limit} ${what}. Try again later.`, ok: false, retryAfterSeconds: 3600 }
   }
   return { ok: true }

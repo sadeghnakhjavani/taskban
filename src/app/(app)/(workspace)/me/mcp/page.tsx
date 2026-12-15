@@ -87,7 +87,7 @@ export default async function McpPage() {
               <p className="font-bold">{t('mcp.safety.title')}</p>
               <ul className="list-disc ps-4 text-muted-foreground">
                 <li>{t('mcp.safety.1')}</li>
-                <li>{t('mcp.safety.2')}</li>
+                <li>{t(caps.perDay === null ? 'mcp.safety.2.unlimited' : 'mcp.safety.2')}</li>
                 <li>{t('mcp.safety.3')}</li>
               </ul>
             </div>
@@ -103,6 +103,7 @@ export default async function McpPage() {
             writesPerDay: caps.writesPerDay,
           }}
           connections={views}
+          defaults={clampLimits(undefined, user.plan)}
           maxConnections={caps.connections}
           workspaces={memberships.map((w) => ({ id: w.id, name: w.name }))}
         />

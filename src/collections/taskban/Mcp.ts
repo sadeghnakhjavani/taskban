@@ -88,7 +88,7 @@ export const McpConnections: CollectionConfig = {
     /** On: every workspace the owner belongs to, now or later. Off: only `workspaces`. */
     { name: 'allWorkspaces', type: 'checkbox', defaultValue: false },
     { name: 'workspaces', type: 'relationship', relationTo: 'workspaces', hasMany: true },
-    /** `{ perMinute, perDay, writesPerDay }`, clamped to the owner's plan. */
+    /** `{ perMinute, perDay, writesPerDay }`, clamped to the owner's plan (`null`: unlimited). */
     { name: 'limits', type: 'json' },
     { name: 'expiresAt', type: 'date' },
     // Only a SHA-256 of the key; the key itself is shown once.
@@ -141,7 +141,7 @@ export const McpOAuthTokens: CollectionConfig = {
 
 /**
  * One row per tool call that ran: the owner's activity log on `/me/mcp`, and the counter for the
- * daily limits (so they survive a restart). Kept 30 days.
+ * free plan's daily limits (so they survive a restart). Kept 30 days.
  */
 export const McpCalls: CollectionConfig = {
   slug: 'mcp-calls',

@@ -18,7 +18,7 @@ import { Card } from '@/components/shell/Page'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DEFAULT_LIMITS, MCP_RESOURCES } from '@/lib/mcp/permissions'
+import { MCP_RESOURCES, type McpLimits } from '@/lib/mcp/permissions'
 import { useI18n } from '@/providers/I18n'
 
 export type ConnectionView = {
@@ -86,20 +86,17 @@ export const McpConnections: React.FC<{
   activeWorkspace: number
   caps: PlanCaps
   connections: ConnectionView[]
+  /** What a new connection starts with. */
+  defaults: McpLimits
   maxConnections: number
   workspaces: { id: number; name: string }[]
-}> = ({ activeWorkspace, caps, connections, maxConnections, workspaces }) => {
+}> = ({ activeWorkspace, caps, connections, defaults, maxConnections, workspaces }) => {
   const { t } = useI18n()
   const { busy, run } = useAction()
   const [editing, setEditing] = useState<null | { id: null | number; value: ConnectionInput }>(null)
   const [newKey, setNewKey] = useState<null | string>(null)
   const [removing, setRemoving] = useState<ConnectionView | null>(null)
 
-  const defaults = {
-    perDay: Math.min(DEFAULT_LIMITS.perDay, caps.perDay),
-    perMinute: Math.min(DEFAULT_LIMITS.perMinute, caps.perMinute),
-    writesPerDay: Math.min(DEFAULT_LIMITS.writesPerDay, caps.writesPerDay),
-  }
   const wsName = (id: number) => workspaces.find((w) => w.id === id)?.name
 
   return (

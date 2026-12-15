@@ -9,7 +9,7 @@ import { Card } from '@/components/shell/Page'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { getI18n } from '@/lib/i18n/server'
 import { authorizeParams, checkAuthorize, mcpEnabled } from '@/lib/mcp/oauth'
-import { DEFAULT_LIMITS, planCaps } from '@/lib/mcp/permissions'
+import { clampLimits, planCaps } from '@/lib/mcp/permissions'
 import { getMemberships, getWorkspace } from '@/lib/workspace'
 
 import { ConsentForm } from './ConsentForm'
@@ -89,11 +89,7 @@ export default async function AuthorizePage({
         caps={{ deletesPerDay: caps.deletesPerDay, perDay: caps.perDay, perMinute: caps.perMinute, writesPerDay: caps.writesPerDay }}
         clientName={checked.client.name || 'MCP'}
         connections={usable.map((c) => ({ id: c.id, name: c.name }))}
-        defaults={{
-          perDay: Math.min(DEFAULT_LIMITS.perDay, caps.perDay),
-          perMinute: Math.min(DEFAULT_LIMITS.perMinute, caps.perMinute),
-          writesPerDay: Math.min(DEFAULT_LIMITS.writesPerDay, caps.writesPerDay),
-        }}
+        defaults={clampLimits(undefined, user.plan)}
         query={query}
         workspaces={memberships.map((w) => ({ id: w.id, name: w.name }))}
       />

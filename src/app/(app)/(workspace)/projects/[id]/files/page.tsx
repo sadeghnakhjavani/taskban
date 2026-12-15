@@ -110,13 +110,25 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
                 )}
               </a>
               <div className="flex flex-1 flex-col gap-1 p-3">
-                <p
-                  className="text-sm leading-6 font-semibold break-words [overflow-wrap:anywhere]"
-                  dir="auto"
-                  title={name}
-                >
-                  {name}
-                </p>
+                {/* The title (up to two lines) with the card's actions at its end. */}
+                <div className="flex items-start gap-2">
+                  <p
+                    className="line-clamp-2 min-w-0 flex-1 text-sm leading-6 font-semibold [overflow-wrap:anywhere]"
+                    dir="auto"
+                    title={name}
+                  >
+                    {name}
+                  </p>
+                  <FileActions
+                    fileId={file.id}
+                    filename={file.filename ?? name}
+                    manage={manage}
+                    name={name}
+                    projectId={id}
+                    taskId={taskId}
+                    url={file.url!}
+                  />
+                </div>
                 <p
                   className="text-xs leading-5 break-words text-muted-foreground [overflow-wrap:anywhere]"
                   dir="auto"
@@ -129,15 +141,6 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
                   </time>
                   {file.filesize ? <> · {sizeOf(file.filesize, locale)}</> : null}
                 </p>
-                <FileActions
-                  fileId={file.id}
-                  filename={file.filename ?? name}
-                  manage={manage}
-                  name={name}
-                  projectId={id}
-                  taskId={taskId}
-                  url={file.url!}
-                />
               </div>
             </li>
           )

@@ -99,7 +99,8 @@ const PlanMeter: React.FC<{ label: string; limit: number; used: number }> = ({
 }
 
 const SidebarContent: React.FC<{
-  onNavigate?: () => void
+  /** A link was pressed (`href`), or the menu should just close (no `href`). */
+  onNavigate?: (href?: string) => void
   user: ShellUser
   workspace: Workspace
 }> = ({ onNavigate, user, workspace }) => {
@@ -108,7 +109,12 @@ const SidebarContent: React.FC<{
 
   // The active workspace: its dashboard, projects, tasks, meetings, people and radar.
   const workspaceNav: NavItem[] = [
-    { href: '/', icon: LayoutDashboard, label: 'nav.dashboard', tone: 'text-indigo-500 bg-indigo-500/10' },
+    {
+      href: '/',
+      icon: LayoutDashboard,
+      label: 'nav.dashboard',
+      tone: 'text-indigo-500 bg-indigo-500/10',
+    },
     {
       badge: workspace.counts.projects,
       href: '/projects',
@@ -123,7 +129,12 @@ const SidebarContent: React.FC<{
       label: 'nav.tasks',
       tone: 'text-emerald-500 bg-emerald-500/10',
     },
-    { href: '/meetings', icon: CalendarDays, label: 'nav.meetings', tone: 'text-orange-500 bg-orange-500/10' },
+    {
+      href: '/meetings',
+      icon: CalendarDays,
+      label: 'nav.meetings',
+      tone: 'text-orange-500 bg-orange-500/10',
+    },
     {
       badge: workspace.counts.teammates,
       href: '/team',
@@ -135,10 +146,30 @@ const SidebarContent: React.FC<{
   ]
   // Personal: belongs to the user, not to any workspace (calendar across all of them; whiteboards, notes and maps shareable).
   const personalNav: NavItem[] = [
-    { href: '/calendar', icon: CalendarRange, label: 'nav.calendar', tone: 'text-sky-500 bg-sky-500/10' },
-    { href: '/whiteboards', icon: PenTool, label: 'nav.whiteboardMine', tone: 'text-teal-500 bg-teal-500/10' },
-    { href: '/notes', icon: NotebookPen, label: 'nav.notes', tone: 'text-amber-500 bg-amber-500/10' },
-    { href: '/mindmaps', icon: Network, label: 'nav.mindmaps', tone: 'text-fuchsia-500 bg-fuchsia-500/10' },
+    {
+      href: '/calendar',
+      icon: CalendarRange,
+      label: 'nav.calendar',
+      tone: 'text-sky-500 bg-sky-500/10',
+    },
+    {
+      href: '/whiteboards',
+      icon: PenTool,
+      label: 'nav.whiteboardMine',
+      tone: 'text-teal-500 bg-teal-500/10',
+    },
+    {
+      href: '/notes',
+      icon: NotebookPen,
+      label: 'nav.notes',
+      tone: 'text-amber-500 bg-amber-500/10',
+    },
+    {
+      href: '/mindmaps',
+      icon: Network,
+      label: 'nav.mindmaps',
+      tone: 'text-fuchsia-500 bg-fuchsia-500/10',
+    },
   ]
 
   const helpNav: NavItem[] = [
@@ -161,7 +192,7 @@ const SidebarContent: React.FC<{
                     : 'text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
                 )}
                 href={href}
-                onClick={onNavigate}
+                onClick={() => onNavigate?.(href)}
               >
                 {active && (
                   <span
@@ -184,7 +215,9 @@ const SidebarContent: React.FC<{
                   <span
                     className={cn(
                       'min-w-6 rounded-full px-1.5 py-0.5 text-center text-[0.7rem] font-bold tabular-nums',
-                      active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+                      active
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground',
                     )}
                   >
                     {digits(String(badge))}
@@ -204,7 +237,9 @@ const SidebarContent: React.FC<{
       <div className="flex flex-col gap-3 px-4 pt-5 pb-3">
         <div className="flex items-center gap-3">
           <BrandMark />
-          <p className="truncate font-extrabold tracking-tight text-sidebar-accent-foreground">{t('appName')}</p>
+          <p className="truncate font-extrabold tracking-tight text-sidebar-accent-foreground">
+            {t('appName')}
+          </p>
         </div>
         <WorkspaceSwitcher
           active={workspace.active}
@@ -224,7 +259,10 @@ const SidebarContent: React.FC<{
         </section>
 
         {/* Segment 2: personal, outside any workspace */}
-        <section aria-labelledby="sidebar-personal" className="mt-2 border-t border-sidebar-border/70">
+        <section
+          aria-labelledby="sidebar-personal"
+          className="mt-2 border-t border-sidebar-border/70"
+        >
           <SectionLabel>
             <span id="sidebar-personal">{t('nav.segment.personal')}</span>
           </SectionLabel>
@@ -279,7 +317,7 @@ const SidebarContent: React.FC<{
             aria-label={t('me.open')}
             className="-m-1 flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 transition-colors hover:bg-background/70"
             href="/me"
-            onClick={onNavigate}
+            onClick={() => onNavigate?.('/me')}
             title={t('me.open')}
           >
             <Avatar id={user.id} name={user.name} online src={user.avatarUrl} />
@@ -362,7 +400,15 @@ export const AppShell: React.FC<{
           side={dir === 'rtl' ? 'right' : 'left'}
         >
           <SheetTitle className="sr-only">{t('nav.main')}</SheetTitle>
-          <SidebarContent onNavigate={() => setDrawer(false)} user={user} workspace={workspace} />
+          <SidebarContent
+            // A link keeps the menu open until the new page is there (the effect above closes it):
+            // closing at once lets the menu's history clean-up race the navigation and cancel it.
+            onNavigate={(href) => {
+              if (!href || href === pathname) setDrawer(false)
+            }}
+            user={user}
+            workspace={workspace}
+          />
         </SheetContent>
       </Sheet>
 
@@ -371,9 +417,7 @@ export const AppShell: React.FC<{
             same gutters, so content starts just beside the sidebar. */}
         {/* pb-24 keeps the last row clear of the fixed QuickCreate FAB on desktop, and of the
             mobile tab bar (its own height plus the raised centre button) on phones. */}
-        <div className="w-full px-4 pt-6 pb-32 sm:px-6">
-          {children}
-        </div>
+        <div className="w-full px-4 pt-6 pb-32 sm:px-6">{children}</div>
       </main>
 
       <MobileTabBar onMore={() => setDrawer(true)} />

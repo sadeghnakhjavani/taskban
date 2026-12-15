@@ -45,6 +45,8 @@ type Props<T> = {
   toolbarStart?: React.ReactNode
   /** Phones: show these cards in place of the table (the table is still used from md up). */
   card?: (row: T) => React.ReactNode // eslint-disable-line no-unused-vars
+  /** Phones: draws the whole list of cards itself (e.g. to let some be dragged), given the rows in order. */
+  cardList?: (rows: T[]) => React.ReactNode // eslint-disable-line no-unused-vars
   columns: ColumnDef<T, any>[] // eslint-disable-line @typescript-eslint/no-explicit-any
   data: T[]
   /** Shown instead of the rows when there are none. */
@@ -67,6 +69,7 @@ export function DataTable<T>({
   toolbarBelow,
   toolbarStart,
   card,
+  cardList,
   columns,
   data,
   empty,
@@ -159,6 +162,17 @@ export function DataTable<T>({
         </div>
       )}
       {toolbarBelow && <div className="sm:hidden">{toolbarBelow}</div>}
+      {cardList && (
+        <div className="md:hidden">
+          {rows.length ? (
+            cardList(rows.map((r) => r.original))
+          ) : (
+            <p className="rounded-2xl border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
+              {empty}
+            </p>
+          )}
+        </div>
+      )}
       {card && (
         <ul className="flex flex-col gap-3 md:hidden">
           {rows.length ? (
@@ -173,7 +187,7 @@ export function DataTable<T>({
       <div
         className={cn(
           'tb-cards overflow-hidden rounded-2xl border bg-card',
-          card && 'max-md:hidden',
+          (card || cardList) && 'max-md:hidden',
         )}
       >
         <Table aria-label={label}>

@@ -33,6 +33,8 @@ export type WhiteboardRow = {
   mine: boolean
   /** A small SVG of the board, drawn by Excalidraw's exporter. */
   preview: null | string
+  /** The project it belongs to, if any. */
+  project: null | { avatarUrl: null | string; color: null | string; name: string }
   shareToken: null | string
   shares: { permission: 'edit' | 'view'; user: number }[]
   title: string

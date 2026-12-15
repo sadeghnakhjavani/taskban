@@ -142,7 +142,7 @@ const LockedItem: React.FC<{ hint: string; label: string }> = ({ hint, label }) 
 export const WorkspaceSwitcher: React.FC<{
   active: WorkspaceSummary
   canCreate: boolean
-  onNavigate?: () => void
+  onNavigate?: (href?: string) => void
   workspaces: WorkspaceSummary[]
 }> = ({ active, canCreate, onNavigate, workspaces }) => {
   const { dir, t } = useI18n()
@@ -155,7 +155,7 @@ export const WorkspaceSwitcher: React.FC<{
     start(async () => {
       const result = await switchWorkspace(id)
       if (result.error) return void toast.error(t('common.error'))
-      onNavigate?.()
+      onNavigate?.('/')
       // Pages of the old workspace (a project, its tasks) make no sense in the new one.
       router.push('/')
       router.refresh()
@@ -198,7 +198,7 @@ export const WorkspaceSwitcher: React.FC<{
           <DropdownMenuSeparator />
           {isWorkspaceOwner(active.role) ? (
             <DropdownMenuItem asChild className="gap-3">
-              <Link href="/workspace" onClick={onNavigate}>
+              <Link href="/workspace" onClick={() => onNavigate?.('/workspace')}>
                 <Settings2 aria-hidden className="size-4" />
                 {t('workspace.settings')}
               </Link>
@@ -207,7 +207,7 @@ export const WorkspaceSwitcher: React.FC<{
             <>
               <LockedItem hint={t('workspace.settingsLocked')} label={t('workspace.settings')} />
               <DropdownMenuItem asChild className="gap-3">
-                <Link href="/workspace" onClick={onNavigate}>
+                <Link href="/workspace" onClick={() => onNavigate?.('/workspace')}>
                   <LogOut aria-hidden className="size-4 rtl:-scale-x-100" />
                   {t('workspace.leave.title')}
                 </Link>

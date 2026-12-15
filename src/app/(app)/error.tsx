@@ -1,22 +1,32 @@
 'use client'
 
-import React from 'react'
+import { RotateCw } from 'lucide-react'
+import React, { useEffect } from 'react'
 
-export default function Error({ reset }: { reset: () => void }) {
+import { Button } from '@/components/ui/button'
+import { useI18n } from '@/providers/I18n'
+
+/** What a page shows when it throws: a plain message in the user's language, and a retry. */
+export default function Error({ error, reset }: { error: Error; reset: () => void }) {
+  const { locale } = useI18n()
+  const fa = locale === 'fa'
+  useEffect(() => {
+    console.error(error)
+  }, [error])
   return (
-    <div className="mx-auto my-4 flex max-w-xl flex-col rounded-lg border border-neutral-200 bg-white p-8 md:p-12 dark:border-neutral-800 dark:bg-black">
-      <h2 className="text-xl font-bold">Oh no!</h2>
-      <p className="my-2">
-        There was an issue with our storefront. This could be a temporary issue, please try your
-        action again.
-      </p>
-      <button
-        className="mx-auto mt-4 flex w-full items-center justify-center rounded-full bg-blue-600 p-4 text-white hover:opacity-90"
-        onClick={() => reset()}
-        type="button"
-      >
-        Try Again
-      </button>
+    <div className="grid min-h-[60dvh] place-items-center p-6 text-center">
+      <div className="flex max-w-md flex-col items-center gap-3">
+        <h2 className="text-xl font-extrabold">{fa ? 'مشکلی پیش آمد' : 'Something went wrong'}</h2>
+        <p className="text-sm leading-7 text-muted-foreground">
+          {fa
+            ? 'این صفحه بارگذاری نشد. ممکن است موقتی باشد؛ دوباره امتحان کنید.'
+            : 'This page failed to load. It may be temporary; please try again.'}
+        </p>
+        <Button className="mt-2 h-11 rounded-xl px-6" onClick={() => reset()} type="button">
+          <RotateCw aria-hidden className="size-4" />
+          {fa ? 'تلاش دوباره' : 'Try again'}
+        </Button>
+      </div>
     </div>
   )
 }

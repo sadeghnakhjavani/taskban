@@ -6,6 +6,7 @@ import React, { useEffect, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 import { createMindmap, renameMindmap } from '@/app/(app)/shareActions'
+import { CREATE_DIALOG, CREATE_FORM, CreateFooter, CreateHeader, CreateTitle } from '@/components/shell/CreateForm'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -47,25 +48,24 @@ export const NewMindmap: React.FC = () => {
     <>
       <button className="hidden" data-shortcut="new" onClick={() => setOpen(true)} tabIndex={-1} type="button" />
       <Dialog onOpenChange={setOpen} open={open}>
-        <DialogContent dir={dir}>
-          <DialogHeader>
-            <DialogTitle>{t('mindmaps.new')}</DialogTitle>
-          </DialogHeader>
-          <form className="flex flex-col gap-4" onSubmit={submit}>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="mindmap-title">{t('mindmaps.titleLabel')}</Label>
-              <Input
-                autoFocus
-                id="mindmap-title"
+        <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
+          <form className={CREATE_FORM} onSubmit={submit}>
+            <DialogTitle className="sr-only">{t('mindmaps.new')}</DialogTitle>
+            <CreateHeader>
+              <CreateTitle
+                label={t('mindmaps.titleLabel')}
                 maxLength={120}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={setTitle}
+                placeholder={t('mindmaps.titleLabel')}
                 value={title}
               />
-            </div>
-            <Button className="h-11" disabled={pending || !title.trim()} type="submit">
-              {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
-              {t('mindmaps.create')}
-            </Button>
+            </CreateHeader>
+            <CreateFooter
+              disabled={!title.trim()}
+              onCancel={() => setOpen(false)}
+              pending={pending}
+              submit={t('mindmaps.create')}
+            />
           </form>
         </DialogContent>
       </Dialog>

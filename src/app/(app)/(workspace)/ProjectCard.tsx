@@ -1,3 +1,5 @@
+'use client'
+
 import { ArrowLeft, Check, CheckCheck, CircleDashed, Clock3, ListTodo } from 'lucide-react'
 import Link from 'next/link'
 import React from 'react'
@@ -5,10 +7,11 @@ import React from 'react'
 import { Avatar } from '@/components/shell/Avatar'
 import { percentOf as pct } from '@/components/shell/ProgressBar'
 import { ProjectAvatar, projectColor } from '@/components/shell/ProjectAvatar'
+import { useDragHandle } from '@/components/shell/SortablePins'
 import { formatNumber } from '@/lib/i18n/messages'
 import { timeAgo } from '@/lib/i18n/relative'
-import { getI18n } from '@/lib/i18n/server'
 import type { ProjectStats, Teammate, WorkspaceProject } from '@/lib/workspace'
+import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import { PinButton } from './PinButton'
@@ -52,12 +55,17 @@ const Ring: React.FC<{ color: string; label: string; text: string; value: number
  * A project: colour, members, progress ring with the done/all task count, the current user's open
  * tasks, when the last task was finished, and a personal pin.
  */
-export const ProjectCard: React.FC<{ people: Teammate[]; project: WorkspaceProject; stats?: ProjectStats }> = async ({
-  people,
-  project,
-  stats = EMPTY,
-}) => {
-  const { locale, t } = await getI18n()
+export const ProjectCard: React.FC<{
+  /** A grip to drag a pinned card by (see `SortablePins`). */
+  /** Extra actions (a ⋮ menu), after the pin. */
+  menu?: React.ReactNode
+  people: Teammate[]
+  project: WorkspaceProject
+  stats?: ProjectStats
+}> = ({ menu, people, project, stats = EMPTY }) => {
+  // Set when the card sits in a sortable list (pinned projects).
+  const dragHandle = useDragHandle()
+  const { locale, t } = useI18n()
   const color = projectColor(project.color)
   const progress = pct(project.progressDone, project.progressTotal)
   const complete = stats.total > 0 && stats.done === stats.total
@@ -80,38 +88,37 @@ export const ProjectCard: React.FC<{ people: Teammate[]; project: WorkspaceProje
       />
 
       <div className="flex items-center gap-3">
-        <ProjectAvatar className="size-12 rounded-2xl text-base shadow-sm" color={project.color} name={project.name} src={project.avatarUrl} />
-        <span className="flex-1" />
-        <PinButton pinned={project.pinned} projectId={project.id} />
-      </div>
-
-      <div>
-        {/* The whole card opens the project; the pin button sits above this link. */}
+        <ProjectAvatar className="size-12 shrink-0 rounded-2xl text-base shadow-sm" color={project.color} name={project.name} src={project.avatarUrl} />
+        {/* The whole card opens the project; the pin button and grip sit above this link. */}
         <Link
-          className="line-clamp-2 font-bold leading-6 [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:rounded-3xl"
+          className="min-w-0 flex-1 line-clamp-2 font-bold leading-6 [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:rounded-3xl"
           href={`/projects/${project.id}`}
           title={project.name}
         >
           {project.name}
         </Link>
-        <div className="mt-2 flex items-center gap-2">
-          {faces.length > 0 && (
-            <span aria-hidden className="flex [&>*+*]:-ms-1">
-              {faces.map((p) => (
-                <Avatar className="size-6 rounded-full ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} />
-              ))}
-            </span>
-          )}
-          <span className="text-xs text-muted-foreground">
-            {faces.length > 0 && more > 0 ? (
-              <span className="font-semibold tabular-nums" dir="ltr">
-                +{formatNumber(more, locale)}
-              </span>
-            ) : (
-              t('projects.members', { n: project.members })
-            )}
+        {dragHandle}
+        <PinButton pinned={project.pinned} projectId={project.id} />
+        {menu}
+      </div>
+
+      <div className="flex items-center gap-2">
+        {faces.length > 0 && (
+          <span aria-hidden className="flex [&>*+*]:-ms-1">
+            {faces.map((p) => (
+              <Avatar className="size-6 rounded-full ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} />
+            ))}
           </span>
-        </div>
+        )}
+        <span className="text-xs text-muted-foreground">
+          {faces.length > 0 && more > 0 ? (
+            <span className="font-semibold tabular-nums" dir="ltr">
+              +{formatNumber(more, locale)}
+            </span>
+          ) : (
+            t('projects.members', { n: project.members })
+          )}
+        </span>
       </div>
 
       {stats.total ? (

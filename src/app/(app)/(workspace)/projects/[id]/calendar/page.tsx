@@ -12,7 +12,7 @@ import { loadProject } from '../project'
 
 export const metadata: Metadata = { title: 'Calendar' }
 
-/** The project's cards, reminders, holidays and birthdays by day. Read as the viewer. */
+/** The project's cards, holidays and birthdays by day. Read as the viewer. */
 export default async function ProjectCalendarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id, payload, role, user } = await loadProject((await params).id)
   // Due occurrences first, so a planned one is never drawn beside its real card.
@@ -25,8 +25,8 @@ export default async function ProjectCalendarPage({ params }: { params: Promise<
       overrideAccess: false,
       pagination: false,
       user,
-      // The project's own reminders and the app-wide entries (holidays).
-      where: { or: [{ project: { equals: id } }, { project: { exists: false } }] },
+      // Reminders are personal and not drawn here; only the app-wide entries (holidays) are.
+      where: { kind: { equals: 'holiday' } },
     }),
     loadPlanned(payload, user, { kind: 'task', projects: [id] }),
   ])

@@ -39,6 +39,7 @@ import {
 } from '@/components/board/DuePicker'
 import { MonthJump, ViewSwitch } from './CalendarViews'
 import { MultiFilter } from '@/components/board/MultiFilter'
+import { useFilterFold } from '@/components/ui/filter-bar'
 import type { ProjectTask, ProjectTaskData } from '@/components/board/ProjectTasks'
 import { STATUS_COLOR, STATUS_LABEL, STATUSES } from '@/components/board/status'
 import { Button } from '@/components/ui/button'
@@ -120,7 +121,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   const [openReminder, setOpenReminder] = useState<null | ReminderItem>(null)
   /** The day whose full list is open, and the day something new is being added to. */
   const [dayOpen, setDayOpen] = useState<Date | null>(null)
-  const [adding, setAdding] = useState<null | { day: Date; what: 'reminder' | 'task' }>(null)
+  const [adding, setAdding] = useState<null | { day: Date; what: 'task' }>(null)
   const [dragging, setDragging] = useState<null | ProjectTask>(null)
   // Due dates dropped here, shown until the server's data arrives.
   const [moved, setMoved] = useState<Record<number, string>>({})
@@ -314,18 +315,12 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
     )
   }
 
-  /** Two big choices for a day: a reminder or a task. */
+  /** A day's one choice: a new task (reminders are personal and live on «My calendar»). */
   const addButtons = (day: Date) =>
     canEdit && (
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2">
         {(
           [
-            [
-              'reminder',
-              BellRing,
-              'calendar.reminder.new',
-              'bg-amber-500/12 text-amber-700 dark:text-amber-300',
-            ],
             ['task', SquareCheckBig, 'calendar.task.new', 'bg-primary/10 text-primary'],
           ] as const
         ).map(([what, Icon, label, tone]) => (
@@ -487,68 +482,10 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
     'grid size-9 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted'
   const weekdays = locale === 'fa' ? FA_DAYS : EN_DAYS
 
-  return (
-    <DndContext
-      id="project-calendar"
-      onDragCancel={() => setDragging(null)}
-      onDragEnd={drop}
-      onDragStart={({ active }) => setDragging(active.data.current!.task as ProjectTask)}
-      sensors={sensors}
-    >
-      <section aria-label={t('project.tab.calendar')} className="tb-rise flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {view === 'month' && (
-            <>
-              <button
-                aria-label={t('calendar.prev')}
-                className={iconButton}
-                data-shortcut="prev"
-                onClick={() => step(-1)}
-                type="button"
-              >
-                <Prev aria-hidden className="size-4" />
-              </button>
-              <h2 className="min-w-32 text-base">
-                <MonthJump
-                  className="w-full"
-                  month={month}
-                  now={now}
-                  onPick={(y, m) => setMonth((v) => ({ ...v, m, y }))}
-                />
-              </h2>
-              <button
-                aria-label={t('calendar.next')}
-                className={iconButton}
-                data-shortcut="next"
-                onClick={() => step(1)}
-                type="button"
-              >
-                <Next aria-hidden className="size-4" />
-              </button>
-              <Button
-                className="h-9 rounded-xl"
-                data-shortcut="today"
-                onClick={goToday}
-                type="button"
-                variant="outline"
-              >
-                {t('gantt.today')}
-              </Button>
-            </>
-          )}
-          <ViewSwitch onChange={setView} value={view} />
-          {/* The keyboard's way to add to the picked day (see `Shortcuts`). */}
-          {canEdit && (
-            <button
-              aria-hidden
-              className="sr-only"
-              data-shortcut="new"
-              onClick={() => setDayOpen(selected)}
-              tabIndex={-1}
-              type="button"
-            />
-          )}
-          <span className="grow" />
+  const fold = useFilterFold()
+  const filtered = Boolean(assignee.length || label.length || stage.length)
+  const pills = (
+    <>
           <MultiFilter
             allIcon={<Users aria-hidden className="size-4 text-muted-foreground" />}
             allLabel={t('ptasks.assignee.all')}
@@ -581,7 +518,82 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
             }))}
             value={stage}
           />
+    </>
+  )
+  return (
+    <DndContext
+      id="project-calendar"
+      onDragCancel={() => setDragging(null)}
+      onDragEnd={drop}
+      onDragStart={({ active }) => setDragging(active.data.current!.task as ProjectTask)}
+      sensors={sensors}
+    >
+      <section aria-label={t('project.tab.calendar')} className="tb-rise flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2 max-sm:gap-y-6">
+          {view === 'month' && (
+            <>
+              {/* Phones: the month and its arrows on their own full-width row, first (as on My calendar). */}
+              <div className="flex items-center gap-2 max-sm:order-first max-sm:w-full">
+                <button
+                  aria-label={t('calendar.prev')}
+                  className={iconButton}
+                  data-shortcut="prev"
+                  onClick={() => step(-1)}
+                  type="button"
+                >
+                  <Prev aria-hidden className="size-4" />
+                </button>
+                <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-32">
+                  <MonthJump
+                    className="w-full"
+                    month={month}
+                    now={now}
+                    onPick={(y, m) => setMonth((v) => ({ ...v, m, y }))}
+                  />
+                </h2>
+                <button
+                  aria-label={t('calendar.next')}
+                  className={iconButton}
+                  data-shortcut="next"
+                  onClick={() => step(1)}
+                  type="button"
+                >
+                  <Next aria-hidden className="size-4" />
+                </button>
+              </div>
+              <Button
+                className="h-9 rounded-xl max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
+                data-shortcut="today"
+                onClick={goToday}
+                type="button"
+                variant="outline"
+              >
+                {t('gantt.today')}
+              </Button>
+            </>
+          )}
+          <ViewSwitch onChange={setView} value={view} />
+          {/* The keyboard's way to add to the picked day (see `Shortcuts`). */}
+          {canEdit && (
+            <button
+              aria-hidden
+              className="sr-only"
+              data-shortcut="new"
+              onClick={() => setDayOpen(selected)}
+              tabIndex={-1}
+              type="button"
+            />
+          )}
+          <span className="grow max-sm:hidden" />
+          {/* Phones fold the filters behind one button, under the row. */}
+          <span className="sm:hidden">{fold.toggle(filtered)}</span>
+          <div className="contents max-sm:hidden">{pills}</div>
         </div>
+        {fold.below(pills, filtered, () => {
+          setAssignee([])
+          setLabel([])
+          setStage([])
+        })}
 
         {view === 'upcoming' ? (
           upcoming()
@@ -654,23 +666,15 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
           status="todo"
         />
       )}
-      {(adding?.what === 'reminder' || openReminder) && (
+      {openReminder && (
+        // Only app-wide entries (holidays) are drawn here, and they are read-only.
         <ReminderDialog
-          canDelete={isAdmin || openReminder?.createdBy === meId}
-          canEdit={canEdit && (!openReminder || openReminder.project !== null)}
-          // Noon keeps an all-day reminder on its day in any nearby time zone.
-          initialStart={new Date(
-            new Date(adding?.day ?? today).setHours(12, 0, 0, 0),
-          ).toISOString()}
-          key={openReminder?.id ?? 'new'}
-          meId={meId}
-          members={members}
-          onClose={() => {
-            setAdding(null)
-            setOpenReminder(null)
-          }}
-          projectId={projectId}
-          reminder={openReminder ?? undefined}
+          canDelete={false}
+          canEdit={false}
+          initialStart={openReminder.start}
+          key={openReminder.id}
+          onClose={() => setOpenReminder(null)}
+          reminder={openReminder}
         />
       )}
     </DndContext>

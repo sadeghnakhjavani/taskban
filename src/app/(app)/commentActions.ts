@@ -132,3 +132,27 @@ export async function deleteComment(commentId: number): Promise<{ error?: string
     return { error: t('comments.deleteFailed') }
   }
 }
+
+/** Changes a comment's text: only its author (the collection's access rule decides). */
+export async function updateComment(
+  commentId: number,
+  input: { body: string; mentions: number[] },
+): Promise<{ comment?: CommentRow; error?: string }> {
+  const user = await getCurrentUser()
+  const { t } = await getI18n()
+  if (!user || !Number.isInteger(commentId)) return { error: t('common.error') }
+  const payload = await getPayload({ config: configPromise })
+  try {
+    const doc = await payload.update({
+      collection: 'comments',
+      id: commentId,
+      data: { body: input.body, mentions: input.mentions.filter(Number.isInteger) },
+      depth: 0,
+      overrideAccess: false,
+      user,
+    })
+    return { comment: toRow(doc, await mediaOf(payload, [doc])) }
+  } catch {
+    return { error: t('comments.failed') }
+  }
+}

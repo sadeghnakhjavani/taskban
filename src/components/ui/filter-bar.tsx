@@ -22,7 +22,7 @@ export const FilterBar: React.FC<{
   actions?: React.ReactNode
   active: boolean
   children: React.ReactNode
-  count: string
+  count?: string
   /** Phones: the filter button and `actions` take the first row, the search the one below. */
   searchLast?: boolean
   /** With `searchLast`: the filter button sits after the first action (give later actions `max-sm:order-3`). */

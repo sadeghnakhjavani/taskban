@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { createWhiteboard, renameWhiteboard } from '@/app/(app)/whiteboardActions'
 import { useLinkDialog } from '@/hooks/useLinkDialog'
 import { CopyLinkButton, ShareIconButton } from '@/components/shell/CopyLinkButton'
+import { CREATE_DIALOG, CREATE_FORM, CreateField, CreateFooter, CreateHeader, CreateTitle } from '@/components/shell/CreateForm'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -54,43 +55,42 @@ export const NewWhiteboard: React.FC<{
     <>
       <button className="hidden" data-shortcut="new" onClick={() => setOpen(true)} tabIndex={-1} type="button" />
       <Dialog onOpenChange={setOpen} open={open}>
-        <DialogContent dir={dir}>
-          <DialogHeader>
-            <DialogTitle>{t('whiteboard.new')}</DialogTitle>
-          </DialogHeader>
-          <form className="flex flex-col gap-4" onSubmit={submit}>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="wb-title">{t('whiteboard.titleLabel')}</Label>
-              <Input
-                autoFocus
-                id="wb-title"
+        <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
+          <form className={CREATE_FORM} onSubmit={submit}>
+            <DialogTitle className="sr-only">{t('whiteboard.new')}</DialogTitle>
+            <CreateHeader>
+              <CreateTitle
+                label={t('whiteboard.titleLabel')}
                 maxLength={120}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={setTitle}
+                placeholder={t('whiteboard.titleLabel')}
                 value={title}
               />
-            </div>
-            {projects.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="wb-project">{t('whiteboard.project')}</Label>
-                <NativeSelect
-                  className="h-10"
-                  id="wb-project"
-                  onChange={(e) => setProject(e.target.value)}
-                  value={project}
-                >
-                  <option value="">{t('whiteboard.noProject')}</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
-            )}
-            <Button className="h-11" disabled={pending || !title.trim()} type="submit">
-              {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
-              {t('whiteboard.create')}
-            </Button>
+              {projects.length > 0 && (
+                <CreateField label={t('whiteboard.project')}>
+                  <NativeSelect
+                    aria-label={t('whiteboard.project')}
+                    className="h-9"
+                    id="wb-project"
+                    onChange={(e) => setProject(e.target.value)}
+                    value={project}
+                  >
+                    <option value="">{t('whiteboard.noProject')}</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </CreateField>
+              )}
+            </CreateHeader>
+            <CreateFooter
+              disabled={!title.trim()}
+              onCancel={() => setOpen(false)}
+              pending={pending}
+              submit={t('whiteboard.create')}
+            />
           </form>
         </DialogContent>
       </Dialog>

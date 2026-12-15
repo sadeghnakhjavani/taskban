@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  CalendarDays,
   EllipsisVertical,
   Link2,
   Loader2,
@@ -15,6 +16,7 @@ import Link from 'next/link'
 import React, { useState } from 'react'
 
 import { Avatar } from '@/components/shell/Avatar'
+import { InfoBadge, ProjectFoot } from '@/components/shell/CardBadges'
 import {
   TrashButton,
   TrashRowActions,
@@ -39,6 +41,10 @@ import { RenameMindmap } from './MindmapControls'
 import type { MindmapRow } from './MindmapsTable'
 
 const MAX_FACES = 4
+
+/** The background colour the mind map library drew its preview on (a CSS colour), if any. */
+const previewBackground = (svg: null | string) =>
+  svg?.match(/^<svg[^>]*style="[^"]*background-color:\s*([^;"]+)/)?.[1]?.trim()
 
 /** A mind map: its preview, title, members and (outside the trash) its actions. */
 export const MindmapCard: React.FC<{
@@ -67,7 +73,11 @@ export const MindmapCard: React.FC<{
         'motion-reduce:transition-colors motion-reduce:hover:translate-y-0 dark:hover:shadow-black/30',
       )}
     >
-      <span className="grid aspect-video place-items-center overflow-hidden border-b bg-fuchsia-500/10 p-4 text-fuchsia-500">
+      <span
+        className="grid aspect-video place-items-center overflow-hidden border-b bg-fuchsia-500/10 text-fuchsia-500"
+        // The map's own background fills the box around the whole (never cropped) map.
+        style={{ backgroundColor: previewBackground(m.preview) }}
+      >
         {m.preview ? (
           // The SVG comes from the mind map library's own exporter, saved by an editor of this
           // map;
@@ -75,7 +85,7 @@ export const MindmapCard: React.FC<{
           // eslint-disable-next-line @next/next/no-img-element
           <img
             alt=""
-            className="max-h-full max-w-full object-contain"
+            className="size-full object-contain object-center"
             src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(m.preview)}`}
           />
         ) : (
@@ -210,11 +220,11 @@ export const MindmapCard: React.FC<{
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>
+          <InfoBadge icon={<CalendarDays aria-hidden />}>
             {trash
               ? t('list.trash.daysLeft', { n: digits(daysLeft(m.trashedAt!)) })
               : date.format(new Date(m.updatedAt))}
-          </span>
+          </InfoBadge>
           {showActions && (
             <span className="relative z-10 flex items-center gap-1 max-sm:hidden">
               {trash ? (

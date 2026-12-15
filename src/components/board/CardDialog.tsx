@@ -1089,7 +1089,7 @@ export const CardDialog: React.FC<{
     // Radix's own close requests (outside clicks, focus leaving for a picker) are ignored: Save,
     // Cancel, Escape and a click on the backdrop close the form. Escape inside an
     // open picker closes only that picker.
-    <Dialog onOpenChange={() => undefined} open>
+    <Dialog onBack={requestClose} onOpenChange={() => undefined} open>
       <DialogContent
         className="max-h-[92dvh] gap-0 overflow-hidden rounded-3xl border-none p-0 shadow-2xl sm:max-w-4xl lg:max-w-6xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none"
         dir={dir}

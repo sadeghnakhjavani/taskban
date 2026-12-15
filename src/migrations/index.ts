@@ -20,6 +20,7 @@ import * as migration_20261211_205029_meetings_trash from './20261211_205029_mee
 import * as migration_20261215_095756_mindmap_preview from './20261215_095756_mindmap_preview';
 import * as migration_20261215_112918_task_cover from './20261215_112918_task_cover';
 import * as migration_20261215_114957_task_difficulty from './20261215_114957_task_difficulty';
+import * as migration_20261216_090000_remove_project_reminders from './20261216_090000_remove_project_reminders';
 
 export const migrations = [
   {
@@ -131,5 +132,10 @@ export const migrations = [
     up: migration_20261215_114957_task_difficulty.up,
     down: migration_20261215_114957_task_difficulty.down,
     name: '20261215_114957_task_difficulty'
+  },
+  {
+    up: migration_20261216_090000_remove_project_reminders.up,
+    down: migration_20261216_090000_remove_project_reminders.down,
+    name: '20261216_090000_remove_project_reminders',
   },
 ];

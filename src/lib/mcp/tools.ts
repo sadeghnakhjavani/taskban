@@ -349,9 +349,7 @@ const taskTools: ToolDef[] = [
     name: 'list_tasks',
     resource: 'tasks',
     run: async (args, ctx) => {
-      const projects = args.projectId ? [await ctx.scope.project(args.projectId)] : await ctx.scope.projects()
-      if (!projects.length) return { result: paged({ docs: [], totalDocs: 0 }, []) }
-      const and: Where[] = [{ project: { in: projects.map((p) => p.id) } }]
+      const and: Where[] = [{ kind: { equals: 'reminder' } }]
       if (!args.includeArchived) and.push({ archived: { not_equals: true } })
       if (args.status) and.push({ status: { equals: args.status } })
       if (args.assignedToMe) and.push({ assignees: { in: [ctx.caller.user.id] } })
@@ -1068,8 +1066,8 @@ const reminderOut = (r: Doc) => ({
 const reminderTools: ToolDef[] = [
   {
     action: 'read',
-    description: 'Project reminders (calendar events) in the projects this connection may use.',
-    input: { from: dateString.optional(), limit, page, projectId: id.optional(), to: dateString.optional() },
+    description: "The user's own personal reminders (they are private to the user, not tied to a project).",
+    input: { from: dateString.optional(), limit, page, to: dateString.optional() },
     kind: 'read',
     name: 'list_reminders',
     resource: 'reminders',
@@ -1095,13 +1093,11 @@ const reminderTools: ToolDef[] = [
   },
   {
     action: 'create',
-    description: 'Add a reminder to a project calendar; mentioned project members are notified.',
+    description: "Add a personal reminder to the user's own calendar.",
     input: {
       allDay: z.boolean().optional(),
       description: z.string().max(5000).optional(),
       end: dateString.optional(),
-      mentionIds: ids.optional().describe('Project member ids to notify.'),
-      projectId: id,
       start: dateString,
       title: z.string().min(1).max(200),
     },
@@ -1109,15 +1105,13 @@ const reminderTools: ToolDef[] = [
     name: 'create_reminder',
     resource: 'reminders',
     run: async (args, ctx) => {
-      await ctx.scope.project(args.projectId)
       const r = await ctx.payload.create({
         collection: 'project-reminders',
         data: defined({
           allDay: args.allDay,
           description: args.description,
           end: args.end ? iso(args.end) : undefined,
-          mentions: args.mentionIds,
-          project: args.projectId,
+          kind: 'reminder',
           start: iso(args.start),
           title: args.title,
         }) as never,
@@ -1129,7 +1123,7 @@ const reminderTools: ToolDef[] = [
   },
   {
     action: 'update',
-    description: 'Change a project reminder. Only the fields you pass change.',
+    description: 'Change a personal reminder. Only the fields you pass change.',
     input: {
       allDay: z.boolean().optional(),
       description: z.string().max(5000).optional(),
@@ -1142,8 +1136,7 @@ const reminderTools: ToolDef[] = [
     name: 'update_reminder',
     resource: 'reminders',
     run: async (args, ctx) => {
-      const current = await readOne(ctx, 'project-reminders', args.id)
-      await ctx.scope.project(relId(current.project))
+      await readOne(ctx, 'project-reminders', args.id)
       const r = await ctx.payload.update({
         collection: 'project-reminders',
         data: defined({
@@ -1162,15 +1155,14 @@ const reminderTools: ToolDef[] = [
   },
   {
     action: 'delete',
-    description: 'Permanently delete a project reminder (its creator or a project admin).',
+    description: 'Permanently delete a personal reminder.',
     destructive: true,
     input: { id },
     kind: 'delete',
     name: 'delete_reminder',
     resource: 'reminders',
     run: async (args, ctx) => {
-      const current = await readOne(ctx, 'project-reminders', args.id)
-      await ctx.scope.project(relId(current.project))
+      await readOne(ctx, 'project-reminders', args.id)
       await ctx.payload.delete({ collection: 'project-reminders', id: args.id, ...asUser(ctx) })
       return { result: { deleted: true, id: args.id }, target: `project-reminders:${args.id}` }
     },

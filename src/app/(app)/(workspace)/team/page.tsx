@@ -16,19 +16,24 @@ export default async function TeamPage() {
   const { t, user, workspace } = await pageContext()
   const manage = isWorkspaceOwner(workspace.active.role)
   const invitations = manage ? await workspaceOpenInvitations(user, workspace.active.id) : []
+  const subtitle = t('team.subtitle', { name: workspace.active.name })
   return (
     <>
-      <PageHeader subtitle={t('team.subtitle', { name: workspace.active.name })} title={t('nav.team')} />
       {workspace.teammates.length > 1 || manage ? (
         <TeamManager
           invitations={invitations}
           manage={manage}
           people={workspace.teammates}
           projects={workspace.projects}
+          subtitle={subtitle}
+          title={t('nav.team')}
           workspaceId={workspace.active.id}
         />
       ) : (
-        <EmptyState icon={Users} text={t('team.empty')} />
+        <>
+          <PageHeader subtitle={subtitle} title={t('nav.team')} />
+          <EmptyState icon={Users} text={t('team.empty')} />
+        </>
       )}
     </>
   )

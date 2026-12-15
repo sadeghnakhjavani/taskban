@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  CalendarDays,
   EllipsisVertical,
   Link2,
   Loader2,
@@ -15,6 +16,7 @@ import Link from 'next/link'
 import React, { useState } from 'react'
 
 import { Avatar } from '@/components/shell/Avatar'
+import { InfoBadge, ProjectFoot } from '@/components/shell/CardBadges'
 import {
   TrashButton,
   TrashRowActions,
@@ -212,11 +214,11 @@ export const WhiteboardCard: React.FC<{
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>
+          <InfoBadge icon={<CalendarDays aria-hidden />}>
             {trash
               ? t('list.trash.daysLeft', { n: digits(daysLeft(b.trashedAt!)) })
               : date.format(new Date(b.updatedAt))}
-          </span>
+          </InfoBadge>
           {showActions && (
             <span className="relative z-10 flex items-center gap-1 max-sm:hidden">
               {trash ? (
@@ -240,6 +242,7 @@ export const WhiteboardCard: React.FC<{
             </span>
           )}
         </div>
+        {b.project && <ProjectFoot project={b.project} />}
       </div>
     </article>
   )

@@ -1,17 +1,24 @@
+'use client'
+
 import Link from 'next/link'
 import React from 'react'
 
 import { percentOf as pct } from '@/components/shell/ProgressBar'
 import { ProjectAvatar, projectColor } from '@/components/shell/ProjectAvatar'
 import { formatNumber } from '@/lib/i18n/messages'
-import { getI18n } from '@/lib/i18n/server'
 import type { ProjectStats, WorkspaceProject } from '@/lib/workspace'
+import { useI18n } from '@/providers/I18n'
 
 import { PinButton } from './PinButton'
 
 /** A project in one compact tile: avatar, name, progress, my open cards and the pin. */
-export const ProjectTile: React.FC<{ project: WorkspaceProject; stats?: ProjectStats }> = async ({ project, stats }) => {
-  const { locale, t } = await getI18n()
+export const ProjectTile: React.FC<{
+  /** More actions (the ⋮ menu), after the pin. */
+  menu?: React.ReactNode
+  project: WorkspaceProject
+  stats?: ProjectStats
+}> = ({ menu, project, stats }) => {
+  const { locale, t } = useI18n()
   const progress = pct(project.progressDone, project.progressTotal)
   const myOpen = stats ? stats.mine.total - stats.mine.done : 0
 
@@ -54,6 +61,7 @@ export const ProjectTile: React.FC<{ project: WorkspaceProject; stats?: ProjectS
         )}
       </div>
       <PinButton pinned={project.pinned} projectId={project.id} />
+      {menu}
     </article>
   )
 }

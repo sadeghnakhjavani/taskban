@@ -32,6 +32,8 @@ export const MindmapScreen: React.FC<{
   canEdit: boolean
   colleagues: Colleague[]
   doc: MindMapDoc
+  /** The list already has a cover for this map. */
+  hasPreview: boolean
   id: number
   isOwner: boolean
   shareToken: null | string
@@ -42,6 +44,7 @@ export const MindmapScreen: React.FC<{
   canEdit,
   colleagues,
   doc,
+  hasPreview,
   id,
   isOwner,
   shareToken,
@@ -103,6 +106,17 @@ export const MindmapScreen: React.FC<{
     }, AUTOSAVE_MS)
   }, [save])
   useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  // A map saved before covers existed gets its cover the first time an editor opens it.
+  useEffect(() => {
+    if (!canEdit || hasPreview) return
+    const id = window.setTimeout(() => {
+      changes.current += 1
+      setState('saving')
+      schedule()
+    }, 1500)
+    return () => window.clearTimeout(id)
+  }, [canEdit, hasPreview, schedule])
 
   const onDirty = useCallback(() => {
     if (!canEdit) return

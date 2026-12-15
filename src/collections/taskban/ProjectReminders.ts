@@ -1,54 +1,16 @@
 import {
   APIError,
-  type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
   type CollectionConfig,
   type Where,
 } from 'payload'
 
 import { isUser, isPanelUser, relId, userId } from '@/access/taskban/roles'
-import {
-  canWriteInProject,
-  NONE,
-  projectIdsWithRole,
-  projectRole,
-} from '@/access/taskban/projectAccess'
-import { keepAllowed, projectPeopleIds } from '@/access/taskban/projectPeople'
 import { setCreatedBy } from '@/hooks/taskban/setCreatedBy'
 import { cleanExceptions, ruleEnd, validateRecurrence } from '@/lib/recurrence'
 
 const ids = (list: unknown) =>
   ((Array.isArray(list) ? list : []) as unknown[]).map(relId).filter((id) => id !== null).map(String)
-
-/**
- * In-app `reminder` notification for each person newly mentioned (never the author). Delivery at
- * the reminder's time (push) comes later and reads the same `mentions`.
- */
-const notifyMentioned: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, req }) => {
-  if (!doc.project) return doc
-  const author = String(relId(doc.createdBy) ?? userId(req.user))
-  const before = new Set(operation === 'update' ? ids(previousDoc?.mentions) : [])
-  for (const recipient of ids(doc.mentions)) {
-    if (recipient === author || before.has(recipient)) continue
-    await req.payload.create({
-      collection: 'notifications',
-      data: {
-        recipient: Number(recipient),
-        type: 'reminder',
-        data: { by: Number(author), projectId: relId(doc.project), reminderId: doc.id, start: doc.start },
-      },
-      overrideAccess: true,
-      depth: 0,
-      req,
-    })
-  }
-  return doc
-}
-
-const movedProject = (data: { project?: unknown }, originalDoc?: { id?: unknown; project?: unknown }) =>
-  Boolean(originalDoc?.id) &&
-  data.project !== undefined &&
-  String(relId(data.project)) !== String(relId(originalDoc?.project))
 
 /**
  * A repeat rule is checked and its last day stored (`repeatUntil`, null = never ends) so range
@@ -72,82 +34,54 @@ const checkRepeat: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
   return data
 }
 
-/** Moving to another project: the creator or an admin of the old one, into a project they work in. */
-const checkMove: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
-  if (!movedProject(data, originalDoc) || isPanelUser(req.user)) return data
-  const from = relId(originalDoc?.project)
-  const to = relId(data.project)
-  const own = String(relId(originalDoc?.createdBy)) === String(userId(req.user))
-  if (
-    from === null ||
-    to === null ||
-    !(own || (await projectRole(req, from)) === 'admin') ||
-    !canWriteInProject(await projectRole(req, to))
-  )
-    throw new APIError('You may not move this reminder.', 403)
-  return data
-}
-
 /**
- * Project reminders («یادآوری»): a dated note on the project's calendar that can mention people.
- * Empty `project` = app-wide holiday, managed from the panel. Task due dates and member birthdays
- * are derived, not stored here.
+ * Personal reminders («یادآوری»): a dated note on the owner's own calendar, like a personal note —
+ * only its creator sees and changes it; no project, no mentions. Holidays (`kind: 'holiday'`) are
+ * the exception: app-wide, managed from the panel, readable by everyone. Reminders made in a
+ * project before they became personal keep their `project` value and now belong to their creator.
  */
+const own = (uid: number | string): Where => ({
+  and: [{ kind: { equals: 'reminder' } }, { createdBy: { equals: uid } }],
+})
+
 export const ProjectReminders: CollectionConfig = {
   slug: 'project-reminders',
-  admin: { group: 'TaskBan', useAsTitle: 'title', defaultColumns: ['title', 'start', 'kind', 'project'] },
+  admin: { group: 'TaskBan', useAsTitle: 'title', defaultColumns: ['title', 'start', 'kind', 'createdBy'] },
   defaultSort: 'start',
   access: {
-    read: async ({ req }) => {
-      if (isPanelUser(req.user)) return true
-      if (!isUser(req.user)) return false
-      const ids = await projectIdsWithRole(req)
-      const or: Where[] = [{ project: { exists: false } }]
-      if (ids.length) or.push({ project: { in: ids } })
-      return { or }
-    },
-    create: async ({ req, data }) => {
-      if (isPanelUser(req.user)) return true
-      if (!isUser(req.user)) return false
-      if (!data) return true
-      if (!data.project) return false
-      return canWriteInProject(await projectRole(req, data.project))
-    },
-    update: async ({ req }) => {
-      if (isPanelUser(req.user)) return true
-      if (!userId(req.user)) return false
-      const ids = await projectIdsWithRole(req)
-      return ids.length ? { project: { in: ids } } : NONE
-    },
-    // Every member edits reminders; deleting is for the creator and project admins.
-    delete: async ({ req }) => {
+    read: ({ req }) => {
       if (isPanelUser(req.user)) return true
       const uid = userId(req.user)
-      if (!uid) return false
-      const ids = await projectIdsWithRole(req)
-      if (!ids.length) return NONE
-      const or: Where[] = [{ and: [{ project: { in: ids } }, { createdBy: { equals: uid } }] }]
-      const admin = await projectIdsWithRole(req, ['admin'])
-      if (admin.length) or.push({ project: { in: admin } })
+      if (!uid || !isUser(req.user)) return false
+      const or: Where[] = [{ kind: { equals: 'holiday' } }, { createdBy: { equals: uid } }]
       return { or }
+    },
+    create: ({ req }) => isPanelUser(req.user) || isUser(req.user),
+    update: ({ req }) => {
+      if (isPanelUser(req.user)) return true
+      const uid = userId(req.user)
+      return uid ? own(uid) : false
+    },
+    delete: ({ req }) => {
+      if (isPanelUser(req.user)) return true
+      const uid = userId(req.user)
+      return uid ? own(uid) : false
     },
   },
   hooks: {
     beforeChange: [
-      checkMove,
       checkRepeat,
       setCreatedBy('createdBy'),
-      // Mentions keep only the project's people.
-      async ({ data, originalDoc, req }) => {
-        if (data.mentions !== undefined || movedProject(data, originalDoc)) {
-          const project = data.project ?? originalDoc?.project
-          const list = data.mentions ?? originalDoc?.mentions
-          data.mentions = project ? keepAllowed(list, await projectPeopleIds(req, project)) : []
+      // People cannot make holidays, and a personal reminder has neither mentions nor a project.
+      ({ data, originalDoc, req }) => {
+        if (!isPanelUser(req.user)) {
+          data.kind = originalDoc?.kind ?? 'reminder'
+          data.mentions = []
+          if (!originalDoc) data.project = null
         }
         return data
       },
     ],
-    afterChange: [notifyMentioned],
   },
   fields: [
     { name: 'project', type: 'relationship', relationTo: 'projects', index: true },

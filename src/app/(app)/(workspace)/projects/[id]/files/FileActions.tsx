@@ -50,10 +50,10 @@ export const FileActions: React.FC<{
     })
 
   return (
-    <div className="mt-auto flex items-center justify-end gap-1 pt-2">
+    <div className="-my-1 -me-1.5 flex shrink-0 items-center gap-0.5">
       <a
         aria-label={t('card.attach.open')}
-        className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         href={url}
         rel="noreferrer"
         target="_blank"
@@ -64,7 +64,7 @@ export const FileActions: React.FC<{
       <DropdownMenu dir={dir} modal={false}>
         <DropdownMenuTrigger
           aria-label={t('card.attach.menu')}
-          className="grid size-9 cursor-pointer place-items-center rounded-lg bg-muted/60 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           disabled={pending}
           title={t('card.attach.menu')}
         >

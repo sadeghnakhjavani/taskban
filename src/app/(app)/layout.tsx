@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Vazirmatn } from 'next/font/google'
 import type { ReactNode } from 'react'
 
+import { RegisterServiceWorker } from '@/components/shell/RegisterServiceWorker'
 import { Tooltips } from '@/components/Tooltips'
 import { getI18n } from '@/lib/i18n/server'
 import { Providers } from '@/providers'
@@ -17,6 +18,9 @@ const vazirmatn = Vazirmatn({
 
 export const metadata: Metadata = {
   // The whole site is private: only the sign-in page is public, and nothing should be indexed.
+  appleWebApp: { capable: true, statusBarStyle: 'default', title: 'تسک‌بان' },
+  manifest: '/manifest.webmanifest',
+  icons: { apple: '/icons/apple-touch-icon.png', icon: '/favicon.ico' },
   robots: { follow: false, index: false },
   title: { default: 'TaskBan', template: '%s · TaskBan' },
 }
@@ -40,6 +44,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <Providers locale={locale} messages={messages}>
           {children}
           <Tooltips />
+          <RegisterServiceWorker />
         </Providers>
       </body>
     </html>

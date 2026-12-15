@@ -362,7 +362,7 @@ export const seedTaskban = async (payload: Payload): Promise<void> => {
       const start = day(int(-5, 30))
       await payload.create({
         collection: 'project-reminders',
-        data: { project: projectId, title, start, allDay: true, kind: 'reminder' },
+        data: { title, start, allDay: true, kind: 'reminder' },
         user: as(owner),
         depth: 0,
       })
@@ -474,14 +474,12 @@ export const seedTaskban = async (payload: Payload): Promise<void> => {
       await payload.create({
         collection: 'project-reminders',
         data: {
-          project: first.id,
           title: 'ارسال گزارش هفتگی',
           start: at(0, 16).toISOString(),
           allDay: false,
           kind: 'reminder',
-          mentions: [owner.id],
         },
-        user: as(people[1] ?? owner),
+        user: as(owner),
         depth: 0,
       })
   }

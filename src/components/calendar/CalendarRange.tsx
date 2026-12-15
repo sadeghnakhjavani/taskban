@@ -267,6 +267,19 @@ export const TimeGrid: React.FC<{
   const now = useNow(start)
   const today = startOfDay(now)
   const scroller = useRef<HTMLDivElement>(null)
+  // Phones: the 24 hours are squeezed into the box (no inner scroll); elsewhere an hour is HOUR tall.
+  const [fit, setFit] = useState<null | number>(null)
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const measure = () =>
+      setFit(window.matchMedia('(max-width: 1023px)').matches ? Math.max(16, el.clientHeight / 24) : null)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const hour = fit ?? HOUR
   const allDay = useMemo(() => byDay(items.filter((i) => i.allDay)), [items])
   const timed = useMemo(() => items.filter((i) => !i.allDay), [items])
   const showsToday = days.some((d) => dayKey(d) === dayKey(today))
@@ -275,9 +288,11 @@ export const TimeGrid: React.FC<{
   useEffect(() => {
     const el = scroller.current
     if (!el) return
-    const hour = showsToday ? minutesOf(new Date()) / 60 - 1.5 : 7
-    el.scrollTop = Math.max(0, hour * HOUR)
-  }, [daysKey, showsToday])
+    if (fit) return // everything fits; nothing to scroll to
+    const startHour = showsToday ? minutesOf(new Date()) / 60 - 1.5 : 7
+    el.scrollTop = Math.max(0, startHour * HOUR)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [daysKey, showsToday, fit === null])
   const digits = (n: number) => localizeDigits(String(n), locale)
   const cols = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` }
   const weekday = (day: Date) =>
@@ -352,10 +367,10 @@ export const TimeGrid: React.FC<{
         </div>
       )}
       <div
-        className="relative min-h-0 flex-1 overflow-y-auto max-lg:max-h-[70dvh] lg:max-h-[calc(100dvh-14rem)]"
+        className="relative min-h-0 flex-1 overflow-y-auto max-lg:basis-0 lg:max-h-[calc(100dvh-14rem)]"
         ref={scroller}
       >
-        <div className="relative grid" style={{ ...cols, height: 24 * HOUR }}>
+        <div className="relative grid" style={{ ...cols, height: 24 * hour }}>
           <div className="relative">
             <span className="absolute inset-x-0 top-1 text-center text-[0.5625rem] text-muted-foreground">
               {zone}
@@ -364,7 +379,7 @@ export const TimeGrid: React.FC<{
               <span
                 className="absolute inset-x-0 -translate-y-1/2 text-center text-[0.6875rem] text-muted-foreground tabular-nums"
                 key={h}
-                style={{ top: h * HOUR }}
+                style={{ top: h * hour }}
               >
                 {formatTime(h * 60, locale)}
               </span>
@@ -377,7 +392,7 @@ export const TimeGrid: React.FC<{
                 className="relative border-s border-border/60"
                 key={dayKey(day)}
                 style={{
-                  backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${HOUR - 1}px, color-mix(in oklch, var(--border) 60%, transparent) ${HOUR - 1}px, color-mix(in oklch, var(--border) 60%, transparent) ${HOUR}px)`,
+                  backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${hour - 1}px, color-mix(in oklch, var(--border) 60%, transparent) ${hour - 1}px, color-mix(in oklch, var(--border) 60%, transparent) ${hour}px)`,
                 }}
               >
                 {onSlot && (
@@ -386,7 +401,7 @@ export const TimeGrid: React.FC<{
                     className="absolute inset-0 cursor-pointer"
                     onClick={(e) => {
                       const rect = e.currentTarget.getBoundingClientRect()
-                      const minutes = Math.floor(((e.clientY - rect.top) / HOUR) * 2) * 30
+                      const minutes = Math.floor(((e.clientY - rect.top) / hour) * 2) * 30
                       const at = new Date(day)
                       at.setMinutes(Math.min(Math.max(minutes, 0), 23 * 60 + 30))
                       onSlot(at)
@@ -397,7 +412,7 @@ export const TimeGrid: React.FC<{
                 )}
                 {placeDay(timed, day).map(({ col, cols: n, end, item, start: from }) => {
                   const look = blockStyle(item)
-                  const height = ((end - from) / 60) * HOUR - 2
+                  const height = ((end - from) / 60) * hour - 2
                   const { end: realEnd, start: realStart } = spanOf(item)
                   return (
                     <button
@@ -413,7 +428,7 @@ export const TimeGrid: React.FC<{
                         ...look.style,
                         height,
                         insetInlineStart: `calc(${(col / n) * 100}% + 1px)`,
-                        top: (from / 60) * HOUR + 1,
+                        top: (from / 60) * hour + 1,
                         width: `calc(${100 / n}% - 4px)`,
                       }}
                       title={item.title}
@@ -438,7 +453,7 @@ export const TimeGrid: React.FC<{
                   <div
                     aria-hidden
                     className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-red-500"
-                    style={{ top: (minutesOf(now) / 60) * HOUR - 1 }}
+                    style={{ top: (minutesOf(now) / 60) * hour - 1 }}
                   >
                     <span className="absolute -start-1.5 -top-[5px] size-3 rounded-full bg-red-500" />
                   </div>
@@ -731,7 +746,7 @@ export const RangeView: React.FC<{
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-3 max-sm:gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 max-sm:gap-6">
       <div className="flex flex-wrap items-center gap-2 max-sm:gap-y-6">
         {lead}
         <div className="flex items-center gap-2 max-sm:order-first max-sm:w-full">
@@ -781,9 +796,9 @@ export const RangeView: React.FC<{
         <span className="grow max-sm:hidden" />
         {toolbar}
       </div>
-      <div className={cn('grid flex-1 gap-3', side && 'lg:grid-cols-[auto_minmax(0,1fr)]')}>
+      <div className={cn('grid min-h-0 flex-1 gap-3', side && 'lg:grid-cols-[auto_minmax(0,1fr)]')}>
         {side}
-        <div className="tb-page flex min-w-0 flex-col" key={range} {...swipe}>
+        <div className="tb-page flex min-h-0 min-w-0 flex-col" key={range} {...swipe}>
           {range === 'year' ? (
             <YearGrid items={items} now={now} onDay={onOpenDay} year={at.y} />
           ) : range === 'schedule' ? (

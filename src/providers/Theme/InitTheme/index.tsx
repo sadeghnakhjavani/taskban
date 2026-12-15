@@ -1,12 +1,12 @@
-import Script from 'next/script'
 import React from 'react'
 
 import { defaultTheme, themeLocalStorageKey } from '../shared'
 
 export const InitTheme: React.FC = () => {
   return (
-    // eslint-disable-next-line @next/next/no-before-interactive-script-outside-document
-    <Script
+    // A plain script (it sits in <head>, which suppresses the hydration warning): next/script's
+    // component made React 19 warn about a script tag rendered on the client.
+    <script
       dangerouslySetInnerHTML={{
         __html: `
   (function () {
@@ -44,7 +44,6 @@ export const InitTheme: React.FC = () => {
   `,
       }}
       id="theme-script"
-      strategy="beforeInteractive"
     />
   )
 }

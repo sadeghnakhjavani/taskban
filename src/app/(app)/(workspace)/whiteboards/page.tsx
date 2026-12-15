@@ -34,6 +34,7 @@ export default async function WhiteboardsPage({
         createdAt: true,
         owner: true,
         preview: true,
+        project: true,
         shareToken: true,
         shares: true,
         title: true,
@@ -88,6 +89,10 @@ export default async function WhiteboardsPage({
       ),
       mine,
       preview: board.preview ?? null,
+      project: (() => {
+        const p = workspace.projects.find((x) => sameId(x.id, relId(board.project)))
+        return p ? { avatarUrl: p.avatarUrl, color: p.color, name: p.name } : null
+      })(),
       shareToken: board.shareToken ?? null,
       shares: (board.shares ?? []).map((s) => ({
         permission: s.permission === 'edit' ? ('edit' as const) : ('view' as const),

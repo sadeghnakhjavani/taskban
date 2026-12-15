@@ -40,7 +40,11 @@ import { toast } from 'sonner'
 
 import { setProjectPinned } from '@/app/(app)/actions'
 
+import { SortablePins } from '@/components/shell/SortablePins'
+
 import { PinButton } from '../PinButton'
+import { ProjectCard } from '../ProjectCard'
+import { ProjectTile } from '../ProjectTile'
 import { DeleteDialog, SettingsDialog } from './[id]/ProjectNav'
 
 export type ProjectRow = WorkspaceProject & {
@@ -414,6 +418,85 @@ export const ProjectsTable: React.FC<{
         }
         toolbarStart={mobileStart}
         toolbarBelow={filterFold.below(pills, active, () => replaceQuery(''))}
+        cardList={(list) => {
+          const stats = (p: ProjectRow) => ({
+            done: p.done,
+            lastDoneAt: p.lastDoneAt,
+            mine: { done: 0, total: p.myOpen },
+            total: p.total,
+          })
+          const menu = (p: ProjectRow) =>
+                p.canEdit || canDelete ? (
+                  <DropdownMenu dir={dir} modal={false}>
+                    <DropdownMenuTrigger
+                      aria-label={`${t('project.menu')}: ${p.name}`}
+                      className="relative z-10 grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted"
+                      type="button"
+                    >
+                      <EllipsisVertical aria-hidden className="size-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {p.canEdit && (
+                        <DropdownMenuItem
+                          onSelect={() => {
+                            setTarget(p)
+                            setDialog('edit')
+                          }}
+                        >
+                          <Pencil aria-hidden className="size-4" />
+                          {t('project.settings')}
+                        </DropdownMenuItem>
+                      )}
+                      {canDelete && (
+                        <DropdownMenuItem
+                          className="text-destructive-foreground"
+                          onSelect={() => {
+                            setTarget(p)
+                            setDialog('delete')
+                          }}
+                        >
+                          <Trash2 aria-hidden className="size-4" />
+                          {t('project.delete')}
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : undefined
+          const card = (p: ProjectRow) => (
+            <ProjectCard
+              menu={menu(p)}
+              people={people}
+              project={p}
+              stats={stats(p)}
+            />
+          )
+          // Pinned ones first, in the order the user arranged them (drag by the grip); then the rest.
+          const order = (p: ProjectRow) => projects.findIndex((x) => x.id === p.id)
+          const pins = list.filter((p) => p.pinned).sort((a, b) => order(a) - order(b))
+          const rest = list.filter((p) => !p.pinned)
+          return (
+            <div className="flex min-w-0 flex-col gap-3">
+              {pins.length > 0 && (
+                <SortablePins
+                  className="flex flex-col gap-3"
+                  items={pins.map((p) => ({ card: card(p), id: p.id }))}
+                />
+              )}
+              {rest.length > 0 && (
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+                  {rest.map((p) => (
+                    <ProjectTile
+                      key={p.id}
+                      menu={menu(p)}
+                      project={p}
+                      stats={stats(p)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        }}
         columns={columns}
         data={shown}
         empty={t('projects.noMatch')}

@@ -39,7 +39,8 @@ import {
 } from './CalendarRange'
 import { type CalItem, type CalKind, KIND_STYLE, type MonthCtx, MonthView } from './CalendarViews'
 import { MiniMonth } from './MiniMonth'
-import { ReminderDialog, type ReminderItem, type ReminderTarget } from './ReminderDialog'
+import type { Person } from '@/components/shell/PeoplePicker'
+import { ReminderDialog, type ReminderItem } from './ReminderDialog'
 import { CalendarPicker } from './CalendarPicker'
 import { CalendarCreate, type CreateKind } from './CalendarCreate'
 import { useGoogleCalendar } from './useGoogleCalendar'
@@ -55,7 +56,12 @@ export type MyCalendarItem = Omit<CalItem, 'onOpen'> & {
   calendar: string
 }
 /** What a reminder's dialog needs from its project. */
-export type ReminderProject = ReminderTarget & {
+export type ReminderProject = {
+  avatarUrl: null | string
+  color: null | string
+  id: number
+  members: Person[]
+  name: string
   archived: boolean
   isAdmin: boolean
   labels: BoardLabel[]
@@ -118,9 +124,13 @@ export const MyCalendar: React.FC<{
   const wanted = searchParams.get('new')
   useEffect(() => {
     if (wanted !== 'task' && wanted !== 'meeting' && wanted !== 'reminder') return
+    // Drop `?new=` first and at once (not through the router, whose replace lands later and
+    // would overwrite the history entry of the dialog opened below).
+    window.history.replaceState(window.history.state, '', '/calendar')
     setQuickKind(wanted)
-    setCreating(new Date())
-    router.replace('/calendar')
+    // A reminder needs no project: straight to its form.
+    if (wanted === 'reminder') setAdding({ day: new Date(), projectId: 0, what: 'reminder' })
+    else setCreating(new Date())
   }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
   const [adding, setAdding] = useState<null | { day: Date; projectId: number; what: CreateKind }>(
     null,
@@ -192,14 +202,11 @@ export const MyCalendar: React.FC<{
   const day = anchor ?? today
   const toggle = <T,>(list: T[], value: T) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
-  const reminderProject = openReminder ? reminderProjects[openReminder.project ?? 0] : undefined
 
   // Read from the items, so a saved meeting shows its fresh copy.
   const meeting = items.find((i) => i.meeting && i.meeting.id === openMeeting)?.meeting
   const meetingWorkspace = workspaces.find((w) => w.id === meeting?.workspace)
-  const targets = Object.values(reminderProjects).filter(
-    (p) => !p.archived || p.id === openReminder?.project,
-  )
+  const targets = Object.values(reminderProjects).filter((p) => !p.archived)
 
   const addingProject = adding ? reminderProjects[adding.projectId] : undefined
   const addingWorkspace = workspaces.find((w) => w.id === addingProject?.workspace)
@@ -382,8 +389,14 @@ export const MyCalendar: React.FC<{
     )
 
   return (
-    <section className="tb-rise flex flex-col gap-4 lg:min-h-[calc(100dvh-3rem)]">
-      <div className="tb-page flex flex-1 flex-col" key={`${mode}-${range}`}>
+    // Phones: the page itself never scrolls (the shell's top padding and the tab bar's space are
+    // taken off the screen's height); the calendar scrolls inside it.
+    <section className={cn(
+      'tb-rise flex flex-col gap-4 max-lg:h-[calc(100dvh-9.5rem)] max-lg:overscroll-contain lg:min-h-[calc(100dvh-3rem)]',
+      // The hour grids (day/week) fill the screen and scroll inside; month and the lists scroll as a whole.
+      mode === 'calendar' && (range === 'day' || range === 'week') ? 'max-lg:overflow-hidden' : 'max-lg:overflow-y-auto',
+    )}>
+      <div className="tb-page flex min-h-0 flex-1 flex-col" key={`${mode}-${range}`}>
         {mode === 'calendar' && range === 'month' ? (
           <MonthView
             controls={controls}
@@ -443,7 +456,7 @@ export const MyCalendar: React.FC<{
             setCreating(null)
             setQuickKind(undefined)
           }}
-          projects={targets.filter((p) => !p.archived)}
+          projects={targets}
         />
       )}
       {adding && addingProject && adding.what === 'task' && (
@@ -459,16 +472,13 @@ export const MyCalendar: React.FC<{
           status="todo"
         />
       )}
-      {adding && addingProject && adding.what === 'reminder' && (
+      {adding?.what === 'reminder' && (
         <ReminderDialog
           canDelete={false}
           canEdit
           // Noon keeps an all-day reminder on its day in any nearby time zone.
           initialStart={new Date(new Date(adding.day).setHours(12, 0, 0, 0)).toISOString()}
-          meId={meId}
-          members={addingProject.members}
           onClose={() => setAdding(null)}
-          projectId={adding.projectId}
         />
       )}
       {adding && addingProject && adding.what === 'meeting' && (
@@ -483,17 +493,13 @@ export const MyCalendar: React.FC<{
         />
       )}
       {openTask !== null && <CardLauncher onClose={() => setOpenTask(null)} taskId={openTask} />}
-      {openReminder && reminderProject && (
+      {openReminder && (
         <ReminderDialog
-          canDelete={reminderProject.isAdmin || openReminder.createdBy === meId}
-          canEdit
+          canDelete={!openReminder.holiday}
+          canEdit={!openReminder.holiday}
           initialStart={openReminder.start}
           key={openReminder.id}
-          meId={meId}
-          members={reminderProject.members}
           onClose={() => setOpenReminder(null)}
-          projectId={openReminder.project!}
-          projects={targets}
           reminder={openReminder}
         />
       )}

@@ -451,11 +451,12 @@ export const DuePicker: React.FC<{
       <PopoverContent
         align="start"
         className="w-[22rem] max-w-[calc(100vw-2rem)] p-0"
+        collisionPadding={8}
         dir={dir}
         // Focus moving (a surrounding dialog, a view change) must not close it; clicks and Escape do.
         onFocusOutside={(e) => e.preventDefault()}
       >
-        <header className="flex items-center gap-2 border-b px-4 py-3">
+        <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-popover px-4 py-3">
           {view !== 'quick' && (
             <button
               aria-label={t('card.due.back')}
@@ -625,7 +626,8 @@ export const DuePicker: React.FC<{
               </div>
             </div>
 
-            <div className="flex items-center gap-2 border-t p-3">
+            {/* Always in view: the date and time above scroll under it on a short screen. */}
+            <div className="sticky bottom-0 z-10 flex items-center gap-2 border-t bg-popover p-3">
               <span className="min-w-0 flex-1 truncate text-xs font-semibold text-primary">
                 {draftDay ? dueLabel(at(draftDay, draftTime), locale) : ''}
               </span>

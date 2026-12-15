@@ -11,14 +11,23 @@ import { useHistoryLayer } from '@/utilities/useHistoryLayer'
  * Like Radix's root, plus a browser-history layer while open: Back (or the phone's back gesture)
  * closes this overlay and leaves you on the page behind it, instead of going to the previous page.
  */
-function Dialog({ defaultOpen, onOpenChange, open, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
+function Dialog({
+  defaultOpen,
+  onBack,
+  onOpenChange,
+  open,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Root> & {
+  /** What Back does, when that differs from closing (a form that asks about unsaved changes). */
+  onBack?: () => void
+}) {
   const [own, setOwn] = React.useState(defaultOpen ?? false)
   const isOpen = open ?? own
   const change = (next: boolean) => {
     setOwn(next)
     onOpenChange?.(next)
   }
-  useHistoryLayer(`tbDialog${React.useId()}`, isOpen, () => change(false))
+  useHistoryLayer(`tbDialog${React.useId()}`, isOpen, () => (onBack ? onBack() : change(false)))
   return <DialogPrimitive.Root data-slot="dialog" onOpenChange={change} open={isOpen} {...props} />
 }
 

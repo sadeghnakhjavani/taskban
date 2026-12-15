@@ -409,7 +409,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   alt=""
-                  className="h-10 w-16 shrink-0 cursor-pointer rounded-lg object-cover"
+                  className="h-10 w-16 shrink-0 cursor-pointer rounded-lg bg-muted/60 object-contain object-center"
                   loading="lazy"
                   onClick={() => setOpenId(task.id)}
                   src={task.cover}
@@ -823,11 +823,6 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
         hideToggle
         onOpenChange={setFiltersOpen}
         open={filtersOpen}
-        count={
-          shown.length !== tasks.length
-            ? t('ptasks.countOf', { n: shown.length, total: tasks.length })
-            : t('ptasks.count', { n: tasks.length })
-        }
         onClear={() => setFilters((f) => ({ ...NONE, sort: f.sort, status: f.status }))}
         onSearch={(v) => set('q', v)}
         search={t('ptasks.search')}

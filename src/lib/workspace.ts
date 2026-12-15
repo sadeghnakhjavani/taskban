@@ -256,7 +256,9 @@ export const getWorkspace = cache(async (user: User) => {
     // You first, then the most recently active.
     .sort((a, b) => Number(b.you) - Number(a.you))
 
-  const pinned = new Set((user.pinnedProjects ?? []).map((p) => String(relId(p))))
+  // The order the user pinned and arranged them in.
+  const pinList = (user.pinnedProjects ?? []).map((p) => String(relId(p)))
+  const pinned = new Set(pinList)
   const free = (user.plan ?? 'free') === 'free'
   return {
     active,
@@ -275,7 +277,11 @@ export const getWorkspace = cache(async (user: User) => {
     // Pinned first, then the most recently updated.
     projects: projects.docs
       .map((p) => toProject(p, pinned, avatars))
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned)),
+      .sort(
+        (a, b) =>
+          Number(b.pinned) - Number(a.pinned) ||
+          (a.pinned ? pinList.indexOf(String(a.id)) - pinList.indexOf(String(b.id)) : 0),
+      ),
     /** owner/admin of the active workspace: runs all of its projects and its people. */
     runsWorkspace: runsIt,
     teammates,

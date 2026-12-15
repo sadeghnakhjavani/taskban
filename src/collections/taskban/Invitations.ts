@@ -20,6 +20,65 @@ export type InvitationStatus = (typeof INVITATION_STATUSES)[number]
 
 const OPEN: InvitationStatus[] = ['pending_owner', 'pending_invitee']
 const VALID_DAYS = 14
+/** A brand-new person invited who has neither logged in nor accepted anything by then is removed. */
+export const UNCLAIMED_DAYS = 30
+
+/**
+ * Removes accounts that were created by an invitation and never claimed: older than
+ * `UNCLAIMED_DAYS`, never logged in, no accepted invitation and no invitation newer than that.
+ * Their invitations and notifications go with them; an account that still owns something (the
+ * user delete hook refuses) is left alone. Returns how many accounts were removed.
+ */
+export const purgeUnclaimedInvitees = async (req: PayloadRequest): Promise<number> => {
+  const { payload } = req
+  const cutoff = new Date(Date.now() - UNCLAIMED_DAYS * 24 * 60 * 60 * 1000).toISOString()
+  const { docs: stale } = await payload.find({
+    collection: 'users',
+    depth: 0,
+    limit: 100,
+    overrideAccess: true,
+    pagination: false,
+    select: { mobile: true },
+    where: {
+      and: [
+        { kind: { equals: 'human' } },
+        { createdAt: { less_than: cutoff } },
+        { lastLoginAt: { exists: false } },
+      ],
+    },
+  })
+  let removed = 0
+  for (const { id } of stale) {
+    const { docs: invitations } = await payload.find({
+      collection: 'invitations',
+      depth: 0,
+      overrideAccess: true,
+      pagination: false,
+      select: { createdAt: true, status: true },
+      where: { user: { equals: id } },
+    })
+    // Only accounts the invitation itself created (`send` makes both together), none still fresh
+    // or accepted. A person who already existed is never removed.
+    if (!invitations.length) continue
+    const first = invitations.reduce((a, b) => (a.createdAt < b.createdAt ? a : b))
+    const account = await payload.findByID({ collection: 'users', id, depth: 0, overrideAccess: true, select: { createdAt: true } })
+    if (Math.abs(Date.parse(account.createdAt) - Date.parse(first.createdAt)) > 60_000) continue
+    if (invitations.some((i) => i.status === 'accepted' || i.createdAt >= cutoff)) continue
+    try {
+      await payload.delete({ collection: 'invitations', overrideAccess: true, where: { user: { equals: id } } })
+      await payload.delete({
+        collection: 'notifications',
+        overrideAccess: true,
+        where: { recipient: { equals: id } },
+      })
+      await payload.delete({ collection: 'users', id, overrideAccess: true })
+      removed++
+    } catch (err) {
+      payload.logger.warn({ err, msg: `Could not remove unclaimed invitee ${id}` })
+    }
+  }
+  return removed
+}
 
 const body = async (req: PayloadRequest) => (req.json ? await req.json().catch(() => ({})) : {})
 
@@ -122,13 +181,31 @@ const send: Endpoint = {
         projectRole: role,
         invitedBy: (userId(req.user) as number) ?? null,
         status,
-        expiresAt: new Date(Date.now() + VALID_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+        // A person we just created has 30 days (then the account goes); others 14.
+        expiresAt: new Date(Date.now() + (created ? UNCLAIMED_DAYS : VALID_DAYS) * 24 * 60 * 60 * 1000).toISOString(),
       },
       overrideAccess: true,
       req,
     })
     await notify(req, status === 'pending_owner' ? ws.owner : user.id, `invitation.${status}`, inv)
+    // No scheduler needed to keep the list tidy: each new invitation also sweeps the old ones.
+    void purgeUnclaimedInvitees(req).catch(() => undefined)
     return Response.json({ created, invitation: { id: inv.id, status } })
+  },
+}
+
+/**
+ * POST /api/invitations/purge-unclaimed — for a scheduler: `Authorization: Bearer $CRON_SECRET`
+ * (or a panel user). Removes new accounts whose invitation was never taken up in `UNCLAIMED_DAYS`.
+ */
+const purgeUnclaimed: Endpoint = {
+  path: '/purge-unclaimed',
+  method: 'post',
+  handler: async (req) => {
+    const secret = process.env.CRON_SECRET
+    const auth = req.headers.get('authorization')
+    if (!isPanelUser(req.user) && !(secret && auth === `Bearer ${secret}`)) throw new APIError('Unauthorized', 401)
+    return Response.json({ removed: await purgeUnclaimedInvitees(req) })
   },
 }
 
@@ -233,7 +310,7 @@ export const Invitations: CollectionConfig = {
     update: ({ req }) => isPanelUser(req.user),
     delete: ({ req }) => (isPanelUser(req.user) ? true : NONE),
   },
-  endpoints: [send, approve, accept, reject, cancel],
+  endpoints: [send, purgeUnclaimed, approve, accept, reject, cancel],
   fields: [
     { name: 'workspace', type: 'relationship', relationTo: 'workspaces', required: true, index: true },
     { name: 'project', type: 'relationship', relationTo: 'projects', index: true },

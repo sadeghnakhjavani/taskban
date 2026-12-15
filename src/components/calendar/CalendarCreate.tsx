@@ -40,25 +40,28 @@ export const CalendarCreate: React.FC<{
         <DialogHeader>
           <DialogTitle className="text-start">{formatLongDay(day, locale)}</DialogTitle>
         </DialogHeader>
-        {projects.length ? (
+        {projects.length || kind === 'reminder' || !kind ? (
           <>
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              {t('mycal.create.where')}
-              <NativeSelect
-                onChange={(e) => setProjectId(Number(e.target.value))}
-                value={projectId}
-              >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
+            {/* Reminders are personal: only a task or a meeting belongs to a project. */}
+            {projects.length > 0 && kind !== 'reminder' && (
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                {t('mycal.create.where')}
+                <NativeSelect
+                  onChange={(e) => setProjectId(Number(e.target.value))}
+                  value={projectId}
+                >
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            )}
             {kind && (
               <Button
                 className="h-11 rounded-xl"
-                onClick={() => onPick(kind, projectId)}
+                onClick={() => onPick(kind, kind === 'reminder' ? 0 : projectId)}
                 type="button"
               >
                 {t(kinds.find((k) => k[0] === kind)![2])}
@@ -67,9 +70,10 @@ export const CalendarCreate: React.FC<{
             <div className={cn('grid grid-cols-3 gap-2', kind && 'hidden')}>
               {kinds.map(([what, Icon, label, tone]) => (
                 <button
-                  className="tb-lift flex cursor-pointer flex-col items-center gap-2 rounded-2xl border bg-card p-3 text-center text-sm font-semibold hover:border-primary/40"
+                  className="tb-lift flex cursor-pointer flex-col disabled:cursor-default disabled:opacity-40 items-center gap-2 rounded-2xl border bg-card p-3 text-center text-sm font-semibold hover:border-primary/40"
                   key={what}
-                  onClick={() => onPick(what, projectId)}
+                  disabled={what !== 'reminder' && !projects.length}
+                  onClick={() => onPick(what, what === 'reminder' ? 0 : projectId)}
                   type="button"
                 >
                   <span className={cn('grid size-11 place-items-center rounded-xl', tone)}>

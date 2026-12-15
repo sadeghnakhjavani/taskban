@@ -1,16 +1,16 @@
 'use client'
 
-import { Check, Info, Loader2, UserPlus, X } from 'lucide-react'
+import { Check, Loader2, Plus, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 import { removeMember } from '@/app/(app)/workspaceActions'
 import { invitationRequest } from '@/components/shell/invitationApi'
-import { Card } from '@/components/shell/Page'
+import { CREATE_DIALOG, CREATE_FORM, CreateFooter, CreateHeader } from '@/components/shell/CreateForm'
+import { Card, PageHeader } from '@/components/shell/Page'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { toAsciiDigits } from '@/lib/i18n/digits'
 import type { InvitationView } from '@/lib/invitations'
 import type { Teammate, WorkspaceProject } from '@/lib/workspace'
@@ -28,9 +28,12 @@ export const TeamManager: React.FC<{
   manage: boolean
   people: Teammate[]
   projects: WorkspaceProject[]
+  subtitle: string
+  title: string
   workspaceId: number
-}> = ({ invitations, manage, people, projects, workspaceId }) => {
-  const { digits, t } = useI18n()
+}> = ({ invitations, manage, people, projects, subtitle, title, workspaceId }) => {
+  const { dir, digits, t } = useI18n()
+  const [inviting, setInviting] = useState(false)
   const router = useRouter()
   const [mobile, setMobile] = useState('')
   const [pending, start] = useTransition()
@@ -46,6 +49,7 @@ export const TeamManager: React.FC<{
         await invitationRequest('send', { mobile, workspace: workspaceId }, t('invite.error'))
         toast.success(t('invite.sent'))
         setMobile('')
+        setInviting(false)
         router.refresh()
       } catch (err) {
         toast.error(err instanceof Error ? err.message : t('invite.error'))
@@ -82,42 +86,23 @@ export const TeamManager: React.FC<{
     })
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      {manage && (
-        <form className="tb-rise flex flex-wrap items-center gap-2" onSubmit={invite}>
-          <Input
-            data-shortcut="new"
-            aria-label={t('team.addTitle')}
-            autoComplete="off"
-            className="h-10 w-full rounded-xl bg-card text-sm sm:w-64"
-            dir="ltr"
-            id="team-mobile"
-            inputMode="tel"
-            onChange={(e) => setMobile(toAsciiDigits(e.target.value).replace(/[^\d+]/g, ''))}
-            placeholder="09121234567"
-            value={mobile}
-          />
-          <Button className="h-10 rounded-xl" disabled={pending || !valid} type="submit">
-            {busy === 'invite' ? (
-              <Loader2 aria-hidden className="size-4 animate-spin" />
-            ) : (
-              <UserPlus aria-hidden className="size-4" />
-            )}
-            {t('team.add')}
-          </Button>
-          <Popover>
-            <PopoverTrigger
-              aria-label={t('team.addTitle')}
-              className="grid size-10 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Info aria-hidden className="size-4" />
-            </PopoverTrigger>
-            <PopoverContent className="w-72 rounded-2xl text-xs leading-6">{t('team.addHint')}</PopoverContent>
-          </Popover>
-        </form>
-      )}
+  const inviteButton = manage ? (
+    <Button
+      className="h-9 rounded-xl px-4 shadow-md shadow-primary/20 sm:h-11"
+      data-shortcut="new"
+      onClick={() => setInviting(true)}
+      type="button"
+    >
+      <Plus aria-hidden className="size-4" />
+      {t('team.add')}
+    </Button>
+  ) : null
 
+  return (
+    <>
+      {/* Phones: no title; the invite button leads the toolbar row (as on meetings). */}
+      <PageHeader actions={inviteButton} className="max-sm:hidden" subtitle={subtitle} title={title} />
+      <div className="flex flex-col gap-4">
       {manage && invitations.length > 0 && (
         <Card className="tb-rise flex flex-col gap-1 rounded-2xl px-4 py-3">
           <h2 className="text-sm font-bold">{t('invitation.open')}</h2>
@@ -182,11 +167,44 @@ export const TeamManager: React.FC<{
       <TeamTable
         busy={busy}
         manage={manage}
+        mobileStart={inviteButton && <span className="sm:hidden">{inviteButton}</span>}
         onRemove={remove}
         pending={pending}
         people={people}
         projects={projects}
       />
-    </div>
+      </div>
+
+      {inviting && (
+        <Dialog onOpenChange={(open) => !open && !pending && setInviting(false)} open>
+          <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
+            <form className={CREATE_FORM} noValidate onSubmit={invite}>
+              <DialogTitle className="sr-only">{t('team.addTitle')}</DialogTitle>
+              <CreateHeader>
+                <p className="text-sm font-bold">{t('team.addTitle')}</p>
+                <input
+                  aria-label={t('team.addTitle')}
+                  autoComplete="off"
+                  autoFocus
+                  className="h-12 w-full rounded-xl border bg-card px-4 text-lg font-bold tracking-wide outline-none placeholder:font-normal placeholder:text-muted-foreground/45 focus:border-primary"
+                  dir="ltr"
+                  inputMode="tel"
+                  onChange={(e) => setMobile(toAsciiDigits(e.target.value).replace(/[^\d+]/g, ''))}
+                  placeholder="09121234567"
+                  value={mobile}
+                />
+                <p className="text-xs leading-6 text-muted-foreground">{t('team.addHint')}</p>
+              </CreateHeader>
+              <CreateFooter
+                disabled={!valid}
+                onCancel={() => setInviting(false)}
+                pending={pending && busy === 'invite'}
+                submit={t('team.add')}
+              />
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
   )
 }

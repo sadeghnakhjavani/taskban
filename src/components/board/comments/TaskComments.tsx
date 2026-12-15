@@ -5,7 +5,9 @@ import {
   Link2,
   Loader2,
   MessagesSquare,
+  MoreHorizontal,
   Paperclip,
+  Pencil,
   SendHorizontal,
   Trash2,
   X,
@@ -18,7 +20,14 @@ import {
   type CommentRow,
   deleteComment,
   listComments,
+  updateComment,
 } from '@/app/(app)/commentActions'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { LinkPreviews } from '@/components/links/LinkPreviews'
 import { Avatar } from '@/components/shell/Avatar'
 import { timeAgo } from '@/lib/i18n/relative'
@@ -131,6 +140,7 @@ export const TaskComments: React.FC<{
   )
   const [flash, setFlash] = useState<null | number>(null)
   const [showList, setShowList] = useState(false)
+  const [editing, setEditing] = useState<null | { body: string; id: number }>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   // The latest draft, for uploads that finish after more typing.
@@ -287,6 +297,25 @@ export const TaskComments: React.FC<{
     if (draft.parentId === c.id) update({ parentId: null })
   }
 
+  const saveEdit = async () => {
+    if (!editing) return
+    const body = editing.body.trim()
+    const original = (comments ?? []).find((x) => x.id === editing.id)
+    if (!original) return setEditing(null)
+    if (!body && !original.files.length) return
+    const mentions = original.mentions.filter((id) => {
+      const m = person(id)
+      return m && body.includes(`@${m.display}`)
+    })
+    const result = await updateComment(editing.id, { body, mentions })
+    if (result.error || !result.comment) {
+      toast.error(result.error ?? t('comments.failed'))
+      return
+    }
+    setComments((all) => (all ?? []).map((x) => (x.id === editing.id ? result.comment! : x)))
+    setEditing(null)
+  }
+
   const jumpTo = (id: number) => {
     document
       .getElementById(`comment-${id}`)
@@ -440,18 +469,63 @@ export const TaskComments: React.FC<{
                           )}
                         </button>
                       )}
-                      {c.body && (
-                        <p
-                          className="text-sm leading-7 break-words whitespace-pre-wrap [overflow-wrap:anywhere]"
-                          dir="auto"
+                      {editing?.id === c.id ? (
+                        // Escape here ends the edit, never the whole card (as in the new-comment box).
+                        <div
+                          className="flex flex-col gap-1.5"
+                          {...{ [COMPOSER_ATTR]: '' }}
+                          data-busy=""
                         >
-                          <MentionText
-                            links
-                            members={members}
-                            mentions={c.mentions}
-                            text={c.body}
+                          <textarea
+                            autoFocus
+                            className="field-sizing-content max-h-48 min-h-9 w-full resize-none rounded-lg border bg-background px-2 py-1.5 text-start text-sm leading-6 outline-none focus:border-primary"
+                            dir={textDir(editing.body) ?? dir}
+                            maxLength={5000}
+                            onChange={(e) => setEditing({ ...editing, body: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (e.nativeEvent.isComposing || e.keyCode === 229) return
+                              if (e.key === 'Escape') {
+                                e.stopPropagation()
+                                setEditing(null)
+                              }
+                              else if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault()
+                                void saveEdit()
+                              }
+                            }}
+                            value={editing.body}
                           />
-                        </p>
+                          <span className="flex gap-1.5">
+                            <button
+                              className="cursor-pointer rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground"
+                              onClick={() => void saveEdit()}
+                              type="button"
+                            >
+                              {t('comments.saveEdit')}
+                            </button>
+                            <button
+                              className="cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted"
+                              onClick={() => setEditing(null)}
+                              type="button"
+                            >
+                              {t('comments.cancelEdit')}
+                            </button>
+                          </span>
+                        </div>
+                      ) : (
+                        c.body && (
+                          <p
+                            className="text-sm leading-7 break-words whitespace-pre-wrap [overflow-wrap:anywhere]"
+                            dir="auto"
+                          >
+                            <MentionText
+                              links
+                              members={members}
+                              mentions={c.mentions}
+                              text={c.body}
+                            />
+                          </p>
+                        )
                       )}
                       {c.body && <LinkPreviews text={c.body.replace(FILE_LINK_RE, '$1')} />}
                       {c.files.length > 0 && <FileTiles files={c.files} />}
@@ -467,24 +541,39 @@ export const TaskComments: React.FC<{
                           {t('comments.reply')}
                         </button>
                       )}
-                      <button
-                        className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-background hover:text-primary"
-                        onClick={() => copyLink(c.id)}
-                        type="button"
-                      >
-                        <Link2 aria-hidden className="size-3.5" />
-                        {t('comments.copyLink')}
-                      </button>
-                      {(mine || isAdmin) && (
-                        <button
-                          className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.7rem] font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => void remove(c)}
-                          type="button"
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            aria-label={t('comments.more')}
+                            className="grid size-6 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-primary"
+                            type="button"
+                          >
+                            <MoreHorizontal aria-hidden className="size-4" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          align="start"
+                          // The edit box takes the focus, not the menu's button.
+                          onCloseAutoFocus={(e) => e.preventDefault()}
                         >
-                          <Trash2 aria-hidden className="size-3.5" />
-                          {t('comments.delete')}
-                        </button>
-                      )}
+                          {mine && editing?.id !== c.id && (
+                            <DropdownMenuItem onSelect={() => setEditing({ body: c.body, id: c.id })}>
+                              <Pencil aria-hidden className="size-4" />
+                              {t('comments.edit')}
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem onSelect={() => copyLink(c.id)}>
+                            <Link2 aria-hidden className="size-4" />
+                            {t('comments.copyLink')}
+                          </DropdownMenuItem>
+                          {(mine || isAdmin) && (
+                            <DropdownMenuItem variant="destructive" onSelect={() => void remove(c)}>
+                              <Trash2 aria-hidden className="size-4" />
+                              {t('comments.delete')}
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </span>
                   </div>
                 </li>
@@ -606,13 +695,18 @@ export const TaskComments: React.FC<{
 
           <div className="flex items-end gap-1">
             <button
-              aria-label={t('comments.attach')}
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
-              onClick={() => fileInput.current?.click()}
-              title={t('comments.attach')}
+              aria-label={t('comments.send')}
+              className="grid size-8 shrink-0 sm:size-9 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:cursor-default disabled:opacity-30"
+              disabled={sending || uploading > 0 || commentDraftEmpty(draft)}
+              onClick={() => void send()}
+              title={t('comments.send')}
               type="button"
             >
-              <Paperclip aria-hidden className="size-5" />
+              {sending ? (
+                <Loader2 aria-hidden className="size-4 animate-spin" />
+              ) : (
+                <SendHorizontal aria-hidden className="size-4 rtl:-scale-x-100" />
+              )}
             </button>
             <input
               ref={fileInput}
@@ -628,7 +722,7 @@ export const TaskComments: React.FC<{
               ref={textarea}
               aria-label={t('comments.placeholder')}
               data-shortcut="comment"
-              className="field-sizing-content max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-start text-sm leading-6 outline-none placeholder:text-muted-foreground/60"
+              className="field-sizing-content max-h-40 min-h-9 min-w-0 flex-1 resize-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden bg-transparent px-1 py-1.5 text-start text-sm leading-6 outline-none placeholder:text-muted-foreground/60"
               // Follows the typed text; while empty, the placeholder follows the panel's language.
               dir={textDir(draft.body) ?? dir}
               maxLength={5000}
@@ -645,18 +739,13 @@ export const TaskComments: React.FC<{
             />
             <EmojiButton onPick={insertText} />
             <button
-              aria-label={t('comments.send')}
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:cursor-default disabled:opacity-30"
-              disabled={sending || uploading > 0 || commentDraftEmpty(draft)}
-              onClick={() => void send()}
-              title={t('comments.send')}
+              aria-label={t('comments.attach')}
+              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
+              onClick={() => fileInput.current?.click()}
+              title={t('comments.attach')}
               type="button"
             >
-              {sending ? (
-                <Loader2 aria-hidden className="size-4 animate-spin" />
-              ) : (
-                <SendHorizontal aria-hidden className="size-4 rtl:-scale-x-100" />
-              )}
+              <Paperclip aria-hidden className="size-5" />
             </button>
           </div>
           <p className="px-2 text-[0.65rem] text-muted-foreground/80">{t('comments.hint')}</p>

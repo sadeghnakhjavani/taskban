@@ -8,6 +8,14 @@ import { toast } from 'sonner'
 
 import { DuePicker } from '@/components/board/DuePicker'
 import { PeoplePicker, type Person } from '@/components/shell/PeoplePicker'
+import {
+  CREATE_DIALOG,
+  CreateBody,
+  CreateField,
+  CreateFooter,
+  CreateHeader,
+  CreateTitle,
+} from '@/components/shell/CreateForm'
 import { ProjectLabel } from '@/components/shell/ProjectAvatar'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -31,6 +39,7 @@ import { ScopeChoice } from '@/components/calendar/ReminderDialog'
 import type { MeetingRow } from '@/lib/meetingTypes'
 import { describeRecurrence, sameRule, type Recurrence } from '@/lib/recurrence'
 import { useI18n } from '@/providers/I18n'
+import { cn } from '@/utilities/cn'
 
 /** Meeting lengths offered, in minutes. */
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180]
@@ -244,179 +253,180 @@ export const MeetingDialog: React.FC<{
 
   return (
     <Dialog onOpenChange={(open) => !open && !pending && onClose()} open>
-      <DialogContent className="rounded-3xl sm:max-w-lg" dir={dir}>
-        <DialogHeader>
-          <DialogTitle className="text-start">
+      <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
+        <form className="flex flex-col max-sm:h-dvh sm:max-h-[92dvh]" noValidate onSubmit={submit}>
+          <DialogTitle className="sr-only">
             {t(meeting ? 'meetings.edit' : 'meetings.new')}
           </DialogTitle>
-        </DialogHeader>
-        <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="meeting-title">{t('meetings.form.title')}</Label>
-            <Input
-              autoFocus={!meeting}
-              className="h-11 rounded-xl text-base"
-              dir={title ? 'auto' : dir}
-              id="meeting-title"
-              maxLength={200}
-              onChange={(e) => setTitle(e.target.value)}
-              value={title}
-            />
-          </div>
-          {meeting && canDelete && workspaces && workspaces.length > 1 && (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">{t('meetings.form.workspace')}</span>
-              <Select onValueChange={(v) => moveTo(Number(v))} value={String(workspace)}>
-                <SelectTrigger
-                  aria-label={t('meetings.form.workspace')}
-                  className="mb-0 h-10 rounded-xl"
-                  dir={dir}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent dir={dir}>
-                  {workspaces.map((w) => (
-                    <SelectItem key={w.id} value={String(w.id)}>
-                      {w.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {moved && (
-                <p className="text-xs leading-6 text-muted-foreground">
-                  {t('meetings.form.workspace.hint')}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <CreateHeader>
+              <CreateTitle
+                autoFocus={!meeting}
+                label={t('meetings.form.title')}
+                onChange={setTitle}
+                placeholder={t('meetings.form.title')}
+                value={title}
+              />
+              {/* The properties as chips under captions, like the card form: project, start, length. */}
+              <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+                <CreateField label={t('meetings.form.project')}>
+                  <Select
+                    onValueChange={(v) => setProject(v === 'none' ? null : Number(v))}
+                    value={project ? String(project) : 'none'}
+                  >
+                    <SelectTrigger
+                      aria-label={t('meetings.form.project')}
+                      className="mb-0 h-8 min-w-32 rounded-full max-sm:h-7"
+                      dir={dir}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent dir={dir}>
+                      <SelectItem value="none">{t('meetings.form.project.none')}</SelectItem>
+                      {projects.map((p) => (
+                        <SelectItem key={p.id} value={String(p.id)}>
+                          <ProjectLabel {...p} />
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </CreateField>
+                <CreateField label={t('meetings.form.start')}>
+                  <DuePicker
+                    kind="event"
+                    onChange={(value) => value && setStart(value)}
+                    repeat={
+                      !series?.active || series.canManage
+                        ? { onChange: setRule, value: rule }
+                        : undefined
+                    }
+                    value={start}
+                  />
+                </CreateField>
+                <CreateField label={t('meetings.form.duration')}>
+                  <Select onValueChange={(v) => setDuration(Number(v))} value={String(duration)}>
+                    <SelectTrigger
+                      aria-label={t('meetings.form.duration')}
+                      className="mb-0 h-8 min-w-28 rounded-full max-sm:h-7"
+                      dir={dir}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent dir={dir}>
+                      {durations.map((n) => (
+                        <SelectItem key={n} value={String(n)}>
+                          {durationLabel(n)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </CreateField>
+              </div>
+              {rule && (
+                <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
+                  <Repeat aria-hidden className="size-3.5" />
+                  {describeRecurrence(rule, start, locale, t)}
                 </p>
               )}
-            </div>
-          )}
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">{t('meetings.form.project')}</span>
-            <Select
-              onValueChange={(v) => setProject(v === 'none' ? null : Number(v))}
-              value={project ? String(project) : 'none'}
-            >
-              <SelectTrigger className="mb-0 h-10 rounded-xl" dir={dir}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent dir={dir}>
-                <SelectItem value="none">{t('meetings.form.project.none')}</SelectItem>
-                {projects.map((p) => (
-                  <SelectItem key={p.id} value={String(p.id)}>
-                    <ProjectLabel {...p} />
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-wrap items-start gap-3">
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">{t('meetings.form.start')}</span>
-              <div className="flex h-10 items-center">
-                <DuePicker
-                  kind="event"
-                  onChange={(value) => value && setStart(value)}
-                  repeat={
-                    !series?.active || series.canManage
-                      ? { onChange: setRule, value: rule }
-                      : undefined
-                  }
-                  value={start}
+            </CreateHeader>
+            <CreateBody>
+              {meeting && canDelete && workspaces && workspaces.length > 1 && (
+                <CreateField label={t('meetings.form.workspace')}>
+                  <div className="flex w-full flex-col gap-2">
+                    <Select onValueChange={(v) => moveTo(Number(v))} value={String(workspace)}>
+                      <SelectTrigger
+                        aria-label={t('meetings.form.workspace')}
+                        className="mb-0 h-10 rounded-xl"
+                        dir={dir}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent dir={dir}>
+                        {workspaces.map((w) => (
+                          <SelectItem key={w.id} value={String(w.id)}>
+                            {w.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {moved && (
+                      <p className="text-xs leading-6 text-muted-foreground">
+                        {t('meetings.form.workspace.hint')}
+                      </p>
+                    )}
+                  </div>
+                </CreateField>
+              )}
+              <CreateField label={t('meetings.form.location')}>
+                <div className="relative w-full">
+                  <MapPin
+                    aria-hidden
+                    className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    aria-label={t('meetings.form.location')}
+                    className="h-11 rounded-xl ps-9"
+                    dir={location ? 'auto' : dir}
+                    id="meeting-location"
+                    maxLength={500}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder={t('meetings.form.location.hint')}
+                    value={location}
+                  />
+                </div>
+              </CreateField>
+              <CreateField label={t('meetings.form.attendees')}>
+                <div className="w-full">
+                  <PeoplePicker
+                    empty={t('meetings.form.attendees.add')}
+                    label={t('meetings.form.attendees')}
+                    meId={meId}
+                    onChange={setAttendees}
+                    people={people}
+                    value={attendees}
+                  />
+                </div>
+              </CreateField>
+              {meeting && workspaces && (
+                <Link
+                  className="flex min-h-9 w-fit items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                  href={`/meetings/${meeting.id}`}
+                >
+                  <SquareArrowOutUpRight aria-hidden className="size-4" />
+                  {t('meetings.openPage')}
+                </Link>
+              )}
+              {askScope && (
+                <ScopeChoice
+                  following
+                  onCancel={() => setAskScope(false)}
+                  onPick={(only) => void submit(null, only)}
+                  title={t('repeat.scope.edit')}
                 />
-              </div>
-            </div>
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">{t('meetings.form.duration')}</span>
-              <Select onValueChange={(v) => setDuration(Number(v))} value={String(duration)}>
-                <SelectTrigger className="mb-0 h-10 min-w-32 rounded-xl" dir={dir}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent dir={dir}>
-                  {durations.map((n) => (
-                    <SelectItem key={n} value={String(n)}>
-                      {durationLabel(n)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+              )}
+            </CreateBody>
           </div>
-          {rule && (
-            <p className="-mt-1 flex items-center gap-1.5 text-xs font-medium text-primary">
-              <Repeat aria-hidden className="size-3.5" />
-              {describeRecurrence(rule, start, locale, t)}
-            </p>
-          )}
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="meeting-location">{t('meetings.form.location')}</Label>
-            <div className="relative">
-              <MapPin
-                aria-hidden
-                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                className="h-11 rounded-xl ps-9"
-                dir={location ? 'auto' : dir}
-                id="meeting-location"
-                maxLength={500}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder={t('meetings.form.location.hint')}
-                value={location}
-              />
-            </div>
-          </div>
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">{t('meetings.form.attendees')}</span>
-            <PeoplePicker
-              empty={t('meetings.form.attendees.add')}
-              label={t('meetings.form.attendees')}
-              meId={meId}
-              onChange={setAttendees}
-              people={people}
-              value={attendees}
-            />
-          </div>
-          {meeting && workspaces && (
-            <Link
-              className="flex min-h-9 w-fit items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-              href={`/meetings/${meeting.id}`}
-            >
-              <SquareArrowOutUpRight aria-hidden className="size-4" />
-              {t('meetings.openPage')}
-            </Link>
-          )}
-          {askScope && (
-            <ScopeChoice
-              following
-              onCancel={() => setAskScope(false)}
-              onPick={(only) => void submit(null, only)}
-              title={t('repeat.scope.edit')}
-            />
-          )}
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          <CreateFooter
+            disabled={!title.trim()}
+            onCancel={onClose}
+            pending={pending}
+            submit={t(meeting ? 'common.save' : 'meetings.create')}
+          >
             {meeting && canDelete && (
               <Button
-                className="me-auto h-11 rounded-xl text-destructive"
+                className="h-11 rounded-xl text-destructive max-sm:size-12 max-sm:p-0 sm:me-auto"
                 disabled={pending}
                 onClick={remove}
                 type="button"
                 variant="ghost"
               >
                 <Trash2 aria-hidden className="size-4" />
-                {t(confirming ? 'meetings.deleteConfirm' : 'meetings.delete')}
+                <span className={cn(!confirming && 'max-sm:hidden')}>
+                  {t(confirming ? 'meetings.deleteConfirm' : 'meetings.delete')}
+                </span>
               </Button>
             )}
-            <Button className="h-11 rounded-xl" onClick={onClose} type="button" variant="ghost">
-              {t('common.cancel')}
-            </Button>
-            <Button
-              className="h-11 rounded-xl px-5"
-              disabled={!title.trim() || pending}
-              type="submit"
-            >
-              {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
-              {t('common.save')}
-            </Button>
-          </div>
+          </CreateFooter>
         </form>
       </DialogContent>
     </Dialog>

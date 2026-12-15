@@ -13,8 +13,8 @@ export type McpAction = (typeof MCP_ACTIONS)[number]
 
 export type McpPermissions = Partial<Record<McpResource, McpAction[]>>
 
-/** Resources that live in a workspace (notes are personal and follow their own sharing). */
-export const WORKSPACE_RESOURCES: readonly McpResource[] = ['projects', 'tasks', 'comments', 'labels', 'members', 'meetings', 'reminders']
+/** Resources that live in a workspace (notes and reminders are personal). */
+export const WORKSPACE_RESOURCES: readonly McpResource[] = ['projects', 'tasks', 'comments', 'labels', 'members', 'meetings']
 
 /** Keeps only known resources and actions; writing implies reading the same resource. */
 export const normalizePermissions = (value: unknown): McpPermissions => {

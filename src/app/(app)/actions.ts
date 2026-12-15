@@ -93,6 +93,25 @@ export async function setProjectPinned(projectId: number, pinned: boolean) {
   revalidatePath('/', 'layout')
 }
 
+/** Saves the order of the user's pinned projects (ids not pinned are ignored, other pins keep their place after). */
+export async function reorderPinnedProjects(ids: number[]) {
+  const user = await getCurrentUser()
+  if (!user || !Array.isArray(ids)) return
+  const payload = await getPayload({ config: configPromise })
+  const current = (user.pinnedProjects ?? []).map((p) => (typeof p === 'object' ? p.id : p))
+  const wanted = ids.filter((id, i) => current.includes(id) && ids.indexOf(id) === i)
+  const next = [...wanted, ...current.filter((id) => !wanted.includes(id))]
+  await payload.update({
+    collection: 'users',
+    id: user.id,
+    data: { pinnedProjects: next },
+    overrideAccess: false,
+    user,
+    context: { skipActivity: true },
+  })
+  revalidatePath('/', 'layout')
+}
+
 /**
  * Copies a project the user can read into a new project they run: name, description, colour,
  * and its non-archived cards (as unassigned to-do cards, in the same order). Members are not

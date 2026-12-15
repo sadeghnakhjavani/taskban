@@ -1,7 +1,15 @@
 'use client'
 
 import type { ColumnDef } from '@tanstack/react-table'
-import { FolderPlus, Loader2, Phone, ShieldCheck, UserMinus, Wifi } from 'lucide-react'
+import {
+  EllipsisVertical,
+  FolderPlus,
+  Loader2,
+  Phone,
+  ShieldCheck,
+  UserMinus,
+  Wifi,
+} from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState, useTransition } from 'react'
@@ -13,6 +21,13 @@ import { MultiFilter } from '@/components/board/MultiFilter'
 import { Avatar } from '@/components/shell/Avatar'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { DataTable } from '@/components/ui/data-table'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { FilterBar, filterPill, TogglePill, useFilterFold } from '@/components/ui/filter-bar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { toAsciiDigits } from '@/lib/i18n/digits'
@@ -53,12 +68,11 @@ const ProjectChip: React.FC<{ project: WorkspaceProject }> = ({ project }) => (
   </Link>
 )
 
-/** The owner ticks the projects a person belongs to; each tick adds or removes them at once. */
-const AssignProjects: React.FC<{ person: Teammate; projects: WorkspaceProject[] }> = ({
+/** The projects a person belongs to, as ticks; each tick adds or removes them at once. */
+const AssignList: React.FC<{ person: Teammate; projects: WorkspaceProject[] }> = ({
   person,
   projects,
 }) => {
-  const { t } = useI18n()
   const router = useRouter()
   const [pending, start] = useTransition()
   const toggle = (project: WorkspaceProject, on: boolean) =>
@@ -67,6 +81,41 @@ const AssignProjects: React.FC<{ person: Teammate; projects: WorkspaceProject[] 
       if (result.error) return void toast.error(result.error)
       router.refresh()
     })
+  return (
+    <>
+      {projects.map((project) => (
+        <label
+          key={project.id}
+          className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted"
+        >
+          <input
+            checked={project.memberIds.includes(person.id)}
+            className="size-4 accent-primary"
+            disabled={pending}
+            onChange={(e) => toggle(project, e.target.checked)}
+            type="checkbox"
+          />
+          <ProjectAvatar
+            className="size-5 rounded-md text-[0.55rem]"
+            color={project.color}
+            name={project.name}
+            src={project.avatarUrl}
+          />
+          <span className="truncate" dir="auto">
+            {project.name}
+          </span>
+        </label>
+      ))}
+    </>
+  )
+}
+
+/** The owner ticks the projects a person belongs to (a popover, on the table). */
+const AssignProjects: React.FC<{ person: Teammate; projects: WorkspaceProject[] }> = ({
+  person,
+  projects,
+}) => {
+  const { t } = useI18n()
   const title = t('team.assignTitle', { name: person.name || person.mobile })
   return (
     <Popover>
@@ -79,31 +128,99 @@ const AssignProjects: React.FC<{ person: Teammate; projects: WorkspaceProject[] 
       </PopoverTrigger>
       <PopoverContent className="flex max-h-72 w-64 flex-col gap-1 overflow-y-auto rounded-2xl p-2">
         <p className="px-2 py-1 text-xs font-bold">{title}</p>
-        {projects.map((project) => (
-          <label
-            key={project.id}
-            className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted"
-          >
-            <input
-              checked={project.memberIds.includes(person.id)}
-              className="size-4 accent-primary"
-              disabled={pending}
-              onChange={(e) => toggle(project, e.target.checked)}
-              type="checkbox"
-            />
-            <ProjectAvatar
-              className="size-5 rounded-md text-[0.55rem]"
-              color={project.color}
-              name={project.name}
-              src={project.avatarUrl}
-            />
-            <span className="truncate" dir="auto">
-              {project.name}
-            </span>
-          </label>
-        ))}
+        <AssignList person={person} projects={projects} />
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** A person as a phone shows them: photo, name, a call button and one ⋮ menu with the actions. */
+const PersonCard: React.FC<{
+  busy: null | string
+  manage: boolean
+  onRemove: (id: number) => void // eslint-disable-line no-unused-vars
+  pending: boolean
+  person: Teammate
+  projects: WorkspaceProject[]
+}> = ({ busy, manage, onRemove, pending, person: p, projects }) => {
+  const { dir, digits, t } = useI18n()
+  const [assigning, setAssigning] = useState(false)
+  const who = p.name || digits(localMobile(p.mobile))
+  const canAssign = manage && projects.length > 0
+  const canRemove = manage && !p.you && p.role !== 'owner'
+  const hasMenu = canAssign || canRemove
+  return (
+    <article className="flex items-center gap-3 rounded-2xl border bg-card p-3">
+      <Avatar
+        id={p.id}
+        name={p.name}
+        online={p.online}
+        onlineRing="ring-card"
+        src={p.avatarUrl}
+      />
+      <span className="min-w-0 flex-1 truncate font-semibold">
+        <span dir="auto">{p.name || t('team.noName')}</span>
+        {p.you && <span className="ms-2 text-xs font-medium text-primary">({t('team.you')})</span>}
+        {p.online && <span className="sr-only">{t('team.online')}</span>}
+      </span>
+      {!p.you && (
+        <a
+          aria-label={t('team.call', { name: who })}
+          className={cn(
+            iconButton,
+            'hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400',
+          )}
+          href={`tel:${p.mobile}`}
+        >
+          <Phone aria-hidden className="size-4" />
+        </a>
+      )}
+      {hasMenu && (
+        <DropdownMenu dir={dir} modal={false}>
+          <DropdownMenuTrigger
+            aria-label={`${t('team.col.actions')}: ${who}`}
+            className={cn(iconButton, 'hover:bg-muted')}
+            type="button"
+          >
+            {busy === `person-${p.id}` ? (
+              <Loader2 aria-hidden className="size-4 animate-spin" />
+            ) : (
+              <EllipsisVertical aria-hidden className="size-4" />
+            )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {canAssign && (
+              <DropdownMenuItem onSelect={() => setAssigning(true)}>
+                <FolderPlus aria-hidden className="size-4" />
+                {t('team.assign')}
+              </DropdownMenuItem>
+            )}
+            {canRemove && (
+              <DropdownMenuItem
+                className="text-destructive-foreground"
+                disabled={pending}
+                onSelect={() => onRemove(p.id)}
+              >
+                <UserMinus aria-hidden className="size-4" />
+                {t('team.remove')}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {assigning && (
+        <Dialog onOpenChange={setAssigning} open>
+          <DialogContent aria-describedby={undefined} className="gap-1" dir={dir}>
+            <DialogTitle className="mb-2 text-base">
+              {t('team.assignTitle', { name: p.name || p.mobile })}
+            </DialogTitle>
+            <div className="flex max-h-[60dvh] flex-col gap-1 overflow-y-auto">
+              <AssignList person={p} projects={projects} />
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </article>
   )
 }
 
@@ -111,11 +228,13 @@ const AssignProjects: React.FC<{ person: Teammate; projects: WorkspaceProject[] 
 export const TeamTable: React.FC<{
   busy: null | string
   manage: boolean
+  /** Phones: the invite button, first in the toolbar row. */
+  mobileStart?: React.ReactNode
   onRemove: (id: number) => void // eslint-disable-line no-unused-vars
   pending: boolean
   people: Teammate[]
   projects: WorkspaceProject[]
-}> = ({ busy, manage, onRemove, pending, people, projects }) => {
+}> = ({ busy, manage, mobileStart, onRemove, pending, people, projects }) => {
   const { digits, locale, t } = useI18n()
   const filterFold = useFilterFold()
   const router = useRouter()
@@ -343,6 +462,17 @@ export const TeamTable: React.FC<{
         {pills}
       </FilterBar>
       <DataTable
+        card={(p) => (
+          <PersonCard
+            busy={busy}
+            manage={manage}
+            onRemove={onRemove}
+            pending={pending}
+            person={p}
+            projects={projects}
+          />
+        )}
+        toolbarStart={mobileStart}
         toolbar={filterFold.toggle(Boolean(q || roles.length || inProjects.length || onlineOnly))}
         toolbarBelow={filterFold.below(
           pills,

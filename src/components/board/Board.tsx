@@ -212,14 +212,17 @@ export const CardFace: React.FC<{
       )}
     >
       {cover && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          alt=""
-          className="-mx-3 mb-0 max-h-40 w-[calc(100%+1.5rem)] max-w-none object-cover"
-          draggable={false}
-          loading="lazy"
-          src={cover}
-        />
+        // The whole image, centred (a tall or wide one is not cropped).
+        <span className="-mx-3 flex max-h-44 justify-center bg-muted/50">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            alt=""
+            className="mx-auto max-h-44 w-auto max-w-full object-contain object-center"
+            draggable={false}
+            loading="lazy"
+            src={cover}
+          />
+        </span>
       )}
       <p className="flex items-start gap-2 text-sm font-medium leading-6">
         <button

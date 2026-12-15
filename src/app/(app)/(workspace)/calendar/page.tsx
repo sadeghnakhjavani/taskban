@@ -22,6 +22,8 @@ import { pageContext } from '../session'
 export const metadata: Metadata = { title: 'My calendar' }
 
 /** Colours for calendars without one of their own. */
+/** Key of the calendar holding my personal reminders. */
+const PERSONAL = 'me'
 const PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6', '#ef4444', '#6366f1']
 
 /**
@@ -56,12 +58,8 @@ export default async function MyCalendarPage() {
     payload.find({
       collection: 'project-reminders',
       ...asUser,
-      where: {
-        and: [
-          { project: { exists: true } },
-          { or: [{ mentions: { in: [user.id] } }, { createdBy: { equals: user.id } }] },
-        ],
-      },
+      // Reminders are personal: only my own.
+      where: { and: [{ kind: { equals: 'reminder' } }, { createdBy: { equals: user.id } }] },
     }),
   ])
   const projectById = new Map(projects.docs.map((p) => [p.id, p]))
@@ -206,9 +204,9 @@ export default async function MyCalendarPage() {
         kind: 'reminder' as const,
         reminder,
         start: reminder.start,
-        sub: projectOf(reminder.project)?.name ?? null,
+        sub: null,
         title: reminder.title,
-        calendar: projectCal(reminder.project),
+        calendar: PERSONAL,
       })),
   ]
 
@@ -216,6 +214,7 @@ export default async function MyCalendarPage() {
   // meetings without a project.
   const used = new Set(items.map((i) => i.calendar))
   const listed: MyCalendarSource[] = [
+    { color: '#f59e0b', key: PERSONAL, name: t('mycal.personal') },
     ...projects.docs
       .filter((p) => !p.archived || used.has(`p${p.id}`))
       .sort((a, b) => a.name.localeCompare(b.name, 'fa'))

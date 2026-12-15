@@ -41,6 +41,7 @@ import { NameForm } from './NameForm'
 import { tasksHref } from '@/lib/taskFilters'
 import { getProjectStats } from '@/lib/workspace'
 
+import { SortablePins } from '@/components/shell/SortablePins'
 import { ProjectCard } from './ProjectCard'
 import { ProjectTile } from './ProjectTile'
 import { pageContext } from './session'
@@ -125,9 +126,9 @@ export default async function Dashboard() {
       user,
       where: {
         and: [
-          { project: { exists: true } },
+          { kind: { equals: 'reminder' } },
           { start: { less_than: new Date(todayTo).toISOString() } },
-          { or: [{ mentions: { in: [user.id] } }, { createdBy: { equals: user.id } }] },
+          { createdBy: { equals: user.id } },
           {
             or: [
               { start: { greater_than_equal: new Date(todayFrom).toISOString() } },
@@ -168,7 +169,8 @@ export default async function Dashboard() {
   }
   const byActivity = [...workspace.projects].sort((a, b) => activity.get(b.id)! - activity.get(a.id)!)
   // Every pinned project shows, however quiet; the rest fill the recent list.
-  const pinned = byActivity.filter((p) => p.pinned)
+  // (in the order the user arranged them: `workspace.projects` lists pinned ones that way)
+  const pinned = workspace.projects.filter((p) => p.pinned)
   const recent = byActivity.filter((p) => !p.pinned).slice(0, 8)
   const projectStats = await getProjectStats(user, [...pinned, ...recent].map((p) => p.id))
   const report = buildReport(tasks.docs as ReportTask[], {
@@ -650,11 +652,13 @@ export default async function Dashboard() {
       {pinned.length > 0 && (
         <section className="tb-rise" style={{ animationDelay: '480ms' }}>
           <SectionHead all={t('dash.viewAll')} title={t('dash.pinnedProjects')} />
-          <div className="tb-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {pinned.map((project) => (
-              <ProjectCard key={project.id} people={workspace.teammates} project={project} stats={projectStats.get(project.id)} />
-            ))}
-          </div>
+          <SortablePins
+            className="tb-stagger grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            items={pinned.map((project) => ({
+              id: project.id,
+              card: <ProjectCard people={workspace.teammates} project={project} stats={projectStats.get(project.id)} />,
+            }))}
+          />
         </section>
       )}
 
@@ -662,7 +666,7 @@ export default async function Dashboard() {
         <section className="tb-rise" style={{ animationDelay: '520ms' }}>
           <SectionHead all={t('dash.viewAll')} title={t('dash.recentProjects')} />
           {recent.length ? (
-            <div className="tb-stagger grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="tb-stagger grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {recent.map((project) => (
                 <ProjectTile key={project.id} project={project} stats={projectStats.get(project.id)} />
               ))}

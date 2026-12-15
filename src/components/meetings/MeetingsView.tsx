@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarPlus, FolderKanban, Trash2, UserCheck } from 'lucide-react'
+import { CalendarDays, Clock, FolderKanban, Plus, Trash2, UserCheck } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
@@ -18,6 +18,7 @@ import {
 } from '@/components/shell/PersonalTrashControls'
 import { PERSONAL_TRASH_DAYS } from '@/lib/personalTrash'
 import { ShareMeeting } from './ShareMeeting'
+import { InfoBadge, ProjectFoot } from '@/components/shell/CardBadges'
 import { PageHeader } from '@/components/shell/Page'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { MultiFilter } from '@/components/board/MultiFilter'
@@ -321,6 +322,89 @@ export const MeetingsView: React.FC<{
     [date, locale, peopleById, projects, range, t, trash, ts],
   )
 
+  /** A line as a phone shows it: title and actions, date and time as badges, people, the project last. */
+  const lineCard = (l: Line) => {
+    const m = l.meeting
+    const project = projects.find((p) => p.id === l.project)
+    const faces = (m?.attendees ?? []).slice(0, 4)
+    const more = (m?.attendees.length ?? 0) - faces.length
+    const manage = m && props.manageable[m.id] !== undefined
+    return (
+      <article className="relative isolate flex flex-col gap-3 rounded-2xl border bg-card p-4 transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+        <div className="flex items-start gap-2">
+          {m ? (
+            <Link
+              className="min-w-0 flex-1 font-bold outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary"
+              dir="auto"
+              href={`/meetings/${m.id}`}
+            >
+              {l.title}
+            </Link>
+          ) : (
+            <button
+              className="min-w-0 flex-1 cursor-pointer text-start font-bold opacity-70 outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary"
+              dir="auto"
+              onClick={() => void prepare(l.planned!)}
+              type="button"
+            >
+              {l.title}
+            </button>
+          )}
+          {m && manage && (
+            <span className="relative z-10 -my-1 -me-1.5 flex items-center">
+              {trash ? (
+                <TrashRowActions id={m.id} kind="meetings" />
+              ) : (
+                <>
+                  <ShareMeeting
+                    canShare
+                    compact
+                    meetingId={m.id}
+                    meetingTitle={m.title}
+                    token={props.manageable[m.id] ?? null}
+                  />
+                  <TrashButton id={m.id} kind="meetings" />
+                </>
+              )}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <InfoBadge icon={<CalendarDays aria-hidden />}>{date.format(new Date(l.start))}</InfoBadge>
+          {m && (
+            <InfoBadge icon={<Clock aria-hidden />}>
+              <span dir="ltr">{range(m)}</span>
+            </InfoBadge>
+          )}
+        </div>
+        {faces.length > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="flex [&>*+*]:-ms-1.5">
+              {faces.map(({ user }) => {
+                const p = peopleById.get(user)
+                return (
+                  <Avatar
+                    className="size-6 rounded-full ring-2 ring-card"
+                    id={user}
+                    key={user}
+                    name={p?.name ?? p?.display ?? null}
+                    src={p?.avatarUrl ?? null}
+                  />
+                )
+              })}
+            </span>
+            {more > 0 && (
+              <span className="text-xs text-muted-foreground tabular-nums" dir="ltr">
+                +{digits(more)}
+              </span>
+            )}
+          </div>
+        )}
+        {project && <ProjectFoot project={project} />}
+      </article>
+    )
+  }
+
   if (!now) return <div aria-busy className="h-96 animate-pulse rounded-2xl border bg-card" />
 
   const toItem = (m: MeetingRow): CalItem => ({
@@ -394,6 +478,31 @@ export const MeetingsView: React.FC<{
     </div>
   )
 
+  const mobileNew = (
+    <Button
+      className="h-9 rounded-xl px-4 shadow-md shadow-primary/20"
+      onClick={() => setCreating({})}
+      type="button"
+    >
+      <Plus aria-hidden className="size-4" />
+      {t('meetings.new')}
+    </Button>
+  )
+  const trashLink = (
+    <Link
+      aria-label={t('list.trash')}
+      aria-pressed={trash}
+      className={cn(
+        'grid size-9 shrink-0 place-items-center rounded-xl border bg-card transition-colors hover:bg-muted sm:hidden',
+        trash && 'border-primary/40 bg-primary/10 text-primary',
+      )}
+      href={trash ? '/meetings' : '/meetings?view=trash'}
+      title={t('list.trash')}
+    >
+      <Trash2 aria-hidden className="size-4" />
+    </Link>
+  )
+
   const pills = (
     <>
       {trash ? (
@@ -442,6 +551,7 @@ export const MeetingsView: React.FC<{
 
   return (
     <>
+      {/* Phones: no title; the new button, sort, filters and the trash sit in the toolbar row (as on whiteboards). */}
       <PageHeader
         actions={
           <div className="flex items-start gap-2">
@@ -468,22 +578,27 @@ export const MeetingsView: React.FC<{
               </Link>
             </Button>
             <Button
-              className="h-11 rounded-xl"
+              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
               data-shortcut="new"
               onClick={() => setCreating({})}
               type="button"
             >
-              <CalendarPlus aria-hidden className="size-4" />
+              <Plus aria-hidden className="size-4" />
               {t('meetings.new')}
             </Button>
           </div>
         }
+        className="max-sm:hidden"
         subtitle={props.workspaceName}
         title={t('nav.meetings')}
       />
       <section className="tb-rise flex flex-col gap-3">
         {view === 'calendar' && !trash ? (
           <div className="tb-page" key="calendar">
+            <div className="mb-3 flex items-center justify-between gap-2 sm:hidden">
+              {mobileNew}
+              {trashLink}
+            </div>
             <MonthView
               controls={viewSwitch}
               items={[...meetings.map(toItem), ...plannedItems]}
@@ -514,13 +629,20 @@ export const MeetingsView: React.FC<{
               {pills}
             </FilterBar>
             <DataTable
-              toolbar={filterFold.toggle(active)}
+              toolbar={
+                <>
+                  {filterFold.toggle(active)}
+                  {trashLink}
+                </>
+              }
+              toolbarStart={mobileNew}
               toolbarBelow={filterFold.below(pills, active, () => {
                 const next = new URLSearchParams(window.location.search)
                 for (const key of ['q', 'project', 'mine']) next.delete(key)
                 replaceQuery(next.toString())
                 setParams(next)
               })}
+              card={lineCard}
               columns={columns}
               data={shown}
               empty={t(

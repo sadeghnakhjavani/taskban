@@ -6,20 +6,19 @@ import React, { useState } from 'react'
 import { toast } from 'sonner'
 
 import { DuePicker } from '@/components/board/DuePicker'
-import { PeoplePicker, type Person } from '@/components/shell/PeoplePicker'
-import { ProjectLabel } from '@/components/shell/ProjectAvatar'
+import {
+  CREATE_DIALOG,
+  CreateBody,
+  CreateField,
+  CreateFooter,
+  CreateHeader,
+  CreateTitle,
+} from '@/components/shell/CreateForm'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { describeRecurrence, sameRule, type Recurrence } from '@/lib/recurrence'
 import { useI18n } from '@/providers/I18n'
@@ -35,9 +34,9 @@ export type ReminderItem = {
   exceptions: string[]
   holiday: boolean
   id: number
-  /** People to remind (they are notified). */
+  /** Unused: reminders are personal now (kept so older stored mentions still read). */
   mentions: number[]
-  /** Null: an app-wide entry (holidays), read-only here. */
+  /** Set only on reminders made inside a project before reminders became personal. */
   project: null | number
   recurrence: null | Recurrence
   /** The stored start (first occurrence); `start` is this occurrence's. */
@@ -46,38 +45,20 @@ export type ReminderItem = {
   title: string
 }
 
-/** A project a reminder can be moved to. */
-export type ReminderTarget = {
-  avatarUrl: null | string
-  color: null | string
-  id: number
-  members: Person[]
-  name: string
-}
-
-/** Adds a reminder, or shows and edits one. Every member edits; the server checks deletes too. */
+/** Adds a personal reminder, or shows and edits one. Only its owner sees it; the server checks too. */
 export const ReminderDialog: React.FC<{
   canDelete: boolean
   canEdit: boolean
   /** Start of a new reminder. */
   initialStart: string
-  meId: number
-  members: Person[]
   onClose: () => void
-  projectId: number
-  /** Offers moving the reminder to one of these (for those who may delete it). */
-  projects?: ReminderTarget[]
   /** The reminder being opened; absent for a new one. */
   reminder?: ReminderItem
 }> = ({
   canDelete,
   canEdit,
   initialStart,
-  meId,
-  members,
   onClose,
-  projectId,
-  projects,
   reminder,
 }) => {
   const { dir, locale, t } = useI18n()
@@ -86,15 +67,12 @@ export const ReminderDialog: React.FC<{
   const [description, setDescription] = useState(reminder?.description ?? '')
   const [start, setStart] = useState(reminder?.start ?? initialStart)
   const [allDay, setAllDay] = useState(reminder?.allDay ?? true)
-  const [mentions, setMentions] = useState<number[]>(reminder?.mentions ?? [])
   const [pending, setPending] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const [project, setProject] = useState(projectId)
   const [rule, setRule] = useState<null | Recurrence>(reminder?.recurrence ?? null)
   /** A repeating reminder asks which occurrences a save or delete is for. */
   const [scope, setScope] = useState<null | 'delete' | 'save'>(null)
   const repeating = Boolean(reminder?.recurrence)
-  const people = projects?.find((p) => p.id === project)?.members ?? members
   const readOnly = !canEdit
 
   /** Runs the requests in order; any failure stops there and is shown. */
@@ -132,18 +110,16 @@ export const ReminderDialog: React.FC<{
       allDay,
       description: description.trim() || null,
       end,
-      mentions,
       title: title.trim(),
     }
-    const moved = project !== projectId ? { project } : {}
     if (!reminder)
       return void send(
-        [['', 'POST', { ...data, kind: 'reminder', project: projectId, recurrence: rule, start }]],
+        [['', 'POST', { ...data, kind: 'reminder', recurrence: rule, start }]],
         saved,
       )
     if (!repeating)
       return void send(
-        [[`/${reminder.id}`, 'PATCH', { ...data, ...moved, recurrence: rule, start }]],
+        [[`/${reminder.id}`, 'PATCH', { ...data, recurrence: rule, start }]],
         saved,
       )
     if (only === 'this')
@@ -158,7 +134,6 @@ export const ReminderDialog: React.FC<{
               ...data,
               end: reminder.end ? (end ?? reminder.end) : null,
               kind: 'reminder',
-              project,
               recurrence: null,
               start,
             },
@@ -181,7 +156,7 @@ export const ReminderDialog: React.FC<{
         [
           `/${reminder.id}`,
           'PATCH',
-          { ...data, ...moved, end: seriesEnd, recurrence: rule, start: seriesStart },
+          { ...data, end: seriesEnd, recurrence: rule, start: seriesStart },
         ],
       ],
       saved,
@@ -210,145 +185,102 @@ export const ReminderDialog: React.FC<{
 
   return (
     <Dialog onOpenChange={(open) => !open && !pending && onClose()} open>
-      <DialogContent className="rounded-3xl sm:max-w-md" dir={dir}>
-        <DialogHeader>
-          <DialogTitle className="text-start">
+      <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
+        <form className="flex flex-col max-sm:h-dvh sm:max-h-[92dvh]" noValidate onSubmit={submit}>
+          <DialogTitle className="sr-only">
             {t(reminder ? 'calendar.reminder.title' : 'calendar.reminder.new')}
           </DialogTitle>
-        </DialogHeader>
-        <form className="flex flex-col gap-4" noValidate onSubmit={submit}>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="reminder-title">{t('calendar.reminder.name')}</Label>
-            <Input
-              autoFocus={!reminder}
-              className="h-11 rounded-xl text-base"
-              dir={title ? 'auto' : dir}
-              id="reminder-title"
-              maxLength={200}
-              onChange={(e) => setTitle(e.target.value)}
-              readOnly={readOnly}
-              value={title}
-            />
-          </div>
-          {reminder && canDelete && !readOnly && projects && (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">{t('calendar.reminder.project')}</span>
-              <Select
-                onValueChange={(v) => {
-                  const next = Number(v)
-                  const ids = new Set(projects.find((p) => p.id === next)?.members.map((m) => m.id))
-                  setProject(next)
-                  setMentions((all) => all.filter((id) => ids.has(id)))
-                }}
-                value={String(project)}
-              >
-                <SelectTrigger
-                  aria-label={t('calendar.reminder.project')}
-                  className="h-10 rounded-xl"
-                  dir={dir}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent dir={dir}>
-                  {projects.map((p) => (
-                    <SelectItem key={p.id} value={String(p.id)}>
-                      <ProjectLabel avatarUrl={p.avatarUrl} color={p.color} name={p.name} />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <DuePicker
-              disabled={readOnly}
-              kind="event"
-              onChange={(value) => value && setStart(value)}
-              repeat={{ onChange: setRule, value: rule }}
-              value={start}
-            />
-            <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-              <Checkbox
-                checked={allDay}
-                disabled={readOnly}
-                onCheckedChange={(v) => setAllDay(v === true)}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <CreateHeader>
+              <CreateTitle
+                autoFocus={!reminder}
+                label={t('calendar.reminder.name')}
+                onChange={setTitle}
+                placeholder={t('calendar.reminder.name')}
+                readOnly={readOnly}
+                value={title}
               />
-              {t('calendar.reminder.allDay')}
-            </label>
-          </div>
-          {rule && (
-            <p className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-primary">
-              <Repeat aria-hidden className="size-3.5" />
-              {describeRecurrence(
-                rule,
-                reminder && repeating ? reminder.seriesStart : start,
-                locale,
-                t,
+              <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+                <CreateField label={t('calendar.reminder.date')}>
+                  <DuePicker
+                    disabled={readOnly}
+                    kind="event"
+                    onChange={(value) => value && setStart(value)}
+                    repeat={{ onChange: setRule, value: rule }}
+                    value={start}
+                  />
+                </CreateField>
+                <CreateField label={t('calendar.reminder.allDay')}>
+                  <label className="flex min-h-8 cursor-pointer items-center gap-2 text-xs font-semibold">
+                    <Checkbox
+                      checked={allDay}
+                      disabled={readOnly}
+                      onCheckedChange={(v) => setAllDay(v === true)}
+                      aria-label={t('calendar.reminder.allDay')}
+                    />
+                  </label>
+                </CreateField>
+              </div>
+              {rule && (
+                <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
+                  <Repeat aria-hidden className="size-3.5" />
+                  {describeRecurrence(
+                    rule,
+                    reminder && repeating ? reminder.seriesStart : start,
+                    locale,
+                    t,
+                  )}
+                </p>
               )}
-            </p>
+            </CreateHeader>
+            <CreateBody>
+              <CreateField label={t('calendar.reminder.description')}>
+                <Textarea
+                  aria-label={t('calendar.reminder.description')}
+                  className="min-h-24 rounded-xl"
+                  dir={textDir(description) ?? dir}
+                  id="reminder-description"
+                  maxLength={2000}
+                  onChange={(e) => setDescription(e.target.value)}
+                  readOnly={readOnly}
+                  value={description}
+                />
+              </CreateField>
+              {scope && (
+                <ScopeChoice
+                  onCancel={() => setScope(null)}
+                  onPick={(only) => (scope === 'save' ? save(only) : remove(only))}
+                  title={t(scope === 'save' ? 'repeat.scope.edit' : 'repeat.scope.delete')}
+                />
+              )}
+            </CreateBody>
+          </div>
+          {!scope && (
+            <CreateFooter
+              disabled={!title.trim() || readOnly}
+              onCancel={onClose}
+              pending={pending}
+              submit={t(reminder ? 'common.save' : 'calendar.reminder.create')}
+            >
+              {reminder && canDelete && (
+                <Button
+                  className="h-11 rounded-xl text-destructive max-sm:size-12 max-sm:p-0 sm:me-auto"
+                  disabled={pending}
+                  // A second press confirms; a repeating one asks which occurrences.
+                  onClick={() =>
+                    repeating ? setScope('delete') : confirming ? remove('all') : setConfirming(true)
+                  }
+                  type="button"
+                  variant="ghost"
+                >
+                  <Trash2 aria-hidden className="size-4" />
+                  <span className={cn(!confirming && 'max-sm:hidden')}>
+                    {t(confirming ? 'calendar.reminder.deleteConfirm' : 'calendar.reminder.delete')}
+                  </span>
+                </Button>
+              )}
+            </CreateFooter>
           )}
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">{t('calendar.reminder.mentions')}</span>
-            <PeoplePicker
-              disabled={readOnly}
-              empty={t('calendar.reminder.mentions.add')}
-              label={t('calendar.reminder.mentions')}
-              meId={meId}
-              onChange={setMentions}
-              people={people}
-              value={mentions}
-            />
-            <p className="text-xs text-muted-foreground">{t('calendar.reminder.mentions.hint')}</p>
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="reminder-description">{t('calendar.reminder.description')}</Label>
-            <Textarea
-              className="min-h-24 rounded-xl"
-              dir={textDir(description) ?? dir}
-              id="reminder-description"
-              maxLength={2000}
-              onChange={(e) => setDescription(e.target.value)}
-              readOnly={readOnly}
-              value={description}
-            />
-          </div>
-          {scope && (
-            <ScopeChoice
-              onCancel={() => setScope(null)}
-              onPick={(only) => (scope === 'save' ? save(only) : remove(only))}
-              title={t(scope === 'save' ? 'repeat.scope.edit' : 'repeat.scope.delete')}
-            />
-          )}
-          <div className={cn('flex flex-wrap items-center justify-end gap-2', scope && 'hidden')}>
-            {reminder && canDelete && (
-              <Button
-                className="me-auto h-11 rounded-xl text-destructive"
-                disabled={pending}
-                // A second press confirms; a repeating one asks which occurrences.
-                onClick={() =>
-                  repeating ? setScope('delete') : confirming ? remove('all') : setConfirming(true)
-                }
-                type="button"
-                variant="ghost"
-              >
-                <Trash2 aria-hidden className="size-4" />
-                {t(confirming ? 'calendar.reminder.deleteConfirm' : 'calendar.reminder.delete')}
-              </Button>
-            )}
-            <Button className="h-11 rounded-xl" onClick={onClose} type="button" variant="ghost">
-              {t('common.cancel')}
-            </Button>
-            {!readOnly && (
-              <Button
-                className="h-11 rounded-xl px-5"
-                disabled={!title.trim() || pending}
-                type="submit"
-              >
-                {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
-                {t('common.save')}
-              </Button>
-            )}
-          </div>
         </form>
       </DialogContent>
     </Dialog>

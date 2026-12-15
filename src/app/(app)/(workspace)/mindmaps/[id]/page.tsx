@@ -40,6 +40,7 @@ export default async function MindmapPage({ params }: { params: Promise<{ id: st
       canEdit={canEdit}
       colleagues={colleagues}
       doc={mindmapDoc(map.data, map.title)}
+      hasPreview={Boolean(map.preview)}
       id={map.id}
       isOwner={isOwner}
       key={map.id}

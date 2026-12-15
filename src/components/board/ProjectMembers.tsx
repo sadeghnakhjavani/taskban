@@ -1,7 +1,7 @@
 'use client'
 
 import type { ColumnDef } from '@tanstack/react-table'
-import { Loader2, ShieldCheck, UserMinus, UserPlus } from 'lucide-react'
+import { Loader2, Phone, Plus, ShieldCheck, UserMinus, UserPlus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useMemo, useState, useTransition } from 'react'
 import { toast } from 'sonner'
@@ -10,10 +10,13 @@ import { type ProjectMemberRole, setProjectMember } from '@/app/(app)/projectMem
 import { Avatar } from '@/components/shell/Avatar'
 import { InviteDialog } from '@/components/shell/InviteDialog'
 import { MultiFilter } from '@/components/board/MultiFilter'
+import { CREATE_DIALOG, CREATE_FORM, CreateFooter, CreateHeader } from '@/components/shell/CreateForm'
 import { DataTable } from '@/components/ui/data-table'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { FilterBar, filterPill, useFilterFold } from '@/components/ui/filter-bar'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { localizeDigits, toAsciiDigits } from '@/lib/i18n/digits'
 import { normalize } from '@/lib/search'
 import type { Teammate } from '@/lib/workspace'
@@ -37,7 +40,8 @@ export const ProjectMembers: React.FC<{
   projectName: string
 }> = ({ people, projectId, projectName }) => {
   const [inviting, setInviting] = useState(false)
-  const { locale, t } = useI18n()
+  const [adding, setAdding] = useState(false)
+  const { dir, locale, t } = useI18n()
   const filterFold = useFilterFold()
   const router = useRouter()
   const [pending, start] = useTransition()
@@ -66,6 +70,7 @@ export const ProjectMembers: React.FC<{
       if (result.error) return void toast.error(result.error)
       toast.success(t('projectMembers.updated'))
       setPick('')
+      setAdding(false)
       router.refresh()
     })
   }
@@ -98,24 +103,34 @@ export const ProjectMembers: React.FC<{
       {
         accessorKey: 'mobile',
         cell: ({ row: { original: p } }) => (
-          <bdi className="whitespace-nowrap text-muted-foreground" dir="ltr">
-            {localizeDigits(localMobile(p.mobile), locale)}
-          </bdi>
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-semibold whitespace-nowrap text-muted-foreground max-sm:h-7 max-sm:px-2.5 max-sm:text-[0.7rem]">
+            <Phone aria-hidden className="size-3.5" />
+            <bdi dir="ltr">{localizeDigits(localMobile(p.mobile), locale)}</bdi>
+          </span>
         ),
         header: t('team.col.mobile'),
       },
       {
         accessorFn: (p) => p.projectRole ?? '',
         cell: ({ row: { original: p } }) => (
-          <NativeSelect
-            aria-label={t('team.col.role')}
+          // A chip that opens the role list when pressed, like the time chips on a card.
+          <Select
+            dir={dir}
             disabled={pending}
-            onChange={(e) => change(p.id, e.target.value as ProjectMemberRole)}
+            onValueChange={(v) => change(p.id, v as ProjectMemberRole)}
             value={p.projectRole!}
           >
-            <option value="admin">{t('role.admin')}</option>
-            <option value="project_member">{t('role.project_member')}</option>
-          </NativeSelect>
+            <SelectTrigger
+              aria-label={t('team.col.role')}
+              className="mb-0 h-8 w-fit min-w-32 gap-1.5 rounded-full bg-muted text-xs font-semibold max-sm:h-7 max-sm:text-[0.7rem]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent dir={dir}>
+              <SelectItem value="admin">{t('role.admin')}</SelectItem>
+              <SelectItem value="project_member">{t('role.project_member')}</SelectItem>
+            </SelectContent>
+          </Select>
         ),
         header: t('team.col.role'),
         id: 'role',
@@ -149,6 +164,17 @@ export const ProjectMembers: React.FC<{
     [busy, locale, pending, t],
   )
 
+  const addButton = (
+    <Button
+      className="h-9 rounded-xl px-4 shadow-md shadow-primary/20 sm:h-11"
+      onClick={() => setAdding(true)}
+      type="button"
+    >
+      <Plus aria-hidden className="size-4" />
+      {t('projectMembers.add')}
+    </Button>
+  )
+
   const pills = (
     <>
       <MultiFilter
@@ -168,53 +194,66 @@ export const ProjectMembers: React.FC<{
 
   return (
     <div className="tb-rise flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          className="h-10 rounded-xl"
-          onClick={() => setInviting(true)}
-          type="button"
-          variant="outline"
-        >
-          <UserPlus aria-hidden className="size-4" />
-          {t('invite.title')}
-        </Button>
-        <span className="text-xs text-muted-foreground">{t('projectMembers.inviteHint')}</span>
-      </div>
+      {/* The same header as the other lists: a primary button (here: add), then search and filters. */}
+      <div className="max-sm:hidden">{addButton}</div>
       <InviteDialog
         key={projectId}
         onOpenChange={setInviting}
         open={inviting}
         projects={[{ id: projectId, name: projectName }]}
       />
-      {others.length > 0 ? (
-        <form
-          className="flex flex-wrap items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (pick) change(Number(pick), 'project_member')
-          }}
-        >
-          <NativeSelect
-            aria-label={t('projectMembers.pick')}
-            className="h-10 rounded-xl bg-card"
-            onChange={(e) => setPick(e.target.value)}
-            value={pick}
-            wrapperClassName="w-full sm:w-64"
-          >
-            <option value="">{t('projectMembers.pick')}</option>
-            {others.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name || localizeDigits(p.mobile, locale)}
-              </option>
-            ))}
-          </NativeSelect>
-          <Button className="h-10 rounded-xl" disabled={pending || !pick} type="submit">
-            <UserPlus aria-hidden className="size-4" />
-            {t('projectMembers.add')}
-          </Button>
-        </form>
-      ) : (
-        <p className="text-sm text-muted-foreground">{t('projectMembers.none')}</p>
+      {adding && (
+        <Dialog onOpenChange={(open) => !open && !pending && setAdding(false)} open>
+          <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
+            <form
+              className={CREATE_FORM}
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (pick) change(Number(pick), 'project_member')
+              }}
+            >
+              <DialogTitle className="sr-only">{t('projectMembers.add')}</DialogTitle>
+              <CreateHeader>
+                <p className="text-sm font-bold">{t('projectMembers.add')}</p>
+                {others.length > 0 ? (
+                  <NativeSelect
+                    aria-label={t('projectMembers.pick')}
+                    className="h-12 rounded-xl bg-card"
+                    onChange={(e) => setPick(e.target.value)}
+                    value={pick}
+                  >
+                    <option value="">{t('projectMembers.pick')}</option>
+                    {others.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name || localizeDigits(p.mobile, locale)}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t('projectMembers.none')}</p>
+                )}
+                <button
+                  className="flex min-h-9 w-fit cursor-pointer items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                  onClick={() => {
+                    setAdding(false)
+                    setInviting(true)
+                  }}
+                  type="button"
+                >
+                  <UserPlus aria-hidden className="size-4" />
+                  {t('invite.title')}
+                </button>
+                <p className="text-xs leading-6 text-muted-foreground">{t('projectMembers.inviteHint')}</p>
+              </CreateHeader>
+              <CreateFooter
+                disabled={!pick}
+                onCancel={() => setAdding(false)}
+                pending={pending}
+                submit={t('projectMembers.add')}
+              />
+            </form>
+          </DialogContent>
+        </Dialog>
       )}
       <FilterBar
         {...filterFold.bar}
@@ -231,6 +270,7 @@ export const ProjectMembers: React.FC<{
         {pills}
       </FilterBar>
       <DataTable
+        toolbarStart={<span className="sm:hidden">{addButton}</span>}
         toolbar={filterFold.toggle(Boolean(q || roles.length))}
         toolbarBelow={filterFold.below(pills, Boolean(q || roles.length), () => {
           setQ('')

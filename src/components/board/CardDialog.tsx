@@ -1516,32 +1516,31 @@ export const CardDialog: React.FC<{
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </Field>
+                    {!readOnly && (
+                      <Field className="max-sm:hidden" label={t('card.attachments')}>
+                        <button
+                          className={chip}
+                          disabled={loading}
+                          onClick={() => fileInput.current?.click()}
+                          title={t('card.attach.hint')}
+                          type="button"
+                        >
+                          <Paperclip aria-hidden className="size-4" />
+                          {t('card.attach')}
+                        </button>
+                        <input
+                          ref={fileInput}
+                          className="hidden"
+                          multiple
+                          onChange={(e) => {
+                            void upload([...(e.target.files ?? [])])
+                            e.target.value = ''
+                          }}
+                          type="file"
+                        />
+                      </Field>
+                    )}
                   </div>
-
-                  {!readOnly && (
-                    <Field className="max-sm:hidden" label={t('card.attachments')}>
-                      <button
-                        className={chip}
-                        disabled={loading}
-                        onClick={() => fileInput.current?.click()}
-                        title={t('card.attach.hint')}
-                        type="button"
-                      >
-                        <Paperclip aria-hidden className="size-4" />
-                        {t('card.attach')}
-                      </button>
-                      <input
-                        ref={fileInput}
-                        className="hidden"
-                        multiple
-                        onChange={(e) => {
-                          void upload([...(e.target.files ?? [])])
-                          e.target.value = ''
-                        }}
-                        type="file"
-                      />
-                    </Field>
-                  )}
 
                   {/* Start and due take their own row, so the two are never split apart. */}
                   <div className="flex w-full items-end gap-x-5 max-sm:order-2 max-sm:gap-x-3">
@@ -2017,7 +2016,7 @@ export const CardDialog: React.FC<{
                                             : ''
                                           setCommentDraft((d) => ({
                                             ...d,
-                                            body: `${d.body}${d.body && !/\s$/.test(d.body) ? ' ' : ''}${f.name}${link ? ` ${link}` : ''} `,
+                                            body: `${d.body}${d.body && !/\s$/.test(d.body) ? ' ' : ''}${link ? `[${f.name.replace(/[\[\]]/g, '')}](${link})` : f.name} `,
                                           }))
                                           requestAnimationFrame(() => {
                                             const el = document.querySelector<HTMLTextAreaElement>(

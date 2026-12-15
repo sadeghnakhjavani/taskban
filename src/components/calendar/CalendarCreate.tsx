@@ -56,7 +56,11 @@ export const CalendarCreate: React.FC<{
               </NativeSelect>
             </label>
             {kind && (
-              <Button className="h-11 rounded-xl" onClick={() => onPick(kind, projectId)} type="button">
+              <Button
+                className="h-11 rounded-xl"
+                onClick={() => onPick(kind, projectId)}
+                type="button"
+              >
                 {t(kinds.find((k) => k[0] === kind)![2])}
               </Button>
             )}

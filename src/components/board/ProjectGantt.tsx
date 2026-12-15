@@ -427,7 +427,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
           />
         )}
         {px >= 72 && (
-          <span className="relative truncate px-2 drop-shadow-sm" dir="auto">
+          <span className="relative truncate px-2 drop-shadow-sm" dir={dir}>
             {task.title}
           </span>
         )}

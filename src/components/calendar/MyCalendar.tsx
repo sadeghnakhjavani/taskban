@@ -254,7 +254,11 @@ export const MyCalendar: React.FC<{
       <button
         aria-expanded={mobilePanel}
         aria-label={t('mycal.calendars')}
-        className={cn(leadClass, 'lg:hidden max-sm:order-last', mobilePanel && 'bg-primary/10 text-primary')}
+        className={cn(
+          leadClass,
+          'lg:hidden max-sm:order-last',
+          mobilePanel && 'bg-primary/10 text-primary',
+        )}
         onClick={() => setMobilePanel((v) => !v)}
         type="button"
       >

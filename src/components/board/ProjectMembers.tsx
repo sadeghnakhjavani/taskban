@@ -11,7 +11,7 @@ import { Avatar } from '@/components/shell/Avatar'
 import { InviteDialog } from '@/components/shell/InviteDialog'
 import { MultiFilter } from '@/components/board/MultiFilter'
 import { DataTable } from '@/components/ui/data-table'
-import { FilterBar, filterPill } from '@/components/ui/filter-bar'
+import { FilterBar, filterPill, useFilterFold } from '@/components/ui/filter-bar'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { localizeDigits, toAsciiDigits } from '@/lib/i18n/digits'
@@ -22,19 +22,23 @@ import { useI18n } from '@/providers/I18n'
 /** "+989121234567" as people write it. */
 const localMobile = (mobile: string) => mobile.replace(/^\+98/, '0')
 
-export type ProjectPerson = Pick<Teammate, 'avatarUrl' | 'id' | 'mobile' | 'name' | 'online' | 'you'> & {
+export type ProjectPerson = Pick<
+  Teammate,
+  'avatarUrl' | 'id' | 'mobile' | 'name' | 'online' | 'you'
+> & {
   /** Null: in the workspace but not in this project. */
   projectRole: null | ProjectMemberRole
 }
 
 /** Who is in a project: project admins and the workspace owner add, re-role and remove people. */
-export const ProjectMembers: React.FC<{ people: ProjectPerson[]; projectId: number; projectName: string }> = ({
-  people,
-  projectId,
-  projectName,
-}) => {
+export const ProjectMembers: React.FC<{
+  people: ProjectPerson[]
+  projectId: number
+  projectName: string
+}> = ({ people, projectId, projectName }) => {
   const [inviting, setInviting] = useState(false)
   const { locale, t } = useI18n()
+  const filterFold = useFilterFold()
   const router = useRouter()
   const [pending, start] = useTransition()
   const [busy, setBusy] = useState<null | number>(null)
@@ -45,7 +49,10 @@ export const ProjectMembers: React.FC<{ people: ProjectPerson[]; projectId: numb
   const query = normalize(q)
   const shown = members.filter(
     (p) =>
-      (!query || normalize(`${p.name ?? ''} ${localMobile(p.mobile)} ${p.mobile}`).includes(toAsciiDigits(query))) &&
+      (!query ||
+        normalize(`${p.name ?? ''} ${localMobile(p.mobile)} ${p.mobile}`).includes(
+          toAsciiDigits(query),
+        )) &&
       (!roles.length || roles.includes(p.projectRole!)),
   )
   const others = people.filter((p) => !p.projectRole)
@@ -69,10 +76,18 @@ export const ProjectMembers: React.FC<{ people: ProjectPerson[]; projectId: numb
         accessorFn: (p) => p.name ?? '',
         cell: ({ row: { original: p } }) => (
           <span className="flex min-w-48 items-center gap-3">
-            <Avatar id={p.id} name={p.name} online={p.online} onlineRing="ring-card" src={p.avatarUrl} />
+            <Avatar
+              id={p.id}
+              name={p.name}
+              online={p.online}
+              onlineRing="ring-card"
+              src={p.avatarUrl}
+            />
             <span className="min-w-0 font-semibold">
               <span dir="auto">{p.name || t('team.noName')}</span>
-              {p.you && <span className="ms-2 text-xs font-medium text-primary">({t('team.you')})</span>}
+              {p.you && (
+                <span className="ms-2 text-xs font-medium text-primary">({t('team.you')})</span>
+              )}
             </span>
           </span>
         ),
@@ -116,7 +131,11 @@ export const ProjectMembers: React.FC<{ people: ProjectPerson[]; projectId: numb
               title={t('projectMembers.remove')}
               type="button"
             >
-              {busy === p.id ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <UserMinus aria-hidden className="size-4" />}
+              {busy === p.id ? (
+                <Loader2 aria-hidden className="size-4 animate-spin" />
+              ) : (
+                <UserMinus aria-hidden className="size-4" />
+              )}
             </button>
           </span>
         ),
@@ -130,10 +149,32 @@ export const ProjectMembers: React.FC<{ people: ProjectPerson[]; projectId: numb
     [busy, locale, pending, t],
   )
 
+  const pills = (
+    <>
+      <MultiFilter
+        allIcon={<ShieldCheck aria-hidden className="size-4" />}
+        allLabel={t('team.role.all')}
+        className={filterPill}
+        label={t('team.col.role')}
+        onChange={setRoles}
+        options={(['admin', 'project_member'] as const).map((r) => ({
+          label: t(`role.${r}`),
+          value: r,
+        }))}
+        value={roles}
+      />
+    </>
+  )
+
   return (
     <div className="tb-rise flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button className="h-10 rounded-xl" onClick={() => setInviting(true)} type="button" variant="outline">
+        <Button
+          className="h-10 rounded-xl"
+          onClick={() => setInviting(true)}
+          type="button"
+          variant="outline"
+        >
           <UserPlus aria-hidden className="size-4" />
           {t('invite.title')}
         </Button>
@@ -176,6 +217,7 @@ export const ProjectMembers: React.FC<{ people: ProjectPerson[]; projectId: numb
         <p className="text-sm text-muted-foreground">{t('projectMembers.none')}</p>
       )}
       <FilterBar
+        {...filterFold.bar}
         active={Boolean(q || roles.length)}
         count={t('team.count', { n: shown.length })}
         onClear={() => {
@@ -186,17 +228,14 @@ export const ProjectMembers: React.FC<{ people: ProjectPerson[]; projectId: numb
         search={t('team.search')}
         value={q}
       >
-        <MultiFilter
-          allIcon={<ShieldCheck aria-hidden className="size-4" />}
-          allLabel={t('team.role.all')}
-          className={filterPill}
-          label={t('team.col.role')}
-          onChange={setRoles}
-          options={(['admin', 'project_member'] as const).map((r) => ({ label: t(`role.${r}`), value: r }))}
-          value={roles}
-        />
+        {pills}
       </FilterBar>
       <DataTable
+        toolbar={filterFold.toggle(Boolean(q || roles.length))}
+        toolbarBelow={filterFold.below(pills, Boolean(q || roles.length), () => {
+          setQ('')
+          setRoles([])
+        })}
         columns={columns}
         data={shown}
         empty={t('team.noMatch')}

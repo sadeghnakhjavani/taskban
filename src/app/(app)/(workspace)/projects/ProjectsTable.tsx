@@ -1,7 +1,17 @@
 'use client'
 
 import type { ColumnDef } from '@tanstack/react-table'
-import { CircleDot, ListTodo, Pencil, Pin, Trash2, Users } from 'lucide-react'
+import {
+  CircleDot,
+  Clock,
+  EllipsisVertical,
+  ListTodo,
+  Pencil,
+  Pin,
+  PinOff,
+  Trash2,
+  Users,
+} from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
@@ -11,7 +21,13 @@ import { Avatar } from '@/components/shell/Avatar'
 import { percentOf } from '@/components/shell/ProgressBar'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { DataTable } from '@/components/ui/data-table'
-import { FilterBar, filterPill, TogglePill } from '@/components/ui/filter-bar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { FilterBar, filterPill, TogglePill, useFilterFold } from '@/components/ui/filter-bar'
 import { formatNumber } from '@/lib/i18n/messages'
 import { timeAgo } from '@/lib/i18n/relative'
 import { normalize } from '@/lib/search'
@@ -19,6 +35,10 @@ import { replaceQuery } from '@/lib/taskFilters'
 import type { Teammate, WorkspaceProject } from '@/lib/workspace'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
+
+import { toast } from 'sonner'
+
+import { setProjectPinned } from '@/app/(app)/actions'
 
 import { PinButton } from '../PinButton'
 import { DeleteDialog, SettingsDialog } from './[id]/ProjectNav'
@@ -42,10 +62,14 @@ const MAX_FACES = 4
 export const ProjectsTable: React.FC<{
   /** Only the workspace owner moves a project to the trash. */
   canDelete: boolean
+  /** Phones: the page's buttons (new, trash), in the toolbar row. */
+  mobileEnd?: React.ReactNode
+  mobileStart?: React.ReactNode
   people: Teammate[]
   projects: ProjectRow[]
-}> = ({ canDelete, people, projects }) => {
+}> = ({ canDelete, mobileEnd, mobileStart, people, projects }) => {
   const { dir, locale, t } = useI18n()
+  const filterFold = useFilterFold()
   const router = useRouter()
   // The filters live in the address, so a link can open the list filtered and nothing is stored.
   const params = useSearchParams()
@@ -87,6 +111,7 @@ export const ProjectsTable: React.FC<{
   )
   const active = Boolean(q || states.length || members.length || pinnedOnly || mineOnly)
 
+  const hasActions = canDelete || projects.some((p) => p.canEdit)
   const columns = useMemo<ColumnDef<ProjectRow>[]>(
     () => [
       {
@@ -100,7 +125,7 @@ export const ProjectsTable: React.FC<{
         enableSorting: false,
         header: () => <span className="sr-only">{t('card.pin')}</span>,
         id: 'pin',
-        meta: { className: 'w-14 ps-2 pe-0' },
+        meta: { className: 'tb-lead-hidden w-14 ps-2 pe-0' },
       },
       {
         accessorKey: 'name',
@@ -187,7 +212,13 @@ export const ProjectsTable: React.FC<{
         accessorKey: 'done',
         cell: ({ row: { original: p } }) => (
           <span className="text-xs whitespace-nowrap text-muted-foreground">
-            {p.total ? t('card.doneBadge', { done: p.done, total: p.total }) : t('card.noTasks')}
+            {p.total ? (
+              <span className="tabular-nums" dir="ltr">
+                {formatNumber(p.done, locale)}/{formatNumber(p.total, locale)}
+              </span>
+            ) : (
+              t('card.noTasks')
+            )}
           </span>
         ),
         header: t('projects.col.tasks'),
@@ -207,7 +238,8 @@ export const ProjectsTable: React.FC<{
       {
         accessorFn: (p) => (p.lastDoneAt ? Date.parse(p.lastDoneAt) : undefined),
         cell: ({ row: { original: p } }) => (
-          <span className="text-xs whitespace-nowrap text-muted-foreground">
+          <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+            <Clock aria-hidden className="size-3.5 shrink-0" />
             {p.lastDoneAt ? (
               <time dateTime={p.lastDoneAt} suppressHydrationWarning>
                 {t('card.lastDoneAgo', { time: timeAgo(p.lastDoneAt, locale) })}
@@ -219,107 +251,169 @@ export const ProjectsTable: React.FC<{
         ),
         header: t('projects.col.lastDone'),
         id: 'lastDone',
+        meta: { footer: true },
         sortUndefined: 'last',
       },
-      ...(canDelete || projects.some((p) => p.canEdit)
-        ? ([
-            {
-              cell: ({ row: { original: p } }) => {
-                const open = (kind: 'delete' | 'edit') => {
-                  setTarget(p)
-                  setDialog(kind)
-                }
-                const button =
-                  'grid size-9 cursor-pointer place-items-center rounded-xl text-muted-foreground transition-colors'
-                return (
-                  <span className="flex items-center justify-end gap-1">
+      ...([
+        {
+          cell: ({ row: { original: p } }) => {
+            const open = (kind: 'delete' | 'edit') => {
+              setTarget(p)
+              setDialog(kind)
+            }
+            const button =
+              'grid size-9 cursor-pointer place-items-center rounded-xl text-muted-foreground transition-colors'
+            return (
+              <>
+                <span className="flex items-center justify-end gap-1 max-md:hidden">
+                  {p.canEdit && (
+                    <button
+                      aria-label={`${t('project.settings')}: ${p.name}`}
+                      className={cn(button, 'hover:bg-primary/10 hover:text-primary')}
+                      onClick={() => open('edit')}
+                      title={t('project.settings')}
+                      type="button"
+                    >
+                      <Pencil aria-hidden className="size-4" />
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button
+                      aria-label={`${t('project.delete')}: ${p.name}`}
+                      className={cn(
+                        button,
+                        'hover:bg-destructive/10 hover:text-destructive-foreground',
+                      )}
+                      onClick={() => open('delete')}
+                      title={t('project.delete')}
+                      type="button"
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                    </button>
+                  )}
+                </span>
+                <DropdownMenu dir={dir} modal={false}>
+                  <DropdownMenuTrigger
+                    aria-label={`${t('project.menu')}: ${p.name}`}
+                    className={cn(button, 'hover:bg-muted md:hidden')}
+                    type="button"
+                  >
+                    <EllipsisVertical aria-hidden className="size-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        const next = !p.pinned
+                        setPins((all) => ({ ...all, [p.id]: next }))
+                        setProjectPinned(p.id, next)
+                          .then(() => router.refresh())
+                          .catch(() => {
+                            setPins((all) => ({ ...all, [p.id]: !next }))
+                            toast.error(t('common.error'))
+                          })
+                      }}
+                    >
+                      {p.pinned ? (
+                        <PinOff aria-hidden className="size-4" />
+                      ) : (
+                        <Pin aria-hidden className="size-4" />
+                      )}
+                      {t(p.pinned ? 'card.unpin' : 'card.pin')}
+                    </DropdownMenuItem>
                     {p.canEdit && (
-                      <button
-                        aria-label={`${t('project.settings')}: ${p.name}`}
-                        className={cn(button, 'hover:bg-primary/10 hover:text-primary')}
-                        onClick={() => open('edit')}
-                        title={t('project.settings')}
-                        type="button"
-                      >
+                      <DropdownMenuItem onSelect={() => open('edit')}>
                         <Pencil aria-hidden className="size-4" />
-                      </button>
+                        {t('project.settings')}
+                      </DropdownMenuItem>
                     )}
                     {canDelete && (
-                      <button
-                        aria-label={`${t('project.delete')}: ${p.name}`}
-                        className={cn(
-                          button,
-                          'hover:bg-destructive/10 hover:text-destructive-foreground',
-                        )}
-                        onClick={() => open('delete')}
-                        title={t('project.delete')}
-                        type="button"
+                      <DropdownMenuItem
+                        className="text-destructive-foreground"
+                        onSelect={() => open('delete')}
                       >
                         <Trash2 aria-hidden className="size-4" />
-                      </button>
+                        {t('project.delete')}
+                      </DropdownMenuItem>
                     )}
-                  </span>
-                )
-              },
-              enableSorting: false,
-              header: () => <span className="sr-only">{t('team.col.actions')}</span>,
-              id: 'actions',
-              meta: { className: 'w-24' },
-            },
-          ] satisfies ColumnDef<ProjectRow>[])
-        : []),
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )
+          },
+          enableSorting: false,
+          header: () => <span className="sr-only">{t('team.col.actions')}</span>,
+          id: 'actions',
+          meta: { className: hasActions ? 'w-24' : 'md:hidden' },
+        },
+      ] satisfies ColumnDef<ProjectRow>[]),
     ],
-    [canDelete, locale, people, projects, t],
+    [canDelete, hasActions, locale, people, projects, t],
   )
 
   const withProjects = people.filter((person) =>
     projects.some((p) => p.memberIds.includes(person.id)),
   )
 
+  const pills = (
+    <>
+      <TogglePill on={pinnedOnly} onChange={setPinnedOnly}>
+        <Pin aria-hidden className="size-4" />
+        {t('projects.filter.pinned')}
+      </TogglePill>
+      <MultiFilter
+        allIcon={<Users aria-hidden className="size-4" />}
+        allLabel={t('projects.filter.members')}
+        className={filterPill}
+        label={t('projects.filter.member')}
+        onChange={setMembers}
+        options={withProjects.map((person) => ({
+          icon: (
+            <Avatar className="size-5" id={person.id} name={person.name} src={person.avatarUrl} />
+          ),
+          label: person.name || person.mobile,
+          value: String(person.id),
+        }))}
+        value={members}
+      />
+      <MultiFilter
+        allIcon={<CircleDot aria-hidden className="size-4" />}
+        allLabel={t('projects.state.all')}
+        className={filterPill}
+        label={t('projects.state')}
+        onChange={setStates}
+        options={STATES.map((s) => ({ label: t(`projects.state.${s}`), value: s }))}
+        value={states}
+      />
+      <TogglePill on={mineOnly} onChange={setMineOnly}>
+        <ListTodo aria-hidden className="size-4" />
+        {t('projects.filter.mine')}
+      </TogglePill>
+    </>
+  )
+
   return (
     <div className="tb-rise flex flex-col gap-3">
       <FilterBar
+        {...filterFold.bar}
         active={active}
+        hideCountOnPhone
         count={t('projects.count', { n: shown.length })}
         onClear={() => replaceQuery('')}
         onSearch={setQ}
         search={t('projects.search')}
         value={q}
       >
-        <TogglePill on={pinnedOnly} onChange={setPinnedOnly}>
-          <Pin aria-hidden className="size-4" />
-          {t('projects.filter.pinned')}
-        </TogglePill>
-        <MultiFilter
-          allIcon={<Users aria-hidden className="size-4" />}
-          allLabel={t('projects.filter.members')}
-          className={filterPill}
-          label={t('projects.filter.member')}
-          onChange={setMembers}
-          options={withProjects.map((person) => ({
-            icon: (
-              <Avatar className="size-5" id={person.id} name={person.name} src={person.avatarUrl} />
-            ),
-            label: person.name || person.mobile,
-            value: String(person.id),
-          }))}
-          value={members}
-        />
-        <MultiFilter
-          allIcon={<CircleDot aria-hidden className="size-4" />}
-          allLabel={t('projects.state.all')}
-          className={filterPill}
-          label={t('projects.state')}
-          onChange={setStates}
-          options={STATES.map((s) => ({ label: t(`projects.state.${s}`), value: s }))}
-          value={states}
-        />
-        <TogglePill on={mineOnly} onChange={setMineOnly}>
-          <ListTodo aria-hidden className="size-4" />
-          {t('projects.filter.mine')}
-        </TogglePill>
+        {pills}
       </FilterBar>
       <DataTable
+        toolbar={
+          <>
+            {filterFold.toggle(active)}
+            {mobileEnd}
+          </>
+        }
+        toolbarStart={mobileStart}
+        toolbarBelow={filterFold.below(pills, active, () => replaceQuery(''))}
         columns={columns}
         data={shown}
         empty={t('projects.noMatch')}

@@ -36,15 +36,21 @@ export const can = (permissions: McpPermissions, resource: McpResource, action: 
 /** A sensible start: read-only on the work, nothing else. */
 export const READ_ONLY_PRESET: McpPermissions = { projects: ['read'], tasks: ['read'] }
 
-export type McpLimits = { perDay: number; perMinute: number; writesPerDay: number }
+/** `null` is unlimited. Not `Infinity`: limits travel as JSON. */
+export type McpLimits = { perDay: null | number; perMinute: number; writesPerDay: null | number }
 
-/** Upper bounds per plan. A connection's own limits are clamped to these, and so is the user's total. */
-export const MCP_PLAN_CAPS: Record<'free' | 'pro', McpLimits & { connections: number; deletesPerDay: number }> = {
+export type McpPlanCaps = McpLimits & { connections: number; deletesPerDay: null | number }
+
+/**
+ * Upper bounds per plan. A connection's own limits are clamped to these, and so is the user's total.
+ * Pro has no usage quota: its per-minute cap is only there to stop floods and runaway agents.
+ */
+export const MCP_PLAN_CAPS: Record<'free' | 'pro', McpPlanCaps> = {
   free: { connections: 3, deletesPerDay: 10, perDay: 300, perMinute: 20, writesPerDay: 100 },
-  pro: { connections: 20, deletesPerDay: 50, perDay: 3000, perMinute: 60, writesPerDay: 1000 },
+  pro: { connections: 20, deletesPerDay: null, perDay: null, perMinute: 100, writesPerDay: null },
 }
 
-export const DEFAULT_LIMITS: McpLimits = { perDay: 200, perMinute: 15, writesPerDay: 50 }
+const DEFAULT_LIMITS = { perDay: 200, perMinute: 15, writesPerDay: 50 }
 
 export const planCaps = (plan: null | string | undefined) => MCP_PLAN_CAPS[plan === 'pro' ? 'pro' : 'free']
 
@@ -53,8 +59,14 @@ const clampInt = (value: unknown, fallback: number, max: number) => {
   return Number.isFinite(n) && n >= 1 ? Math.min(n, max) : Math.min(fallback, max)
 }
 
+/**
+ * The limits a connection really gets (`undefined`: a new one's defaults). Without a daily quota
+ * (Pro) the stored numbers are ignored, also those saved before an upgrade.
+ */
 export const clampLimits = (value: Partial<McpLimits> | undefined, plan: null | string | undefined): McpLimits => {
   const caps = planCaps(plan)
+  if (caps.perDay === null || caps.writesPerDay === null)
+    return { perDay: null, perMinute: caps.perMinute, writesPerDay: null }
   return {
     perDay: clampInt(value?.perDay, DEFAULT_LIMITS.perDay, caps.perDay),
     perMinute: clampInt(value?.perMinute, DEFAULT_LIMITS.perMinute, caps.perMinute),

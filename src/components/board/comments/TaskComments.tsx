@@ -30,7 +30,7 @@ import type { BoardMember } from '../CardDialog'
 import { FileBadge } from '../fileKind'
 import { type Attachment, uploadMedia } from '../mediaUpload'
 import { EmojiButton } from './emoji'
-import { MentionText } from './MentionText'
+import { FILE_LINK_RE, MentionText } from './MentionText'
 import { threadComments } from './thread'
 
 /** What is being typed in the comment box (kept in the card's draft too). */
@@ -338,7 +338,7 @@ export const TaskComments: React.FC<{
   return (
     <section
       aria-label={t('comments.title')}
-      className="flex flex-col gap-3 rounded-2xl border bg-muted/20 p-3.5"
+      className="flex flex-col gap-3 max-lg:rounded-2xl max-lg:border max-lg:bg-muted/20 max-lg:p-3.5"
     >
       <h3 className="order-1 flex items-center gap-2 px-1 text-xs font-bold text-muted-foreground">
         <MessagesSquare aria-hidden className="size-4" />
@@ -453,7 +453,7 @@ export const TaskComments: React.FC<{
                           />
                         </p>
                       )}
-                      {c.body && <LinkPreviews text={c.body} />}
+                      {c.body && <LinkPreviews text={c.body.replace(FILE_LINK_RE, '$1')} />}
                       {c.files.length > 0 && <FileTiles files={c.files} />}
                     </div>
                     <span className="flex gap-1 ps-1 opacity-70 transition-opacity group-hover:opacity-100 focus-within:opacity-100">

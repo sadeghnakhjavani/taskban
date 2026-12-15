@@ -451,7 +451,7 @@ export const MeetingDetail: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-extrabold tracking-tight sm:text-[1.75rem]" dir="auto">
+              <h1 className="text-2xl font-extrabold tracking-tight sm:text-[1.75rem]" dir={dir}>
                 {meeting.title}
               </h1>
               {now !== null && <PhaseBadge meeting={meeting} now={now} />}

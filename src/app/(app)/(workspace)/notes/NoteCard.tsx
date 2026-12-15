@@ -48,10 +48,27 @@ export const NoteCard: React.FC<{
   onSelect: () => void
   selected: boolean
   selecting: boolean
-}> = ({ actions, colleagues, dragging, hidden, labels, me, note, onDragEnd, onDragStart, onDrop, onLabelClick, onOpen, onSelect, selected, selecting }) => {
-  const { t } = useI18n()
+}> = ({
+  actions,
+  colleagues,
+  dragging,
+  hidden,
+  labels,
+  me,
+  note,
+  onDragEnd,
+  onDragStart,
+  onDrop,
+  onLabelClick,
+  onOpen,
+  onSelect,
+  selected,
+  selecting,
+}) => {
+  const { dir, t } = useI18n()
   const links = note.links.filter((l) => !l.hidden)
-  const empty = !note.title && !note.content && !note.items.length && !note.images.length && !note.drawing
+  const empty =
+    !note.title && !note.content && !note.items.length && !note.images.length && !note.drawing
   const trashed = Boolean(note.trashedAt)
   return (
     <article
@@ -100,7 +117,12 @@ export const NoteCard: React.FC<{
       </button>
       {!trashed && note.canEdit && (
         <button
-          className={cn(iconButton, 'absolute end-1 top-1 z-10 transition-opacity', note.images.length && 'bg-black/30 text-white hover:bg-black/50', note.pinned ? 'opacity-90' : 'opacity-0 group-hover/card:opacity-75')}
+          className={cn(
+            iconButton,
+            'absolute end-1 top-1 z-10 transition-opacity',
+            note.images.length && 'bg-black/30 text-white hover:bg-black/50',
+            note.pinned ? 'opacity-90' : 'opacity-0 group-hover/card:opacity-75',
+          )}
           onClick={(e) => {
             e.stopPropagation()
             actions.onPin()
@@ -108,24 +130,44 @@ export const NoteCard: React.FC<{
           title={t(note.pinned ? 'keep.unpin' : 'keep.pin')}
           type="button"
         >
-          {note.pinned ? <PinOff aria-hidden className="size-[18px]" /> : <Pin aria-hidden className="size-[18px]" />}
+          {note.pinned ? (
+            <PinOff aria-hidden className="size-[18px]" />
+          ) : (
+            <Pin aria-hidden className="size-[18px]" />
+          )}
         </button>
       )}
       <ImageGrid images={note.images} rounded />
       <DrawingPreview drawing={note.drawing} square />
-      <div className={cn('flex flex-col gap-3 px-4 pt-3 pb-2', !note.images.length && !note.drawing && 'min-h-[3.5rem]')}>
+      <div
+        className={cn(
+          'flex flex-col gap-3 px-4 pt-3 pb-2',
+          !note.images.length && !note.drawing && 'min-h-[3.5rem]',
+        )}
+      >
         {note.title && (
-          <h3 className="pe-6 text-base leading-6 font-medium break-words" dir="auto">
+          <h3 className="pe-6 text-base leading-6 font-medium break-words" dir={dir}>
             {note.title}
           </h3>
         )}
         {note.isList ? (
-          <ChecklistPreview items={note.items} onToggle={note.canEdit && !trashed ? actions.onToggleItem : undefined} />
+          <ChecklistPreview
+            items={note.items}
+            onToggle={note.canEdit && !trashed ? actions.onToggleItem : undefined}
+          />
         ) : (
-          note.content && <Linkified className="line-clamp-[12] text-sm leading-6" text={note.content} />
+          note.content && (
+            <Linkified className="line-clamp-[12] text-sm leading-6" text={note.content} />
+          )
         )}
         {empty && <p className="text-lg opacity-60">{t('keep.emptyNote')}</p>}
-        <NoteChips labels={labels} me={me} note={note} onLabelClick={onLabelClick} people={colleagues} />
+        <NoteChips
+          labels={labels}
+          me={me}
+          note={note}
+          onLabelClick={onLabelClick}
+          people={colleagues}
+        />
       </div>
       {links.length > 0 && (
         <div className="flex flex-col">
@@ -137,7 +179,9 @@ export const NoteCard: React.FC<{
       <div
         className={cn(
           'px-1.5 py-1 transition-opacity',
-          selecting ? 'pointer-events-none opacity-0' : 'opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-[[data-state=open]]:opacity-100',
+          selecting
+            ? 'pointer-events-none opacity-0'
+            : 'opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-[[data-state=open]]:opacity-100',
         )}
       >
         <NoteToolbar

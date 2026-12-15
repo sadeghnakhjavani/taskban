@@ -99,12 +99,22 @@ export const NewWhiteboard: React.FC<{
 }
 
 /** The pencil of a row: renames the board (its owner and edit shares). */
-export const RenameWhiteboard: React.FC<{ id: number; title: string }> = ({ id, title }) => {
+export const RenameWhiteboard: React.FC<{
+  id: number
+  /** A number that grows each time a menu wants the dialog open (0: never asked). */
+  openRequest?: number
+  title: string
+}> = ({ id, openRequest, title }) => {
   const { dir, t } = useI18n()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState(title)
   const [pending, start] = useTransition()
+  useEffect(() => {
+    if (!openRequest) return
+    setValue(title)
+    setOpen(true)
+  }, [openRequest]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()

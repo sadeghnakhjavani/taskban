@@ -22,10 +22,10 @@ export default async function ProjectLayout({
   const canDelete = isWorkspaceOwner(workspaceRole)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="relative flex flex-col gap-4">
       <header className="tb-rise flex flex-col gap-2">
         <Link
-          className="flex min-h-8 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary"
+          className="flex min-h-8 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary max-sm:hidden"
           href="/projects"
         >
           <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />

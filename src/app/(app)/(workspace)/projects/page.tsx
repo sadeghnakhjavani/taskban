@@ -17,7 +17,10 @@ export const metadata: Metadata = { title: 'Projects' }
 
 export default async function ProjectsPage() {
   const { t, user, workspace } = await pageContext()
-  const stats = await getProjectStats(user, workspace.projects.map((p) => p.id))
+  const stats = await getProjectStats(
+    user,
+    workspace.projects.map((p) => p.id),
+  )
   const editable = new Set(workspace.adminProjects.map((p) => p.id))
   const rows: ProjectRow[] = workspace.projects.map((project) => {
     const s = stats.get(project.id)
@@ -30,28 +33,35 @@ export default async function ProjectsPage() {
       total: s?.total ?? 0,
     }
   })
+  const trash = isWorkspaceOwner(workspace.active.role) ? (
+    <Button asChild className="h-11 rounded-xl px-3 max-sm:size-9 max-sm:px-0" variant="outline">
+      <Link aria-label={t('nav.trash')} href="/trash" title={t('nav.trash')}>
+        <Trash2 aria-hidden className="size-4" />
+        <span className="hidden sm:inline">{t('nav.trash')}</span>
+      </Link>
+    </Button>
+  ) : null
+  const create = <CreateProject allowed={workspace.canCreateProject} />
+  const actions = (
+    <div className="flex items-start gap-2">
+      {trash}
+      {create}
+    </div>
+  )
   return (
     <>
+      {/* Phones: no title; the same buttons sit in the list's toolbar row. */}
       <PageHeader
-        actions={
-          <div className="flex items-start gap-2">
-            {isWorkspaceOwner(workspace.active.role) && (
-              <Button asChild className="h-11 rounded-xl px-3" variant="outline">
-                <Link aria-label={t('nav.trash')} href="/trash" title={t('nav.trash')}>
-                  <Trash2 aria-hidden className="size-4" />
-                  <span className="hidden sm:inline">{t('nav.trash')}</span>
-                </Link>
-              </Button>
-            )}
-            <CreateProject allowed={workspace.canCreateProject} />
-          </div>
-        }
+        actions={actions}
+        className="max-sm:hidden"
         subtitle={t('projects.subtitle')}
         title={t('nav.projects')}
       />
       {rows.length ? (
         <ProjectsTable
           canDelete={isWorkspaceOwner(workspace.active.role)}
+          mobileEnd={trash}
+          mobileStart={create}
           people={workspace.teammates}
           projects={rows}
         />

@@ -12,6 +12,7 @@ import {
   MCP_RESOURCES,
   type McpAction,
   type McpLimits,
+  type McpPlanCaps,
   type McpResource,
   READ_ONLY_PRESET,
   WORKSPACE_RESOURCES,
@@ -19,7 +20,7 @@ import {
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-export type PlanCaps = McpLimits & { deletesPerDay: number }
+export type PlanCaps = Omit<McpPlanCaps, 'connections'>
 
 export const EXPIRY_CHOICES = [7, 30, 90, 365] as const
 
@@ -55,7 +56,7 @@ export const ConnectionForm: React.FC<{
   workspaces: { id: number; name: string }[]
 }> = ({ caps, editing, onChange, value, workspaces }) => {
   const { locale, t } = useI18n()
-  const num = (n: number) => n.toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')
+  const num = (n: null | number) => (n ?? 0).toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')
   const set = (patch: Partial<ConnectionInput>) => onChange({ ...value, ...patch })
 
   const has = (r: McpResource, a: McpAction) => Boolean(value.permissions[r]?.includes(a))
@@ -73,14 +74,17 @@ export const ConnectionForm: React.FC<{
   const needsWorkspace =
     !value.allWorkspaces && !value.workspaces.length && WORKSPACE_RESOURCES.some((r) => value.permissions[r]?.length)
 
+  /** Pro: no usage quota, so nothing to set. */
+  const unlimited = caps.perDay === null
+
   const limitInput = (key: keyof McpLimits, label: string) => (
     <label className="flex flex-col gap-1 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <NumberInput
-        max={caps[key]}
+        max={caps[key] ?? Number.MAX_SAFE_INTEGER}
         min={1}
         onValueChange={(n) => set({ limits: { ...value.limits, [key]: n } })}
-        value={value.limits[key]}
+        value={value.limits[key] ?? 1}
       />
     </label>
   )
@@ -170,19 +174,25 @@ export const ConnectionForm: React.FC<{
       </Field>
 
       <Field
-        hint={t('mcp.limits.hint', {
-          deletesPerDay: num(caps.deletesPerDay),
-          perDay: num(caps.perDay),
-          perMinute: num(caps.perMinute),
-          writesPerDay: num(caps.writesPerDay),
-        })}
+        hint={
+          unlimited
+            ? t('mcp.limits.unlimited', { perMinute: num(caps.perMinute) })
+            : t('mcp.limits.hint', {
+                deletesPerDay: num(caps.deletesPerDay),
+                perDay: num(caps.perDay),
+                perMinute: num(caps.perMinute),
+                writesPerDay: num(caps.writesPerDay),
+              })
+        }
         label={t('mcp.limits')}
       >
-        <div className="grid gap-3 sm:grid-cols-3">
-          {limitInput('perMinute', t('mcp.limit.perMinute'))}
-          {limitInput('perDay', t('mcp.limit.perDay'))}
-          {limitInput('writesPerDay', t('mcp.limit.writesPerDay'))}
-        </div>
+        {!unlimited && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {limitInput('perMinute', t('mcp.limit.perMinute'))}
+            {limitInput('perDay', t('mcp.limit.perDay'))}
+            {limitInput('writesPerDay', t('mcp.limit.writesPerDay'))}
+          </div>
+        )}
       </Field>
 
       <Field label={t('mcp.expiry')}>

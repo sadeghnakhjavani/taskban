@@ -89,7 +89,7 @@ export const CalChip: React.FC<{ flat?: boolean; full?: boolean; item: CalItem }
   full,
   item,
 }) => {
-  const { locale } = useI18n()
+  const { dir, locale } = useI18n()
   const style = KIND_STYLE[item.kind]
   const Icon = style.icon
   const d = new Date(item.start)
@@ -113,7 +113,7 @@ export const CalChip: React.FC<{ flat?: boolean; full?: boolean; item: CalItem }
         </span>
       )}
       <span className="flex min-w-0 flex-col">
-        <span className={cn('truncate', item.done && 'line-through opacity-70')} dir="auto">
+        <span className={cn('truncate', item.done && 'line-through opacity-70')} dir={dir}>
           {item.title}
         </span>
         {full && item.sub && (
@@ -638,7 +638,7 @@ export const AgendaList: React.FC<{
   now: Date
   render?: (item: CalItem) => React.ReactNode
 }> = ({ direction, empty, items, now, render }) => {
-  const { locale, t } = useI18n()
+  const { dir, locale, t } = useI18n()
   const today = startOfDay(now)
   const groups = useMemo(() => {
     const sorted = [...items].sort((a, b) =>

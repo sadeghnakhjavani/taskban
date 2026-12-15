@@ -1,12 +1,33 @@
 'use client'
 
-import { PenTool, Users } from 'lucide-react'
+import {
+  EllipsisVertical,
+  Link2,
+  Loader2,
+  Pencil,
+  PenTool,
+  RotateCcw,
+  Trash2,
+  Users,
+  XCircle,
+} from 'lucide-react'
 import Link from 'next/link'
-import React from 'react'
+import React, { useState } from 'react'
 
 import { Avatar } from '@/components/shell/Avatar'
-import { TrashButton, TrashRowActions } from '@/components/shell/PersonalTrashControls'
+import {
+  TrashButton,
+  TrashRowActions,
+  usePersonalTrash,
+} from '@/components/shell/PersonalTrashControls'
 import { ShareButton } from '@/components/shell/ShareDialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { useLinkDialog } from '@/hooks/useLinkDialog'
 import { daysLeft } from '@/lib/personalTrash'
 import type { Colleague } from '@/lib/workspace'
 import { useI18n } from '@/providers/I18n'
@@ -25,11 +46,16 @@ export const WhiteboardCard: React.FC<{
   digits: (n: number) => string
   trash: boolean
 }> = ({ board: b, colleagues, date, digits, trash }) => {
-  const { t } = useI18n()
+  const { dir, t } = useI18n()
   const faces = b.members.slice(0, MAX_FACES)
   const more = b.members.length - faces.length
   // Matches the old table's actions column: hidden for a board you neither own nor (while live) can edit.
   const showActions = b.mine || (b.canEdit && !trash)
+  // Phones: the actions fold into one ⋮ menu; the dialogs stay mounted in the hidden desktop row.
+  const [shareAsk, setShareAsk] = useState(0)
+  const [renameAsk, setRenameAsk] = useState(0)
+  const [, openLink] = useLinkDialog(`whiteboard:${b.id}`)
+  const bin = usePersonalTrash('whiteboards', b.id)
 
   return (
     <article
@@ -57,7 +83,7 @@ export const WhiteboardCard: React.FC<{
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start gap-2">
           {trash ? (
-            <span className="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]" dir="auto">
+            <span className="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]" dir={dir}>
               {b.title}
             </span>
           ) : (
@@ -74,19 +100,95 @@ export const WhiteboardCard: React.FC<{
               {t('whiteboard.viewOnly')}
             </span>
           )}
+          {showActions && (
+            <DropdownMenu dir={dir} modal={false}>
+              <DropdownMenuTrigger
+                aria-label={`${t('whiteboard.menu')}: ${b.title}`}
+                className="relative z-10 -my-1 -me-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted sm:hidden"
+                type="button"
+              >
+                {bin.pending ? (
+                  <Loader2 aria-hidden className="size-4 animate-spin" />
+                ) : (
+                  <EllipsisVertical aria-hidden className="size-4" />
+                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {trash ? (
+                  <>
+                    <DropdownMenuItem onSelect={bin.restore}>
+                      <RotateCcw aria-hidden className="size-4" />
+                      {t('list.restore')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="text-destructive-foreground"
+                      onSelect={bin.removeForever}
+                    >
+                      <XCircle aria-hidden className="size-4" />
+                      {t('list.deleteForever')}
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <>
+                    {b.mine && (
+                      <DropdownMenuItem onSelect={() => setShareAsk((n) => n + 1)}>
+                        <Users aria-hidden className="size-4" />
+                        {t('share.action')}
+                      </DropdownMenuItem>
+                    )}
+                    {b.mine && (
+                      <DropdownMenuItem onSelect={() => openLink(true)}>
+                        <Link2 aria-hidden className="size-4" />
+                        {t('whiteboard.link.title')}
+                      </DropdownMenuItem>
+                    )}
+                    {b.canEdit && (
+                      <DropdownMenuItem onSelect={() => setRenameAsk((n) => n + 1)}>
+                        <Pencil aria-hidden className="size-4" />
+                        {t('whiteboard.rename')}
+                      </DropdownMenuItem>
+                    )}
+                    {b.mine && (
+                      <DropdownMenuItem
+                        className="text-destructive-foreground"
+                        onSelect={bin.moveToTrash}
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                        {t('list.trash.move')}
+                      </DropdownMenuItem>
+                    )}
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
           {b.mine && !trash && (
-            <span className="relative z-10">
-              <ShareButton collection="whiteboards" colleagues={colleagues} compact id={b.id} shares={b.shares} title={b.title} />
+            <span className="relative z-10 max-sm:hidden">
+              <ShareButton
+                collection="whiteboards"
+                colleagues={colleagues}
+                compact
+                id={b.id}
+                openRequest={shareAsk}
+                shares={b.shares}
+                title={b.title}
+              />
             </span>
           )}
           {faces.length > 0 ? (
             <>
               <span className="flex [&>*+*]:-ms-1.5">
                 {faces.map((p) => (
-                  <Avatar className="size-6 rounded-full ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} />
+                  <Avatar
+                    className="size-6 rounded-full ring-2 ring-card"
+                    id={p.id}
+                    key={p.id}
+                    name={p.name}
+                    src={p.avatarUrl}
+                  />
                 ))}
               </span>
               {more > 0 && (
@@ -109,20 +211,29 @@ export const WhiteboardCard: React.FC<{
           )}
         </div>
 
-        <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
+        <div className="mt-auto flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>
             {trash
               ? t('list.trash.daysLeft', { n: digits(daysLeft(b.trashedAt!)) })
               : date.format(new Date(b.updatedAt))}
           </span>
           {showActions && (
-            <span className="relative z-10 flex items-center gap-1">
+            <span className="relative z-10 flex items-center gap-1 max-sm:hidden">
               {trash ? (
                 <TrashRowActions id={b.id} kind="whiteboards" />
               ) : (
                 <>
-                  {b.mine && <WhiteboardLinkButton copyPrefix="/w/" id={b.id} title={b.title} token={b.shareToken} />}
-                  {b.canEdit && <RenameWhiteboard id={b.id} title={b.title} />}
+                  {b.mine && (
+                    <WhiteboardLinkButton
+                      copyPrefix="/w/"
+                      id={b.id}
+                      title={b.title}
+                      token={b.shareToken}
+                    />
+                  )}
+                  {b.canEdit && (
+                    <RenameWhiteboard id={b.id} openRequest={renameAsk} title={b.title} />
+                  )}
                   {b.mine && <TrashButton id={b.id} kind="whiteboards" />}
                 </>
               )}

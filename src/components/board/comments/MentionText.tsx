@@ -11,6 +11,9 @@ type Mentionable = { avatarUrl: null | string; display: string; id: number; name
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+/** A mentioned file is written `[name](address)`: shown as its name, as a link. */
+export const FILE_LINK_RE = /\[([^\]\n]{1,200})\]\((\/[^\s)]+|https?:\/\/[^\s)]+)\)/g
+
 type Props = { members: Mentionable[]; mentions: number[]; text: string }
 
 /**
@@ -19,7 +22,43 @@ type Props = { members: Mentionable[]; mentions: number[]; text: string }
  * clickable (not inside a button, such as a quoted reply).
  */
 export const MentionText: React.FC<Props & { links?: boolean }> = ({ links, ...props }) => {
-  if (!links) return <Mentions {...props} />
+  if (!links) return <Mentions {...props} text={props.text.replace(FILE_LINK_RE, '$1')} />
+  return (
+    <>
+      {splitFiles(props.text).map((piece) =>
+        piece.href ? (
+          <a
+            className="text-primary underline underline-offset-2"
+            href={piece.href}
+            key={`f${piece.start}`}
+            rel="noopener noreferrer nofollow"
+            target="_blank"
+          >
+            {piece.text}
+          </a>
+        ) : (
+          <PlainLinks {...props} key={`t${piece.start}`} text={piece.text} />
+        ),
+      )}
+    </>
+  )
+}
+
+/** The text cut into plain runs and mentioned files. */
+const splitFiles = (text: string) => {
+  const out: { href?: string; start: number; text: string }[] = []
+  let last = 0
+  for (const m of text.matchAll(FILE_LINK_RE)) {
+    const start = m.index ?? 0
+    if (start > last) out.push({ start: last, text: text.slice(last, start) })
+    out.push({ href: m[2], start, text: m[1]! })
+    last = start + m[0].length
+  }
+  if (last < text.length) out.push({ start: last, text: text.slice(last) })
+  return out
+}
+
+const PlainLinks: React.FC<Props> = (props) => {
   return (
     <>
       {splitLinks(props.text).map((part) =>

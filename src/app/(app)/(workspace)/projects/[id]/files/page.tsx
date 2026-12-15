@@ -1,5 +1,4 @@
-import { Download, Files, SquareKanban } from 'lucide-react'
-import Link from 'next/link'
+import { Files } from 'lucide-react'
 import type { Metadata } from 'next'
 import React from 'react'
 
@@ -14,7 +13,8 @@ import { FileActions } from './FileActions'
 export const metadata: Metadata = { title: 'Project files' }
 
 const sizeOf = (bytes: number, locale: 'en' | 'fa') => {
-  const units = locale === 'fa' ? ['بایت', 'کیلوبایت', 'مگابایت', 'گیگابایت'] : ['B', 'KB', 'MB', 'GB']
+  const units =
+    locale === 'fa' ? ['بایت', 'کیلوبایت', 'مگابایت', 'گیگابایت'] : ['B', 'KB', 'MB', 'GB']
   let n = bytes
   let i = 0
   while (n >= 1024 && i < units.length - 1) {
@@ -36,7 +36,13 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
     depth: 1,
     overrideAccess: false,
     pagination: false,
-    select: { assignees: true, attachmentNames: true, attachments: true, createdBy: true, title: true },
+    select: {
+      assignees: true,
+      attachmentNames: true,
+      attachments: true,
+      createdBy: true,
+      title: true,
+    },
     user,
     where: { project: { equals: id } },
   })
@@ -66,7 +72,9 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
           <Files aria-hidden className="size-6" />
         </span>
         <h2 className="text-lg font-bold">{t('project.files.title')}</h2>
-        <p className="max-w-md text-sm leading-6 text-muted-foreground">{t('project.files.empty')}</p>
+        <p className="max-w-md text-sm leading-6 text-muted-foreground">
+          {t('project.files.empty')}
+        </p>
       </section>
     )
 
@@ -80,8 +88,6 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
           const mime = file.mimeType ?? ''
           const name = given || (file.filename ?? file.alt)
           const preview = mime.startsWith('image/') ? (file.thumbnailURL ?? file.url) : null
-          const action =
-            'flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary'
           return (
             <li key={file.id} className="flex flex-col overflow-hidden rounded-2xl border bg-card">
               <a
@@ -93,34 +99,45 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
               >
                 {preview ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img alt={file.alt || name} className="absolute inset-0 size-full object-cover" loading="lazy" src={preview} />
+                  <img
+                    alt={file.alt || name}
+                    className="absolute inset-0 size-full object-cover"
+                    loading="lazy"
+                    src={preview}
+                  />
                 ) : (
                   <FileBadge file={file.filename ?? ''} mimeType={file.mimeType ?? null} />
                 )}
               </a>
               <div className="flex flex-1 flex-col gap-1 p-3">
-                <p className="text-sm leading-6 font-semibold break-words [overflow-wrap:anywhere]" dir="auto" title={name}>
+                <p
+                  className="text-sm leading-6 font-semibold break-words [overflow-wrap:anywhere]"
+                  dir="auto"
+                  title={name}
+                >
                   {name}
                 </p>
-                <p className="text-xs leading-5 break-words text-muted-foreground [overflow-wrap:anywhere]" dir="auto">
+                <p
+                  className="text-xs leading-5 break-words text-muted-foreground [overflow-wrap:anywhere]"
+                  dir="auto"
+                >
                   {t('project.files.task', { title: task })}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  <time dateTime={file.createdAt}>{t('project.files.uploaded', { date: date.format(new Date(file.createdAt)) })}</time>
+                  <time dateTime={file.createdAt}>
+                    {t('project.files.uploaded', { date: date.format(new Date(file.createdAt)) })}
+                  </time>
                   {file.filesize ? <> · {sizeOf(file.filesize, locale)}</> : null}
                 </p>
-                {/* Pinned to the bottom so the buttons line up across a row. */}
-                <div className="mt-auto flex gap-2 pt-2">
-                  <a className={action} download={file.filename ?? name} href={file.url!}>
-                    <Download aria-hidden className="size-4" />
-                    {t('project.files.download')}
-                  </a>
-                  <Link className={action} href={`/projects/${id}?card=${taskId}`}>
-                    <SquareKanban aria-hidden className="size-4" />
-                    {t('project.files.openCard')}
-                  </Link>
-                </div>
-                {manage && <FileActions className={action} fileId={file.id} name={name} taskId={taskId} />}
+                <FileActions
+                  fileId={file.id}
+                  filename={file.filename ?? name}
+                  manage={manage}
+                  name={name}
+                  projectId={id}
+                  taskId={taskId}
+                  url={file.url!}
+                />
               </div>
             </li>
           )

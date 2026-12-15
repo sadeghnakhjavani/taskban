@@ -46,7 +46,7 @@ export const ProjectSwitcher: React.FC<{
     <DropdownMenu dir={dir} onOpenChange={(open) => !open && setQuery('')}>
       <DropdownMenuTrigger
         aria-label={t('project.switch')}
-        className="group -mx-2 flex max-w-full min-w-0 cursor-pointer items-center gap-3 rounded-2xl px-2 py-1.5 text-start transition-colors hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none data-[state=open]:bg-muted/70"
+        className="group -mx-2 flex max-w-full min-w-0 max-sm:max-w-[calc(100%-2.75rem)] cursor-pointer items-center gap-3 rounded-2xl px-2 py-1.5 text-start transition-colors hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none data-[state=open]:bg-muted/70"
         title={t('project.switch')}
       >
         <ProjectAvatar className="size-10 rounded-2xl text-base" color={current.color} name={current.name} src={current.avatarUrl} />
@@ -61,7 +61,7 @@ export const ProjectSwitcher: React.FC<{
             />
           </span>
           {current.description && (
-            <span className="line-clamp-2 text-sm text-muted-foreground">
+            <span className="line-clamp-2 text-sm max-sm:hidden text-muted-foreground">
               {current.description}
             </span>
           )}

@@ -416,10 +416,7 @@ export const MonthView: React.FC<{
             )}
             {/* Phones, week: seven larger cards (three, three, then one across), each with its items. */}
             {flat && week && (
-              <div
-                className="grid grid-cols-3 gap-2.5 md:hidden"
-                key={dayKey(weekStart(today, locale))}
-              >
+              <div className="grid grid-cols-3 gap-2.5 md:hidden">
                 {Array.from({ length: 7 }, (_, i) => shiftDays(weekStart(today, locale), i)).map(
                   (day, i) => {
                     const key = dayKey(day)

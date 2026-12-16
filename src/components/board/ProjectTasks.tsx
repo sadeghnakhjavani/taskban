@@ -18,6 +18,7 @@ import {
   UserRoundCheck,
   UserRoundX,
   Stamp,
+  Trash2,
   X,
   Users,
 } from 'lucide-react'
@@ -62,6 +63,8 @@ import { type BoardTask, CardFace } from './Board'
 import { useShowCovers } from './boardPrefs'
 import type { BoardLabel, BoardMember } from './CardDialog'
 import { CardLauncher } from './CardLauncher'
+import { EmptyTaskTrashButton, TrashedTaskDialog, TrashLeft, TrashRowActions } from './TaskTrashControls'
+import { TrashNote } from '@/components/shell/PersonalTrashControls'
 import { TaskTick, useTaskTick } from './TaskTick'
 import { dueLabel, startOfDay } from './DuePicker'
 import { type DueRange, DueRangePicker, rangeLabel } from './DueRangePicker'
@@ -101,6 +104,9 @@ export type ProjectTask = {
   startDate: string
   status: TaskStatus
   title: string
+  /** In the trash list: when it went there, and whether the viewer may restore or delete it. */
+  trashedAt?: null | string
+  canManage?: boolean
   updatedAt: string
 }
 
@@ -150,9 +156,10 @@ const ListCard: React.FC<{
   onTick: (completed: boolean) => void // eslint-disable-line no-unused-vars
   project?: ProjectTaskProject
   task: ProjectTask
-}> = ({ across, labels, members, onOpen, onTick, project, task }) => {
+  trash?: boolean
+}> = ({ across, labels, members, onOpen, onTick, project, task, trash }) => {
   const { dir } = useI18n()
-  const canTick = task.completed || task.assignees.length > 0
+  const canTick = !trash && (task.completed || task.assignees.length > 0)
   const { done, toggle } = useTaskTick({
     canTick,
     completed: task.completed,
@@ -172,7 +179,16 @@ const ListCard: React.FC<{
       <CardFace
         canTick={canTick}
         footer={
-          across && project ? (
+          trash ? (
+            // In the trash: how long it stays, then restore / delete for good at the end.
+            <span className="flex items-center gap-2 ps-6">
+              <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground" dir={dir}>
+                {across && project ? `${project.name} · ` : ''}
+                <TrashLeft trashedAt={task.trashedAt} />
+              </span>
+              <TrashRowActions task={task} />
+            </span>
+          ) : across && project ? (
             <span
               className="flex items-center gap-2 ps-6 text-xs font-medium text-muted-foreground"
               title={project.name}
@@ -235,20 +251,32 @@ const FilterSelect: React.FC<{
  * project's Tasks tab (`scope="project"`) and by /tasks for every project (`scope="all"`). Which
  * cards arrive depends on the viewer's role (see `loadTaskRows`).
  */
-export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project' }> = ({
-  labels,
-  meId,
-  members,
-  projects,
-  scope,
-  tasks,
-}) => {
+export const ProjectTasks: React.FC<
+  ProjectTaskData & {
+    scope: 'all' | 'project'
+    /** The cards in the trash: same list, opened to restore or delete them for good. */
+    trash?: boolean
+  }
+> = ({ labels, meId, members, projects, scope, tasks, trash = false }) => {
   const { dir, locale, t } = useI18n()
   const across = scope === 'all'
   const params = useSearchParams()
-  const filters = useMemo(() => parseTaskFilters(params), [params])
-  const setFilters = (next: (current: Filters) => Filters) =>
-    replaceQuery(taskQuery(next(parseTaskFilters(new URLSearchParams(window.location.search)))))
+  // The trash shows open and done cards alike unless a status is picked (the list: open ones).
+  const read = (query: URLSearchParams | ReturnType<typeof useSearchParams>) => {
+    const f = parseTaskFilters(query)
+    return trash && !query.get('status') ? { ...f, status: [] } : f
+  }
+  const filters = useMemo(() => read(params), [params]) // eslint-disable-line react-hooks/exhaustive-deps
+  const setFilters = (next: (current: Filters) => Filters) => {
+    const f = next(read(new URLSearchParams(window.location.search)))
+    const query = new URLSearchParams(taskQuery(f))
+    // "Open" is the list's default and left out of the address; in the trash it must be said.
+    if (trash && f.status.length === 1 && f.status[0] === 'open') query.set('status', 'open')
+    // The Tasks page's trash is `?view=trash`: the filters keep it.
+    const view = new URLSearchParams(window.location.search).get('view')
+    if (view) query.set('view', view)
+    replaceQuery(query.toString())
+  }
   const [ranging, setRanging] = useState(false)
   const [openId, setOpenId] = useState<null | number>(null)
   // Ticks done here show at once (and count for the status filter) until fresh data arrives.
@@ -386,7 +414,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
       {
         cell: ({ row: { original: task } }) => (
           <TaskTick
-            canTick={task.completed || task.assignees.length > 0}
+            canTick={!trash && (task.completed || task.assignees.length > 0)}
             completed={task.completed}
             onChange={(completed) => setTicks((all) => ({ ...all, [task.id]: completed }))}
             taskId={task.id}
@@ -612,23 +640,49 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
         meta: { className: 'hidden 2xl:table-cell' },
         sortDescFirst: true,
       },
+      ...(trash
+        ? ([
+            {
+              accessorFn: (task) => (task.trashedAt ? Date.parse(task.trashedAt) : 0),
+              cell: ({ row: { original: task } }) => <TrashLeft trashedAt={task.trashedAt} />,
+              header: t('tasks.trash.col'),
+              id: 'trashed',
+            },
+            {
+              cell: ({ row: { original: task } }) => <TrashRowActions task={task} />,
+              enableSorting: false,
+              header: () => <span className="sr-only">{t('list.trash')}</span>,
+              id: 'trashActions',
+              meta: { className: 'w-24' },
+            },
+          ] satisfies ColumnDef<ProjectTask>[])
+        : []),
     ]
-  }, [across, locale, lookup, showCovers, t])
+  }, [across, locale, lookup, showCovers, t, trash])
 
   if (!tasks.length)
     return (
-      <section className="tb-rise flex flex-col items-center gap-3 rounded-3xl border border-dashed px-6 py-16 text-center">
+      <div className="tb-rise flex flex-col gap-3">
+      {trash && <TrashNote />}
+      <section className="flex flex-col items-center gap-3 rounded-3xl border border-dashed px-6 py-16 text-center">
         <span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
-          <ListChecks aria-hidden className="size-6" />
+          {trash ? <Trash2 aria-hidden className="size-6" /> : <ListChecks aria-hidden className="size-6" />}
         </span>
         <p className="max-w-md text-sm leading-6 text-muted-foreground">
-          {t(across ? 'tasks.emptyAll' : 'ptasks.empty')}
+          {t(trash ? 'list.trash.empty' : across ? 'tasks.emptyAll' : 'ptasks.empty')}
         </p>
       </section>
+      </div>
     )
+  const openTask = openId === null ? undefined : tasks.find((task) => task.id === openId)
 
   const pills = (
     <>
+      {trash && tasks.some((task) => task.canManage) && (
+        <span className="contents max-sm:hidden">
+          <EmptyTaskTrashButton projectIds={projects.map((p) => p.id)} />
+        </span>
+      )}
       <span className="contents max-sm:hidden">
         <TogglePill on={showCovers} onChange={setShowCovers}>
           <ImageIcon aria-hidden className="size-4" />
@@ -814,7 +868,7 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
 
   return (
     <section
-      aria-label={t(across ? 'nav.tasks' : 'project.tab.tasks')}
+      aria-label={t(trash ? 'list.trash' : across ? 'nav.tasks' : 'project.tab.tasks')}
       className="tb-rise flex flex-col gap-3"
     >
       <FilterBar
@@ -830,10 +884,14 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
       >
         {pills}
       </FilterBar>
+      {trash && <TrashNote />}
 
       <DataTable
         toolbar={
           <>
+            {trash && tasks.some((task) => task.canManage) && (
+              <EmptyTaskTrashButton projectIds={projects.map((p) => p.id)} />
+            )}
             <FilterToggle
               active={filtered}
               className="max-sm:size-9"
@@ -888,9 +946,11 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
             onTick={(completed) => setTicks((all) => ({ ...all, [task.id]: completed }))}
             project={lookup.projects.get(task.project)}
             task={task}
+            trash={trash}
           />
         )}
-        columns={columns}
+        // In the trash, when it went there and its actions take the dates' place.
+        columns={trash ? columns.filter((c) => c.id !== 'updated' && c.id !== 'created') : columns}
         data={shown}
         empty={t('ptasks.noMatch')}
         getRowId={(task) => String(task.id)}
@@ -902,7 +962,18 @@ export const ProjectTasks: React.FC<ProjectTaskData & { scope: 'all' | 'project'
         }}
         sorting={sorting}
       />
-      {openId !== null && <CardLauncher onClose={() => setOpenId(null)} taskId={openId} />}
+      {openId !== null &&
+        (trash ? (
+          openTask && (
+            <TrashedTaskDialog
+              onClose={() => setOpenId(null)}
+              projectName={lookup.projects.get(openTask.project)?.name}
+              task={openTask}
+            />
+          )
+        ) : (
+          <CardLauncher onClose={() => setOpenId(null)} taskId={openId} />
+        ))}
     </section>
   )
 }

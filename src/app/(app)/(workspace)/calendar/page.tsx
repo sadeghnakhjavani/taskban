@@ -30,7 +30,7 @@ const PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6
  * Calendar events join here later.
  */
 export default async function MyCalendarPage() {
-  const { t, user } = await pageContext()
+  const { t, user, workspace } = await pageContext()
   const payload = await getPayload({ config: configPromise })
   await ensureDueSeries(payload)
   const asUser = { depth: 0, overrideAccess: false, pagination: false, user } as const
@@ -154,6 +154,7 @@ export default async function MyCalendarPage() {
         reminderProjects={reminderProjects}
         calendars={calendars}
         initialPrefs={cleanCalendarPrefs(user.calendarPrefs)}
+        workspaceId={workspace.active.id}
         workspaces={meetingWorkspaces}
       />
     </>

@@ -1333,6 +1333,7 @@ export interface Task {
   order: string;
   createdBy?: (number | null) | User;
   archived?: boolean | null;
+  trashedAt?: string | null;
   series?: (number | null) | Series;
   occurrenceAt?: string | null;
   progressDone?: number | null;
@@ -2468,6 +2469,7 @@ export interface TasksSelect<T extends boolean = true> {
   order?: T;
   createdBy?: T;
   archived?: T;
+  trashedAt?: T;
   series?: T;
   occurrenceAt?: T;
   progressDone?: T;

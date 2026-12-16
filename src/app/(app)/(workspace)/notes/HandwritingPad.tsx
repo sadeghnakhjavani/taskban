@@ -8,6 +8,7 @@ import {
   CloudOff,
   Copy,
   Droplet,
+  EllipsisVertical,
   Eraser,
   Grid3x3,
   Hand,
@@ -32,7 +33,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 import {
   type DrawTool,
@@ -770,6 +771,21 @@ export const HandwritingPad: React.FC<{
   const btn = 'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg transition hover:bg-muted disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent'
   const on = 'bg-primary/15 text-primary hover:bg-primary/20'
   const sep = <span className="mx-1 h-6 w-px shrink-0 bg-current opacity-15" />
+  /** A divider that phones drop, to keep the bar on one row. */
+  const sepWide = <span className="mx-1 h-6 w-px shrink-0 bg-current opacity-15 max-sm:hidden" />
+  const zoomControls = (
+    <>
+      <button aria-label={t('draw.zoomOut')} className={btn} disabled={zoom <= MIN_ZOOM} onClick={() => zoomCenter(zoom / 1.25)} title={t('draw.zoomOut')} type="button">
+        <ZoomOut aria-hidden className="size-[18px]" />
+      </button>
+      <button className="h-9 min-w-12 shrink-0 cursor-pointer rounded-lg px-1 text-xs font-medium tabular-nums hover:bg-muted" onClick={() => zoomCenter(1)} title={t('draw.zoomReset')} type="button">
+        {digits(String(Math.round(zoom * 100)))}{dir === 'rtl' ? '٪' : '%'}
+      </button>
+      <button aria-label={t('draw.zoomIn')} className={btn} disabled={zoom >= MAX_ZOOM} onClick={() => zoomCenter(zoom * 1.25)} title={t('draw.zoomIn')} type="button">
+        <ZoomIn aria-hidden className="size-[18px]" />
+      </button>
+    </>
+  )
   const marker = tool === 'marker'
   const inks = tool === 'pen' || tool === 'marker' || tool === 'line'
   const colors = marker ? MARKER_COLORS : PEN_COLORS
@@ -845,7 +861,8 @@ export const HandwritingPad: React.FC<{
     <div aria-label={title || t('draw.title')} aria-modal className="fixed inset-0 z-50 bg-background text-foreground" data-pad data-state="open" dir={dir} role="dialog">
       <div className="relative size-full">
         <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center px-2">
-          <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-xl border bg-popover p-1 text-popover-foreground shadow-md" ref={pill}>
+          {/* One row, as on a mind map or whiteboard: the tools in use; the rest is under "more". */}
+          <div className="pointer-events-auto flex max-w-full flex-nowrap items-center gap-0.5 rounded-xl border bg-popover p-1 text-popover-foreground shadow-md" ref={pill} role="toolbar">
             <button
               aria-label={t('draw.back')}
               className="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg bg-primary text-primary-foreground shadow-xs transition hover:bg-primary/90"
@@ -862,123 +879,162 @@ export const HandwritingPad: React.FC<{
             <span className="sr-only" role="status">
               {onSave ? t(`whiteboard.save.${saveState}`) : ''}
             </span>
-            <input
-              aria-label={t('note.title')}
-              className="h-9 w-40 min-w-0 rounded-lg bg-transparent px-2 text-sm font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground hover:bg-muted focus:bg-muted sm:w-48"
-              dir="auto"
-              maxLength={1000}
-              onBlur={() => !title.trim() && setTitle(fallbackTitle)}
-              onChange={(e) => setTitle(e.target.value)}
-              onFocus={(e) => e.currentTarget.select()}
-              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-              placeholder={t('note.title')}
-              title={title}
-              value={title}
-            />
-            {share}
-            <DropdownMenu dir={dir} modal={false}>
-              <DropdownMenuTrigger aria-label={t('draw.saveAs')} className={btn} disabled={!strokes.length} title={t('draw.saveAs')}>
-                <Save aria-hidden className="size-[18px]" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuLabel>{t('draw.saveAs')}</DropdownMenuLabel>
-                {EXPORT_FORMATS.map((f) => (
-                  <DropdownMenuItem key={f} onSelect={() => void saveAs(f)}>
-                    {t(`draw.saveAs.${f}`)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {sep}
+            {sepWide}
             {/* Undo sits left of redo in both directions, as their arrows point. */}
             <div className="flex gap-0.5" dir="ltr">
-              <button className={btn} disabled={!past.length} onClick={undo} title={t('draw.undo')} type="button">
+              <button aria-label={t('draw.undo')} className={btn} disabled={!past.length} onClick={undo} title={t('draw.undo')} type="button">
                 <Undo2 aria-hidden className="size-[18px]" />
               </button>
-              <button className={btn} disabled={!future.length} onClick={redo} title={t('draw.redo')} type="button">
+              <button aria-label={t('draw.redo')} className={btn} disabled={!future.length} onClick={redo} title={t('draw.redo')} type="button">
                 <Redo2 aria-hidden className="size-[18px]" />
               </button>
             </div>
-            {sep}
+            {sepWide}
             {tools.map((x) => (
-              <button aria-pressed={tool === x.tool} className={cn(btn, tool === x.tool && on)} key={x.tool} onClick={() => setTool(x.tool)} title={x.label} type="button">
+              <button
+                aria-label={x.label}
+                aria-pressed={tool === x.tool}
+                // The straight line is under "more" on phones, where the bar has room for four.
+                className={cn(btn, tool === x.tool && on, x.tool === 'line' && tool !== 'line' && 'max-sm:hidden')}
+                key={x.tool}
+                onClick={() => setTool(x.tool)}
+                title={x.label}
+                type="button"
+              >
                 <x.icon aria-hidden className="size-[18px]" />
               </button>
             ))}
-            {inks && (
-              <>
-                {sep}
-                {colors.map((c) => swatch(c, activeColor === c, () => (marker ? setMarkerColor(c) : setPenColor(c))))}
-                {sep}
-                {sizes.map((s, i) => sizeButton(i, activeSize === s, () => (marker ? setMarkerSize(s) : setPenSize(s))))}
-              </>
-            )}
+            {/* Colour and thickness of the pen, marker or line: one button, like a whiteboard's palette. */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <button aria-label={t('draw.style')} className={btn} disabled={!inks} title={t('draw.style')} type="button">
+                  <span className="grid size-6 place-items-center rounded-full border border-black/10" style={{ background: inks ? (activeColor === INK ? 'currentColor' : activeColor) : undefined }}>
+                    {!inks && <Palette aria-hidden className="size-4" />}
+                  </span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="center" className="flex w-auto flex-col gap-2 p-2" dir={dir}>
+                <div className="flex items-center gap-0.5">{colors.map((c) => swatch(c, activeColor === c, () => (marker ? setMarkerColor(c) : setPenColor(c))))}</div>
+                <div className="flex items-center gap-0.5 border-t pt-2">{sizes.map((sz, i) => sizeButton(i, activeSize === sz, () => (marker ? setMarkerSize(sz) : setPenSize(sz))))}</div>
+              </PopoverContent>
+            </Popover>
             {hasClip && (
-              <button className={btn} onClick={paste} title={t('draw.paste')} type="button">
+              <button aria-label={t('draw.paste')} className={cn(btn, 'max-sm:hidden')} onClick={paste} title={t('draw.paste')} type="button">
                 <ClipboardPaste aria-hidden className="size-[18px]" />
               </button>
             )}
-            {sep}
-            {papers.map((p) => (
-              <button aria-pressed={paper === p.kind} className={cn(btn, paper === p.kind && on)} key={p.kind} onClick={() => setPaper(p.kind)} title={`${t('draw.paper')}: ${p.label}`} type="button">
-                <p.icon aria-hidden className="size-[18px]" />
-              </button>
-            ))}
-            <div className="relative">
-              <button aria-expanded={paletteOpen} className={cn(btn, paletteOpen && on)} onClick={() => setPaletteOpen((v) => !v)} title={t('keep.background')} type="button">
-                <Palette aria-hidden className="size-[18px]" />
-              </button>
-              {paletteOpen && (
-                <div className="absolute end-0 top-full z-20 mt-2 grid w-max grid-cols-6 gap-1 rounded-lg border bg-popover p-2 text-popover-foreground shadow-lg">
-                  {Object.entries(NOTE_PALETTE).map(([key, [light, dark]]) => (
+            {/* Zoom on the bar from `sm` up; phones pinch (and have it under "more"). */}
+            <div className="hidden items-center gap-0.5 sm:flex">
+              {sep}
+              {zoomControls}
+            </div>
+            {share && <div className="hidden sm:contents">{sep}{share}</div>}
+            <Popover onOpenChange={setPaletteOpen} open={paletteOpen}>
+              <PopoverTrigger asChild>
+                <button aria-label={t('whiteboard.more')} className={cn(btn, paletteOpen && on)} title={t('whiteboard.more')} type="button">
+                  <EllipsisVertical aria-hidden className="size-[18px]" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-3 p-3" dir={dir} onOpenAutoFocus={(e) => e.preventDefault()}>
+                <input
+                  aria-label={t('note.title')}
+                  className="h-9 w-full min-w-0 rounded-lg border bg-transparent px-2 text-sm font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground focus:border-primary"
+                  dir="auto"
+                  maxLength={1000}
+                  onBlur={() => !title.trim() && setTitle(fallbackTitle)}
+                  onChange={(e) => setTitle(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                  placeholder={t('note.title')}
+                  value={title}
+                />
+                <div className="flex flex-wrap items-center gap-0.5">
+                  {share && <span className="contents sm:hidden">{share}</span>}
+                  <button aria-label={t('draw.line')} aria-pressed={tool === 'line'} className={cn(btn, tool === 'line' && on, 'sm:hidden')} onClick={() => setTool('line')} title={t('draw.line')} type="button">
+                    <Minus aria-hidden className="size-[18px]" />
+                  </button>
+                  {hasClip && (
+                    <button aria-label={t('draw.paste')} className={cn(btn, 'sm:hidden')} onClick={paste} title={t('draw.paste')} type="button">
+                      <ClipboardPaste aria-hidden className="size-[18px]" />
+                    </button>
+                  )}
+                  {penSeen && (
                     <button
-                      aria-label={t(COLOR_NAMES[key]!)}
-                      className={cn(
-                        'relative grid size-8 cursor-pointer place-items-center rounded-full border-2 transition hover:border-foreground/70',
-                        noteColor === key ? 'border-purple-500' : key === 'default' ? 'border-border' : 'border-transparent',
-                      )}
-                      key={key}
-                      onClick={() => {
-                        setNoteColor(key)
-                        setPaletteOpen(false)
-                      }}
-                      style={key === 'default' ? undefined : ({ '--kl': light, '--kd': dark } as React.CSSProperties)}
-                      title={t(COLOR_NAMES[key]!)}
+                      aria-label={t('draw.fingerDraws')}
+                      aria-pressed={fingerDraws}
+                      className={cn(btn, fingerDraws && on)}
+                      onClick={() => setFingerDraws((v) => !v)}
+                      title={`${t('draw.fingerDraws')} — ${t('draw.fingerHint')}`}
                       type="button"
                     >
-                      <span className={cn('absolute inset-0.5 rounded-full', key !== 'default' && 'keep-swatch')} />
-                      {key === 'default' && <Droplet aria-hidden className="relative size-4 opacity-70" />}
-                      {noteColor === key && <Check aria-hidden className="absolute -end-1 -top-1 size-3.5 rounded-full bg-purple-500 p-0.5 text-white" />}
+                      <Hand aria-hidden className="size-[18px]" />
                     </button>
-                  ))}
+                  )}
+                  <button
+                    aria-label={t('draw.clear')}
+                    className={cn(btn, 'hover:bg-destructive/10 hover:text-destructive')}
+                    disabled={!strokes.length}
+                    onClick={() => (select([]), commit([]))}
+                    title={t('draw.clear')}
+                    type="button"
+                  >
+                    <Trash2 aria-hidden className="size-[18px]" />
+                  </button>
                 </div>
-              )}
-            </div>
-            {penSeen && (
-              <button
-                aria-pressed={fingerDraws}
-                className={cn(btn, fingerDraws && on)}
-                onClick={() => setFingerDraws((v) => !v)}
-                title={`${t('draw.fingerDraws')} — ${t('draw.fingerHint')}`}
-                type="button"
-              >
-                <Hand aria-hidden className="size-[18px]" />
-              </button>
-            )}
-            {sep}
-            <button className={btn} disabled={zoom <= MIN_ZOOM} onClick={() => zoomCenter(zoom / 1.25)} title={t('draw.zoomOut')} type="button">
-              <ZoomOut aria-hidden className="size-[18px]" />
-            </button>
-            <button className="h-9 min-w-12 shrink-0 cursor-pointer rounded-lg px-1 text-xs font-medium tabular-nums hover:bg-muted" onClick={() => zoomCenter(1)} title={t('draw.zoomReset')} type="button">
-              {digits(String(Math.round(zoom * 100)))}{dir === 'rtl' ? '٪' : '%'}
-            </button>
-            <button className={btn} disabled={zoom >= MAX_ZOOM} onClick={() => zoomCenter(zoom * 1.25)} title={t('draw.zoomIn')} type="button">
-              <ZoomIn aria-hidden className="size-[18px]" />
-            </button>
-            {sep}
-            <button className={btn} disabled={!strokes.length} onClick={() => (select([]), commit([]))} title={t('draw.clear')} type="button">
-              <Trash2 aria-hidden className="size-[18px]" />
-            </button>
+                <div className="flex items-center gap-0.5 sm:hidden">{zoomControls}</div>
+                <div className="flex flex-col gap-1.5 border-t pt-3">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <Save aria-hidden className="size-3.5" />
+                    {t('draw.saveAs')}
+                  </span>
+                  <div className="grid grid-cols-2 gap-1">
+                    {EXPORT_FORMATS.map((f) => (
+                      <button
+                        className="h-8 cursor-pointer truncate rounded-lg border px-2 text-xs font-medium transition hover:bg-muted disabled:cursor-default disabled:opacity-40"
+                        disabled={!strokes.length}
+                        key={f}
+                        onClick={() => void saveAs(f)}
+                        type="button"
+                      >
+                        {t(`draw.saveAs.${f}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5 border-t pt-3">
+                  <span className="text-xs font-medium text-muted-foreground">{t('draw.paper')}</span>
+                  <div className="flex items-center gap-0.5">
+                    {papers.map((p) => (
+                      <button aria-label={p.label} aria-pressed={paper === p.kind} className={cn(btn, paper === p.kind && on)} key={p.kind} onClick={() => setPaper(p.kind)} title={`${t('draw.paper')}: ${p.label}`} type="button">
+                        <p.icon aria-hidden className="size-[18px]" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5 border-t pt-3">
+                  <span className="text-xs font-medium text-muted-foreground">{t('keep.background')}</span>
+                  <div className="grid w-max grid-cols-6 gap-1">
+                    {Object.entries(NOTE_PALETTE).map(([key, [light, dark]]) => (
+                      <button
+                        aria-label={t(COLOR_NAMES[key]!)}
+                        className={cn(
+                          'relative grid size-8 cursor-pointer place-items-center rounded-full border-2 transition hover:border-foreground/70',
+                          noteColor === key ? 'border-purple-500' : key === 'default' ? 'border-border' : 'border-transparent',
+                        )}
+                        key={key}
+                        onClick={() => setNoteColor(key)}
+                        style={key === 'default' ? undefined : ({ '--kl': light, '--kd': dark } as React.CSSProperties)}
+                        title={t(COLOR_NAMES[key]!)}
+                        type="button"
+                      >
+                        <span className={cn('absolute inset-0.5 rounded-full', key !== 'default' && 'keep-swatch')} />
+                        {key === 'default' && <Droplet aria-hidden className="relative size-4 opacity-70" />}
+                        {noteColor === key && <Check aria-hidden className="absolute -end-1 -top-1 size-3.5 rounded-full bg-purple-500 p-0.5 text-white" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
 

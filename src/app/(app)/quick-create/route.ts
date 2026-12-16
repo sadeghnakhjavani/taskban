@@ -17,6 +17,8 @@ export type QuickCreateContext = {
   /** Live projects, for a task or a meeting. */
   projects: ReminderProject[]
   whiteboardProjects: { id: number; name: string }[]
+  /** The workspace the user is in: a new meeting goes there, as on the meetings page. */
+  workspaceId: number
   workspaces: MeetingWorkspace[]
 }
 
@@ -50,6 +52,7 @@ export async function GET() {
     noteLabels: labels.docs.map((l) => ({ id: l.id, name: l.name })),
     projects: Object.values(targets.reminderProjects).filter((p) => !p.archived),
     whiteboardProjects: workspace.projects.map((p) => ({ id: p.id, name: p.name })),
+    workspaceId: workspace.active.id,
     workspaces: targets.meetingWorkspaces,
   }
   return Response.json(context, { headers: { 'Cache-Control': 'private, no-store' } })

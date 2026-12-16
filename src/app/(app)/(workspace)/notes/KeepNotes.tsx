@@ -619,6 +619,15 @@ export const KeepNotes: React.FC<{
         actions={
           <div className="flex items-start gap-2">
             <Button
+              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
+              disabled={!canCreate}
+              onClick={startNote}
+              type="button"
+            >
+              <Plus aria-hidden className="size-4" />
+              {t('keep.newNote')}
+            </Button>
+            <Button
               aria-pressed={view.kind === 'trash'}
               className={cn(
                 'h-11 rounded-xl px-3',
@@ -630,15 +639,6 @@ export const KeepNotes: React.FC<{
             >
               <Trash2 aria-hidden className="size-4" />
               {t('keep.nav.trash')}
-            </Button>
-            <Button
-              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
-              disabled={!canCreate}
-              onClick={startNote}
-              type="button"
-            >
-              <Plus aria-hidden className="size-4" />
-              {t('keep.newNote')}
             </Button>
           </div>
         }

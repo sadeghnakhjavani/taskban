@@ -1,4 +1,5 @@
 import {
+  type Access,
   APIError,
   type CollectionAfterDeleteHook,
   type CollectionAfterChangeHook,
@@ -28,6 +29,37 @@ import { logActivityAfterChange, logActivityAfterDelete } from '@/hooks/taskban/
 import { dropUnusedMedia } from '@/hooks/taskban/dropUnusedMedia'
 import { orderBeforeFirst } from '@/lib/order'
 import { occurrenceFields, seriesAfterApproval, seriesAfterDelete } from '@/hooks/taskban/seriesHooks'
+
+/**
+ * Cards in the trash (`trashedAt`) are out of every list, count and form: reads and edits leave
+ * them out unless the call asks for them with `context: { trashedTasks: true }` (the trash list).
+ * They come back or go for good only through the trash actions (`taskTrashActions.ts`).
+ */
+const liveOnly =
+  (access: Access): Access =>
+  async (args) => {
+    const base = await access(args)
+    if (base === false || isPanelUser(args.req.user) || args.req.context?.trashedTasks) return base
+    const live: Where = { trashedAt: { exists: false } }
+    return base === true ? live : { and: [base, live] }
+  }
+
+/** Only the card's creator or a project admin moves it to the trash or back (as for deleting). */
+const guardTrash: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
+  if (operation === 'create') {
+    delete data.trashedAt
+    return data
+  }
+  // No user: the server itself (a script, the purge); a panel admin may too.
+  if (data.trashedAt === undefined || !originalDoc || !req.user || isPanelUser(req.user)) return data
+  // Every update carries the field; only a real change (in or out of the trash) is checked.
+  const at = (value: unknown) => (value ? new Date(value as string).getTime() : null)
+  if (at(data.trashedAt) === at(originalDoc.trashedAt)) return data
+  const mine = sameId(originalDoc.createdBy, userId(req.user))
+  const admin = (await projectRole(req, originalDoc.project)) === 'admin'
+  if (!mine && !admin) throw new APIError('Only the card’s creator or a project admin can trash it.', 403)
+  return data
+}
 
 /** New cards go to the top of their status column unless an order is given. */
 const appendOrder: CollectionBeforeValidateHook = async ({ data, operation, req }) => {
@@ -185,7 +217,7 @@ export const Tasks: CollectionConfig = {
   // One record per occurrence of a series (the engine relies on it when runs overlap).
   indexes: [{ fields: ['series', 'occurrenceAt'], unique: true }],
   access: {
-    read: projectScopedRead(),
+    read: liveOnly(projectScopedRead()),
     // Every project member creates and edits tasks (approvers and file removal are guarded in hooks).
     create: async ({ req, data }) => {
       if (isPanelUser(req.user)) return true
@@ -193,7 +225,7 @@ export const Tasks: CollectionConfig = {
       if (!data) return (await projectIdsWithRole(req)).length > 0
       return canWriteInProject(await projectRole(req, data.project))
     },
-    update: projectScopedRead(),
+    update: liveOnly(projectScopedRead()),
     // The task's creator (while still in the project) or a project admin.
     delete: async ({ req }) => {
       if (isPanelUser(req.user)) return true
@@ -213,6 +245,7 @@ export const Tasks: CollectionConfig = {
       // A card's project changes only through `moveTask` (which checks both projects).
       (args) => (args.context?.moveProject ? args.data : immutable('project')(args)),
       setCreatedBy('createdBy'),
+      guardTrash,
       taskIntegrity,
       taskDependencies,
       guardAttachments,
@@ -377,6 +410,8 @@ export const Tasks: CollectionConfig = {
       admin: { readOnly: true, position: 'sidebar' },
     },
     { name: 'archived', type: 'checkbox', defaultValue: false, index: true },
+    /** In the trash since (deleted for good after `PERSONAL_TRASH_DAYS`); see `guardTrash`. */
+    { name: 'trashedAt', type: 'date', index: true, admin: { position: 'sidebar' } },
     // An occurrence of a repeating task (src/lib/series.ts); approved on its own.
     ...occurrenceFields,
     {

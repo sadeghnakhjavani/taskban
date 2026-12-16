@@ -4,7 +4,7 @@ import { ArrowUpDown, Check, Network, Plus, Trash2, User, Users } from 'lucide-r
 import Link from 'next/link'
 import React, { useMemo } from 'react'
 
-import { EmptyTrashButton } from '@/components/shell/PersonalTrashControls'
+import { EmptyTrashButton, TrashNote } from '@/components/shell/PersonalTrashControls'
 import { EmptyState, PageHeader } from '@/components/shell/Page'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,9 +13,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { FilterBar, filterPill, useFilterFold } from '@/components/ui/filter-bar'
+import { FilterBar, useFilterFold } from '@/components/ui/filter-bar'
 import { localizeDigits } from '@/lib/i18n/digits'
-import { PERSONAL_TRASH_DAYS } from '@/lib/personalTrash'
 import { normalize } from '@/lib/search'
 import { replaceQuery } from '@/lib/taskFilters'
 import type { Colleague } from '@/lib/workspace'
@@ -142,6 +141,14 @@ export const MindmapsTable: React.FC<{
       <PageHeader
         actions={
           <div className="flex items-start gap-2">
+            <Button
+              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
+              onClick={() => document.querySelector<HTMLElement>('[data-shortcut="new"]')?.click()}
+              type="button"
+            >
+              <Plus aria-hidden className="size-4" />
+              {t('mindmaps.new')}
+            </Button>
             <Button asChild className="h-11 rounded-xl px-3" variant="outline">
               <Link
                 aria-pressed={trash}
@@ -156,14 +163,6 @@ export const MindmapsTable: React.FC<{
                   </span>
                 )}
               </Link>
-            </Button>
-            <Button
-              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
-              onClick={() => document.querySelector<HTMLElement>('[data-shortcut="new"]')?.click()}
-              type="button"
-            >
-              <Plus aria-hidden className="size-4" />
-              {t('mindmaps.new')}
             </Button>
           </div>
         }
@@ -184,34 +183,19 @@ export const MindmapsTable: React.FC<{
         >
           {pills}
           {trash && (
-            <>
-              <span
-                className={cn(
-                  filterPill,
-                  'cursor-default border-transparent bg-transparent text-muted-foreground',
-                )}
-              >
-                {t('list.trash.note', { n: digits(PERSONAL_TRASH_DAYS) })}
-              </span>
-              {rows.length > 0 && <EmptyTrashButton kind="mindmaps" />}
-            </>
+rows.length > 0 && <EmptyTrashButton kind="mindmaps" />
           )}
         </FilterBar>
         {/* Phones: no title or count; sort, filters and the trash sit in one row under the search. */}
         <div className="flex items-center justify-end gap-2 sm:hidden">
           <Button
-            className={cn('h-9 rounded-xl px-4 shadow-md shadow-primary/20', !trash && 'me-auto')}
+            className="me-auto h-9 rounded-xl px-4 shadow-md shadow-primary/20"
             onClick={() => document.querySelector<HTMLElement>('[data-shortcut="new"]')?.click()}
             type="button"
           >
             <Plus aria-hidden className="size-4" />
             {t('mindmaps.new')}
           </Button>
-          {trash && (
-            <span className="me-auto ps-1 text-xs text-muted-foreground">
-              {t('list.trash.note', { n: digits(PERSONAL_TRASH_DAYS) })}
-            </span>
-          )}
           {trash && rows.length > 0 && <EmptyTrashButton kind="mindmaps" />}
           {!trash && (
             <DropdownMenu dir={dir}>
@@ -237,6 +221,7 @@ export const MindmapsTable: React.FC<{
           {trashLink}
         </div>
         {!trash && filterFold.below(pills, active, clear)}
+        {trash && <TrashNote />}
         {shown.length === 0 ? (
           <EmptyState
             icon={trash ? Trash2 : Network}

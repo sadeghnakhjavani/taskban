@@ -2,14 +2,13 @@
 
 import { Loader2 } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
-import React, { useState } from 'react'
+import React from 'react'
 
 import { QuickNote } from '@/app/(app)/(workspace)/notes/KeepNotes'
 import { NewMindmap } from '@/app/(app)/(workspace)/mindmaps/MindmapControls'
 import { NewWhiteboard } from '@/app/(app)/(workspace)/whiteboards/WhiteboardControls'
 import type { QuickCreateContext } from '@/app/(app)/quick-create/route'
-import { CardDialog } from '@/components/board/CardDialog'
-import { CalendarCreate } from '@/components/calendar/CalendarCreate'
+import { NewTaskDialog } from '@/components/board/NewTaskDialog'
 import { ReminderDialog } from '@/components/calendar/ReminderDialog'
 import { MeetingDialog } from '@/components/meetings/MeetingDialog'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -30,8 +29,6 @@ export const QuickCreateForm: React.FC<{
   const { dir, t } = useI18n()
   const router = useRouter()
   const pathname = usePathname()
-  const [projectId, setProjectId] = useState<null | number>(null)
-  const [day] = useState(() => new Date())
 
   // These two need nothing from the server.
   if (kind === 'reminder')
@@ -69,46 +66,30 @@ export const QuickCreateForm: React.FC<{
       />
     )
 
-  const project = ctx.projects.find((p) => p.id === projectId)
-  if (!project) {
-    // On a project's page, that project is offered first.
-    const here = Number(/^\/projects\/(\d+)/.exec(pathname)?.[1])
+  if (kind === 'meeting') {
+    // The same form as the meetings page: in the current workspace, and the project is optional.
+    const workspace = ctx.workspaces.find((w) => w.id === ctx.workspaceId)
     return (
-      <CalendarCreate
-        day={day}
-        initialProjectId={ctx.projects.some((p) => p.id === here) ? here : undefined}
-        kind={kind}
+      <MeetingDialog
+        meId={ctx.me.id}
         onClose={onClose}
-        onPick={(_, id) => setProjectId(id)}
-        projects={ctx.projects}
+        people={workspace?.people ?? []}
+        projects={workspace?.projects ?? []}
+        stay
+        workspaceId={ctx.workspaceId}
       />
     )
   }
-  if (kind === 'task')
-    return (
-      <CardDialog
-        canEdit
-        initialDue={dueOn(day, null)}
-        isAdmin={project.isAdmin}
-        labels={project.labels}
-        meId={ctx.me.id}
-        members={project.members}
-        onOpenChange={(open) => !open && onClose()}
-        projectId={project.id}
-        status="todo"
-      />
-    )
-  const workspace = ctx.workspaces.find((w) => w.id === project.workspace)
+
+  // On a project's page, that project is chosen first; the form's project chip changes it.
+  const here = Number(/^\/projects\/(\d+)/.exec(pathname)?.[1])
   return (
-    <MeetingDialog
-      initialStart={today(10)}
+    <NewTaskDialog
+      initialDue={dueOn(new Date(), null)}
+      initialProjectId={here}
       meId={ctx.me.id}
       onClose={onClose}
-      people={workspace?.people ?? []}
-      projects={workspace?.projects ?? []}
-      stay
-      workspaceId={project.workspace}
-      workspaces={ctx.workspaces}
+      projects={ctx.projects}
     />
   )
 }

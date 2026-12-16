@@ -1,5 +1,6 @@
-import type { Payload, Where } from 'payload'
+import { createLocalReq, type Payload, type PayloadRequest, type Where } from 'payload'
 
+import { projectRole } from '@/access/taskban/projectAccess'
 import { relId } from '@/access/taskban/roles'
 import type { BoardMember } from '@/components/board/Board'
 import type { ProjectTaskData } from '@/components/board/ProjectTasks'
@@ -8,6 +9,7 @@ import { asStatus } from '@/components/board/status'
 import { getActiveWorkspace } from '@/lib/workspace'
 import type { User } from '@/payload-types'
 import { ensureDueSeries } from '@/lib/series'
+import { purgeOldTaskTrash, WITH_TRASHED } from '@/lib/taskTrash'
 
 type RichNode = { children?: RichNode[]; text?: string }
 
@@ -30,6 +32,8 @@ export const loadTaskRows = async (
   payload: Payload,
   user: User,
   projectId?: number,
+  /** The cards in the trash instead (expired ones are deleted for good on the way in). */
+  { trash = false }: { trash?: boolean } = {},
 ): Promise<ProjectTaskData> => {
   const asUser = { overrideAccess: false, user } as const
   // Repeating tasks whose next occurrence is due appear before the list is read.
@@ -64,6 +68,11 @@ export const loadTaskRows = async (
     avatarDocs.flatMap((m) => (m.url ? [[String(m.id), m.url] as const] : [])),
   )
   const inScope: Where = { project: { in: projectIds.length ? projectIds : [0] } }
+  if (trash) await purgeOldTaskTrash(payload, projectIds)
+  // In the trash: who may restore or delete each card (its creator or a project admin).
+  const roleReq = trash
+    ? await createLocalReq({ user: { ...user, collection: 'users' } as PayloadRequest['user'] & object }, payload)
+    : null
   const [tasks, labels] = await Promise.all([
     payload.find({
       collection: 'tasks',
@@ -91,9 +100,13 @@ export const loadTaskRows = async (
         startDate: true,
         status: true,
         title: true,
+        trashedAt: true,
         updatedAt: true,
       },
-      where: { and: [inScope, { archived: { not_equals: true } }] },
+      ...(trash ? { context: WITH_TRASHED, sort: '-trashedAt' } : {}),
+      where: trash
+        ? { and: [inScope, { trashedAt: { exists: true } }] }
+        : { and: [inScope, { archived: { not_equals: true } }] },
       ...asUser,
     }),
     payload.find({
@@ -149,6 +162,10 @@ export const loadTaskRows = async (
     name: u.name?.trim() || null,
   }))
 
+  const admin = new Set<number>()
+  if (roleReq)
+    for (const id of projectIds) if ((await projectRole(roleReq, id)) === 'admin') admin.add(id)
+
   return {
     labels: labels.docs.map((l) => ({
       color: l.color,
@@ -190,6 +207,13 @@ export const loadTaskRows = async (
         status: asStatus(task.status),
         title: task.title,
         updatedAt: task.updatedAt,
+        ...(trash
+          ? {
+              canManage:
+                relId(task.createdBy) === user.id || admin.has(Number(relId(task.project))),
+              trashedAt: task.trashedAt ?? null,
+            }
+          : {}),
       }
     }),
   }

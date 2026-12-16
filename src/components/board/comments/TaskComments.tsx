@@ -22,6 +22,14 @@ import {
   listComments,
   updateComment,
 } from '@/app/(app)/commentActions'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -141,6 +149,8 @@ export const TaskComments: React.FC<{
   const [flash, setFlash] = useState<null | number>(null)
   const [showList, setShowList] = useState(false)
   const [editing, setEditing] = useState<null | { body: string; id: number }>(null)
+  const [deleting, setDeleting] = useState<CommentRow | null>(null)
+  const [removing, setRemoving] = useState(false)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   // The latest draft, for uploads that finish after more typing.
@@ -288,7 +298,10 @@ export const TaskComments: React.FC<{
   }
 
   const remove = async (c: CommentRow) => {
+    setRemoving(true)
     const result = await deleteComment(c.id)
+    setRemoving(false)
+    setDeleting(null)
     if (result.error) {
       toast.error(result.error)
       return
@@ -567,7 +580,7 @@ export const TaskComments: React.FC<{
                             {t('comments.copyLink')}
                           </DropdownMenuItem>
                           {(mine || isAdmin) && (
-                            <DropdownMenuItem variant="destructive" onSelect={() => void remove(c)}>
+                            <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(c)}>
                               <Trash2 aria-hidden className="size-4" />
                               {t('comments.delete')}
                             </DropdownMenuItem>
@@ -751,6 +764,24 @@ export const TaskComments: React.FC<{
           <p className="px-2 text-[0.65rem] text-muted-foreground/80">{t('comments.hint')}</p>
         </div>
       )}
+      <Dialog onOpenChange={(open) => !open && !removing && setDeleting(null)} open={!!deleting}>
+        <DialogContent className="rounded-3xl sm:max-w-sm" dir={dir}>
+          <DialogTitle className="text-start">{t('comments.deleteTitle')}</DialogTitle>
+          <DialogDescription className="text-start">{t('comments.deleteConfirm')}</DialogDescription>
+          <DialogFooter className="gap-2 sm:justify-start">
+            <Button
+              disabled={removing}
+              onClick={() => deleting && void remove(deleting)}
+              variant="destructive"
+            >
+              {t('comments.delete')}
+            </Button>
+            <Button disabled={removing} onClick={() => setDeleting(null)} variant="outline">
+              {t('common.cancel')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

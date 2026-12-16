@@ -40,6 +40,7 @@ import {
   projectCards,
 } from '@/app/(app)/cardActions'
 import { Avatar } from '@/components/shell/Avatar'
+import { ProjectLabel } from '@/components/shell/ProjectAvatar'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -87,6 +88,7 @@ import {
   updateTaskSeries,
   type SeriesInfo,
 } from '@/app/(app)/seriesActions'
+import { trashTask } from '@/app/(app)/taskTrashActions'
 import { ScopeChoice } from '@/components/calendar/ReminderDialog'
 import { sameRule, type Recurrence } from '@/lib/recurrence'
 import { LabelIcon, ProjectIcon } from './entityIcons'
@@ -427,6 +429,14 @@ export const CardDialog: React.FC<{
   taskId?: number
   /** Due date a new card starts with (e.g. the day picked on the calendar). */
   initialDue?: string
+  /**
+   * A new card made outside a board: the projects it may go in, as a chip that can be changed.
+   * The parent swaps in the chosen project's people and labels.
+   */
+  projectChoice?: {
+    onChange: (id: number) => void // eslint-disable-line no-unused-vars
+    projects: { avatarUrl?: null | string; color?: null | string; id: number; name: string }[]
+  }
 }> = ({
   canEdit,
   isAdmin,
@@ -438,6 +448,7 @@ export const CardDialog: React.FC<{
   status: initialStatus,
   taskId,
   initialDue,
+  projectChoice,
 }) => {
   const { dir, locale, t } = useI18n()
   const router = useRouter()
@@ -472,6 +483,21 @@ export const CardDialog: React.FC<{
   const [deps, setDeps] = useState<number[]>([])
   const [projectCardList, setProjectCardList] = useState<null | ProjectCard[]>(null)
   const [priority, setPriority] = useState<Priority>('medium')
+  // Another project chosen for a new card: people, labels and dependencies belong to a project.
+  const shownProject = useRef(projectId)
+  useEffect(() => {
+    if (shownProject.current === projectId) return
+    shownProject.current = projectId
+    const ids = new Set(members.map((m) => m.id))
+    setAssignees((list) => {
+      const kept = list.filter((id) => ids.has(id))
+      return kept.length || !ids.has(meId) ? kept : [meId]
+    })
+    setApprovers((list) => list.filter((id) => ids.has(id)))
+    setLabels([])
+    setDeps([])
+    setProjectCardList(null)
+  }, [projectId]) // eslint-disable-line react-hooks/exhaustive-deps
   const [difficulty, setDifficulty] = useState<Difficulty>('')
   // Repeat: the rule as chosen here, the occurrence's series (if any) and, when a change could be
   // for this occurrence only or for the series, the question.
@@ -776,7 +802,9 @@ export const CardDialog: React.FC<{
     setDeleting(true)
     setError(null)
     try {
-      await request(`tasks/${taskId}`, { method: 'DELETE' }, t('card.delete.failed'))
+      // To the trash: its creator or a project admin can bring it back for a while.
+      const result = await trashTask(taskId!)
+      if (result.error) throw new Error(result.error)
       toast.success(t('card.delete.done'))
       removeDraft(draftId)
       close()
@@ -1363,6 +1391,37 @@ export const CardDialog: React.FC<{
                 Labels get their own box below. */}
                 <div className="flex flex-col items-start gap-3.5 max-sm:gap-3">
                   <div className="flex flex-wrap items-end gap-x-4 gap-y-3 max-sm:order-1">
+                    {!editing && projectChoice && (
+                      <Field label={t('ptasks.project')}>
+                        <DropdownMenu dir={dir}>
+                          <DropdownMenuTrigger
+                            aria-label={t('ptasks.project')}
+                            className={cn(chip, 'max-w-56 text-foreground')}
+                            disabled={pending}
+                            title={t('ptasks.project')}
+                          >
+                            {(() => {
+                              const p = projectChoice.projects.find((x) => x.id === projectId)
+                              return p ? <ProjectLabel {...p} /> : null
+                            })()}
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="max-h-80 w-60 overflow-y-auto">
+                            <DropdownMenuLabel>{t('ptasks.project')}</DropdownMenuLabel>
+                            {projectChoice.projects.map((p) => (
+                              <DropdownMenuItem
+                                key={p.id}
+                                onSelect={() => p.id !== projectId && projectChoice.onChange(p.id)}
+                              >
+                                <span className="min-w-0 flex-1">
+                                  <ProjectLabel {...p} />
+                                </span>
+                                {p.id === projectId && <Check aria-hidden className="text-primary" />}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </Field>
+                    )}
                     <Field label={t('card.status')}>
                       <DropdownMenu dir={dir}>
                         <DropdownMenuTrigger
@@ -1597,7 +1656,6 @@ export const CardDialog: React.FC<{
                 {(!readOnly || chosenLabels.length > 0) && (
                   <section aria-label={t('card.new.labels')} className={'flex flex-col gap-1'}>
                     <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-semibold text-muted-foreground">
-                      <LabelIcon aria-hidden className="size-3.5" />
                       {t('card.new.labels')}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">

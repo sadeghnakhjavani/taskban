@@ -446,7 +446,8 @@ const taskTools: ToolDef[] = [
   },
   {
     action: 'delete',
-    description: 'Permanently delete a task and its files (its creator or a project admin). This cannot be undone.',
+    description:
+      'Move a task to the trash (its creator or a project admin). It can be restored in the app for 30 days, then it is deleted for good.',
     destructive: true,
     input: { id },
     kind: 'delete',
@@ -455,8 +456,9 @@ const taskTools: ToolDef[] = [
     run: async (args, ctx) => {
       const current = await readOne(ctx, 'tasks', args.id)
       await ctx.scope.project(relId(current.project))
-      await ctx.payload.delete({ collection: 'tasks', id: args.id, ...asUser(ctx) })
-      return { result: { deleted: true, id: args.id }, target: `tasks:${args.id}` }
+      // The Tasks collection lets only the creator or a project admin set this (`guardTrash`).
+      await ctx.payload.update({ collection: 'tasks', data: { trashedAt: new Date().toISOString() }, id: args.id, ...asUser(ctx) })
+      return { result: { id: args.id, trashed: true }, target: `tasks:${args.id}` }
     },
     title: 'Delete task',
   },

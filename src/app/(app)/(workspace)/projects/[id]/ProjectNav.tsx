@@ -290,6 +290,8 @@ export const ProjectNav: React.FC<{
           { href: `${base}/members`, icon: Users, label: 'project.tab.members' as const },
         ]
       : []),
+    // Cards moved to the trash, for 30 days; their creator or a project admin restores them.
+    { href: `${base}/trash`, icon: Trash2, label: 'project.tab.trash' },
   ]
   const onBoard = pathname === base
 

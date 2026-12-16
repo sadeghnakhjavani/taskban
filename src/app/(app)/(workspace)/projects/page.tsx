@@ -44,8 +44,8 @@ export default async function ProjectsPage() {
   const create = <CreateProject allowed={workspace.canCreateProject} />
   const actions = (
     <div className="flex items-start gap-2">
-      {trash}
       {create}
+      {trash}
     </div>
   )
   return (

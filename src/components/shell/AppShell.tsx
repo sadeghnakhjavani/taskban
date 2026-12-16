@@ -17,7 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
 
 import { touchPresence } from '@/app/(app)/actions'
@@ -367,6 +367,21 @@ export const AppShell: React.FC<{
   const [invite, setInvite] = useState(false)
 
   useEffect(() => setDrawer(false), [pathname])
+
+  // Back and Forward show a page as it was when it was left (the router keeps that copy, and so
+  // does the browser's back-forward cache), so a list would miss what was made since: a new
+  // whiteboard or meeting. Fetch the page fresh once it is shown again.
+  const router = useRouter()
+  useEffect(() => {
+    const refresh = () => window.setTimeout(() => router.refresh(), 0)
+    const onShow = (e: PageTransitionEvent) => e.persisted && refresh()
+    window.addEventListener('popstate', refresh)
+    window.addEventListener('pageshow', onShow)
+    return () => {
+      window.removeEventListener('popstate', refresh)
+      window.removeEventListener('pageshow', onShow)
+    }
+  }, [router])
 
   // "Online" for teammates: a heartbeat while this tab is visible.
   useEffect(() => {

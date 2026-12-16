@@ -43,7 +43,7 @@ export const recomputeProjectProgress = async (req: PayloadRequest, projectId: u
         SELECT COALESCE(SUM("progress_done"), 0)::int AS done,
                COALESCE(SUM("progress_total"), 0)::int AS total
           FROM "tasks"
-         WHERE "project_id" = ${Number(pid)} AND "archived" IS NOT TRUE
+         WHERE "project_id" = ${Number(pid)} AND "archived" IS NOT TRUE AND "trashed_at" IS NULL
       ) AS s
      WHERE p."id" = ${Number(pid)}
   `)

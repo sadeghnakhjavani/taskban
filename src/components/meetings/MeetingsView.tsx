@@ -14,9 +14,9 @@ import type { PlannedRow } from '@/lib/series'
 import {
   EmptyTrashButton,
   TrashButton,
+  TrashNote,
   TrashRowActions,
 } from '@/components/shell/PersonalTrashControls'
-import { PERSONAL_TRASH_DAYS } from '@/lib/personalTrash'
 import { ShareMeeting } from './ShareMeeting'
 import { InfoBadge, ProjectFoot } from '@/components/shell/CardBadges'
 import { PageHeader } from '@/components/shell/Page'
@@ -506,19 +506,9 @@ export const MeetingsView: React.FC<{
   const pills = (
     <>
       {trash ? (
-        <>
-          <span
-            className={cn(
-              filterPill,
-              'cursor-default border-transparent bg-transparent text-muted-foreground',
-            )}
-          >
-            {t('list.trash.note', { n: digits(PERSONAL_TRASH_DAYS) })}
-          </span>
-          {meetings.length > 0 && (
-            <EmptyTrashButton kind="meetings" workspaceId={props.workspaceId} />
-          )}
-        </>
+        meetings.length > 0 && (
+          <EmptyTrashButton kind="meetings" workspaceId={props.workspaceId} />
+        )
       ) : (
         viewSwitch
       )}
@@ -556,6 +546,15 @@ export const MeetingsView: React.FC<{
         actions={
           <div className="flex items-start gap-2">
             <Button
+              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
+              data-shortcut="new"
+              onClick={() => setCreating({})}
+              type="button"
+            >
+              <Plus aria-hidden className="size-4" />
+              {t('meetings.new')}
+            </Button>
+            <Button
               asChild
               className={cn(
                 'h-11 rounded-xl px-3',
@@ -576,15 +575,6 @@ export const MeetingsView: React.FC<{
                   </span>
                 )}
               </Link>
-            </Button>
-            <Button
-              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
-              data-shortcut="new"
-              onClick={() => setCreating({})}
-              type="button"
-            >
-              <Plus aria-hidden className="size-4" />
-              {t('meetings.new')}
             </Button>
           </div>
         }
@@ -628,6 +618,7 @@ export const MeetingsView: React.FC<{
             >
               {pills}
             </FilterBar>
+            {trash && <TrashNote />}
             <DataTable
               toolbar={
                 <>

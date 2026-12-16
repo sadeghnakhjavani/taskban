@@ -1,6 +1,6 @@
 'use client'
 
-import { Loader2, RotateCcw, Trash2, XCircle } from 'lucide-react'
+import { Info, Loader2, RotateCcw, Trash2, XCircle } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useTransition } from 'react'
 import { toast } from 'sonner'
@@ -10,7 +10,7 @@ import {
   emptyPersonalTrash,
   setPersonalTrashed,
 } from '@/app/(app)/personalTrashActions'
-import type { PersonalKind } from '@/lib/personalTrash'
+import { PERSONAL_TRASH_DAYS, type PersonalKind } from '@/lib/personalTrash'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
@@ -142,5 +142,16 @@ export const EmptyTrashButton: React.FC<{ kind: PersonalKind; workspaceId?: numb
       {pending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Trash2 aria-hidden className="size-4" />}
       {t('list.trash.emptyAll')}
     </button>
+  )
+}
+
+/** Over a trash list: how long things stay there. */
+export const TrashNote: React.FC = () => {
+  const { digits, t } = useI18n()
+  return (
+    <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+      <Info aria-hidden className="size-3.5 shrink-0" />
+      {t('list.trash.note', { n: digits(String(PERSONAL_TRASH_DAYS)) })}
+    </p>
   )
 }

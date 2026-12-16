@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleCheck } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleCheck, Eye, EyeOff } from 'lucide-react'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import {
@@ -13,14 +13,6 @@ import {
   ymd,
 } from '@/components/board/DuePicker'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { dayKey, monthGrid, shiftDays } from '@/lib/calendar'
 import { localizeDigits } from '@/lib/i18n/digits'
 import type { Locale } from '@/lib/i18n/messages'
@@ -48,113 +40,99 @@ const editable = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
   (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))
 
+const SEG_BASE =
+  'grid h-full min-w-9 cursor-pointer place-items-center px-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-sm:flex-1 max-sm:px-0'
+const SEG_ON = 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary'
+
 /**
- * The range picker of Google Calendar: a menu of Day … Schedule with their keys, and a switch for
- * completed tasks. Hidden buttons keep `V` cycling through the ranges.
+ * The range switch: D W M Y (and A, the schedule) and the tasks list, one segment each, with their
+ * keys as in Google Calendar; beside it a second switch for completed tasks. Hidden buttons keep
+ * `V` cycling through the ranges.
  */
-export const RangeMenu: React.FC<{
-  onChange: (range: CalRange) => void
+export const RangeSwitch: React.FC<{
+  mode: CalMode
+  onMode: (mode: CalMode) => void
+  onRange: (range: CalRange) => void
   onShowDone: (on: boolean) => void
+  range: CalRange
   showDone: boolean
-  value: CalRange
-}> = ({ onChange, onShowDone, showDone, value }) => {
+}> = ({ mode, onMode, onRange, onShowDone, range, showDone }) => {
   const { t } = useI18n()
+  const pick = React.useCallback(
+    (next: CalRange) => {
+      onMode('calendar')
+      onRange(next)
+    },
+    [onMode, onRange],
+  )
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || editable(e.target)) return
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
-      const range = RANGES.find((r) => RANGE_KEY[r].code === e.code)
-      if (!range) return
+      const found = RANGES.find((r) => RANGE_KEY[r].code === e.code)
+      if (!found) return
       e.preventDefault()
-      onChange(range)
+      pick(found)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onChange])
+  }, [pick])
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <div
+        className="flex h-9 overflow-hidden rounded-full border bg-card max-sm:min-w-0 max-sm:flex-1"
+        dir="ltr"
+        role="group"
+      >
+        {RANGES.map((r) => (
           <button
-            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full border bg-card ps-4 pe-3 text-sm font-medium transition-colors hover:bg-muted data-[state=open]:bg-muted max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none max-sm:justify-between max-sm:ps-3 max-sm:pe-2"
+            aria-label={t(`calendar.range.${r}`)}
+            aria-pressed={mode === 'calendar' && r === range}
+            className={cn(SEG_BASE, 'border-e', mode === 'calendar' && r === range && SEG_ON)}
+            data-shortcut="view"
+            key={r}
+            onClick={() => pick(r)}
+            title={`${t(`calendar.range.${r}`)} (${RANGE_KEY[r].label})`}
             type="button"
           >
-            {t(`calendar.range.${value}`)}
-            <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
+            {RANGE_KEY[r].label}
           </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60">
-          {RANGES.map((range) => (
-            <DropdownMenuItem
-              className={cn('min-h-10', range === value && 'bg-primary/10 text-primary')}
-              key={range}
-              onSelect={() => onChange(range)}
-            >
-              {t(`calendar.range.${range}`)}
-              <kbd className="ms-auto font-sans text-xs text-muted-foreground">
-                {RANGE_KEY[range].label}
-              </kbd>
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuCheckboxItem
-            checked={showDone}
-            className="min-h-10"
-            onCheckedChange={(on) => onShowDone(Boolean(on))}
-            onSelect={(e) => e.preventDefault()}
-          >
-            {t('calendar.showDone')}
-          </DropdownMenuCheckboxItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {RANGES.map((range) => (
+        ))}
         <button
-          aria-hidden
-          aria-pressed={range === value}
-          className="sr-only"
-          data-shortcut="view"
-          key={range}
-          onClick={() => onChange(range)}
-          tabIndex={-1}
+          aria-label={t('calendar.mode.tasks')}
+          aria-pressed={mode === 'tasks'}
+          className={cn(SEG_BASE, mode === 'tasks' && SEG_ON)}
+          onClick={() => onMode('tasks')}
+          title={t('calendar.mode.tasks')}
           type="button"
-        />
-      ))}
+        >
+          <CircleCheck aria-hidden className="size-[1.125rem]" />
+        </button>
+      </div>
+      <div
+        className="flex h-9 overflow-hidden rounded-full border bg-card max-sm:flex-none"
+        dir="ltr"
+        role="group"
+      >
+        {([false, true] as const).map((on, i) => {
+          const Icon = on ? Eye : EyeOff
+          const label = t(on ? 'calendar.showDone' : 'calendar.hideDone')
+          return (
+            <button
+              aria-label={label}
+              aria-pressed={showDone === on}
+              className={cn(SEG_BASE, 'w-11 px-0', i > 0 && 'border-s', showDone === on && SEG_ON)}
+              key={String(on)}
+              onClick={() => onShowDone(on)}
+              title={label}
+              type="button"
+            >
+              <Icon aria-hidden className="size-[1.125rem]" />
+            </button>
+          )
+        })}
+      </div>
     </>
-  )
-}
-
-/** Calendar or tasks: Google Calendar's two-icon switch. */
-export const ModeToggle: React.FC<{ onChange: (mode: CalMode) => void; value: CalMode }> = ({
-  onChange,
-  value,
-}) => {
-  const { t } = useI18n()
-  return (
-    <div
-      className="flex h-9 overflow-hidden rounded-full border bg-card max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
-      role="group"
-    >
-      {(['calendar', 'tasks'] as const).map((mode, i) => {
-        const Icon = mode === 'calendar' ? CalendarDays : CircleCheck
-        return (
-          <button
-            aria-label={t(`calendar.mode.${mode}`)}
-            aria-pressed={value === mode}
-            className={cn(
-              'grid w-12 cursor-pointer place-items-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-sm:w-auto max-sm:flex-1',
-              i > 0 && 'border-s',
-              value === mode && 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary',
-            )}
-            key={mode}
-            onClick={() => onChange(mode)}
-            title={t(`calendar.mode.${mode}`)}
-            type="button"
-          >
-            <Icon aria-hidden className="size-[1.125rem]" />
-          </button>
-        )
-      })}
-    </div>
   )
 }
 

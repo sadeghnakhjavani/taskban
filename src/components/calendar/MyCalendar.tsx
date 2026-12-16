@@ -17,7 +17,8 @@ import { toast } from 'sonner'
 import { saveCalendarPrefs } from '@/app/(app)/personalTrashActions'
 import { prepareOccurrence } from '@/app/(app)/seriesActions'
 import { useBoolPref } from '@/components/board/boardPrefs'
-import { type BoardLabel, CardDialog } from '@/components/board/CardDialog'
+import type { BoardLabel } from '@/components/board/CardDialog'
+import { NewTaskDialog } from '@/components/board/NewTaskDialog'
 import { CardLauncher } from '@/components/board/CardLauncher'
 import { startOfDay, ymd } from '@/components/board/DuePicker'
 import { MeetingDialog, type MeetingWorkspace } from '@/components/meetings/MeetingDialog'
@@ -32,8 +33,7 @@ import { cn } from '@/utilities/cn'
 import {
   type CalMode,
   type CalRange,
-  ModeToggle,
-  RangeMenu,
+  RangeSwitch,
   RangeView,
 } from './CalendarRange'
 import { type CalItem, type CalKind, KIND_STYLE, type MonthCtx, MonthView } from './CalendarViews'
@@ -91,7 +91,9 @@ export const MyCalendar: React.FC<{
   initialPrefs: CalendarPrefs
   /** The user's workspaces, for a meeting's dialog. */
   workspaces: (MeetingWorkspace & { owner: boolean })[]
-}> = ({ calendars, initialPrefs, items, meId, reminderProjects, workspaces }) => {
+  /** The active workspace: a new meeting goes there, as on the meetings page. */
+  workspaceId: number
+}> = ({ calendars, initialPrefs, items, meId, reminderProjects, workspaceId, workspaces }) => {
   const { locale, t } = useI18n()
   const router = useRouter()
   const [now, setNow] = useState<Date | null>(null)
@@ -118,8 +120,7 @@ export const MyCalendar: React.FC<{
   // Phones: the calendars panel is folded away until the toolbar button opens it.
   const [mobilePanel, setMobilePanel] = useState(false)
   const [creating, setCreating] = useState<Date | null>(null)
-  // `?new=task|meeting|reminder` (the quick-create button): ask for the project, then open the form.
-  const [quickKind, setQuickKind] = useState<CreateKind | undefined>()
+  // `?new=task|meeting|reminder`: straight to that form.
   const searchParams = useSearchParams()
   const wanted = searchParams.get('new')
   useEffect(() => {
@@ -127,14 +128,9 @@ export const MyCalendar: React.FC<{
     // Drop `?new=` first and at once (not through the router, whose replace lands later and
     // would overwrite the history entry of the dialog opened below).
     window.history.replaceState(window.history.state, '', '/calendar')
-    setQuickKind(wanted)
-    // A reminder needs no project: straight to its form.
-    if (wanted === 'reminder') setAdding({ day: new Date(), projectId: 0, what: 'reminder' })
-    else setCreating(new Date())
+    setAdding({ day: new Date(), what: wanted })
   }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [adding, setAdding] = useState<null | { day: Date; projectId: number; what: CreateKind }>(
-    null,
-  )
+  const [adding, setAdding] = useState<null | { day: Date; what: CreateKind }>(null)
   const google = useGoogleCalendar(t('mycal.google.untitled'))
   // Google calendars start as shown or hidden like in Google; a press here overrides that.
   const [googleOn, setGoogleOn] = useState<Record<string, boolean>>(initialPrefs.googleOn)
@@ -217,16 +213,17 @@ export const MyCalendar: React.FC<{
   const meetingWorkspace = workspaces.find((w) => w.id === meeting?.workspace)
   const targets = Object.values(reminderProjects).filter((p) => !p.archived)
 
-  const addingProject = adding ? reminderProjects[adding.projectId] : undefined
-  const addingWorkspace = workspaces.find((w) => w.id === addingProject?.workspace)
+  const addingWorkspace = workspaces.find((w) => w.id === workspaceId)
 
   const controls = (
-    <>
-      {mode === 'calendar' && (
-        <RangeMenu onChange={setRange} onShowDone={setShowDone} showDone={showDone} value={range} />
-      )}
-      <ModeToggle onChange={setMode} value={mode} />
-    </>
+    <RangeSwitch
+      mode={mode}
+      onMode={setMode}
+      onRange={setRange}
+      onShowDone={setShowDone}
+      range={range}
+      showDone={showDone}
+    />
   )
   // The kinds, where the project calendar has its filters.
   const kindChips = (
@@ -462,31 +459,21 @@ export const MyCalendar: React.FC<{
 
       {creating && (
         <CalendarCreate
+          canTask={targets.length > 0}
           day={creating}
-          kind={quickKind}
-          onClose={() => {
+          onClose={() => setCreating(null)}
+          onPick={(what) => {
+            setAdding({ day: creating, what })
             setCreating(null)
-            setQuickKind(undefined)
           }}
-          onPick={(what, projectId) => {
-            setAdding({ day: creating, projectId, what })
-            setCreating(null)
-            setQuickKind(undefined)
-          }}
-          projects={targets}
         />
       )}
-      {adding && addingProject && adding.what === 'task' && (
-        <CardDialog
-          canEdit
+      {adding?.what === 'task' && (
+        <NewTaskDialog
           initialDue={dueOn(adding.day, null)}
-          isAdmin={addingProject.isAdmin}
-          labels={addingProject.labels}
           meId={meId}
-          members={addingProject.members}
-          onOpenChange={(open) => !open && setAdding(null)}
-          projectId={adding.projectId}
-          status="todo"
+          onClose={() => setAdding(null)}
+          projects={targets}
         />
       )}
       {adding?.what === 'reminder' && (
@@ -498,15 +485,14 @@ export const MyCalendar: React.FC<{
           onClose={() => setAdding(null)}
         />
       )}
-      {adding && addingProject && adding.what === 'meeting' && (
+      {adding?.what === 'meeting' && (
         <MeetingDialog
           initialStart={new Date(new Date(adding.day).setHours(10, 0, 0, 0)).toISOString()}
           meId={meId}
           onClose={() => setAdding(null)}
           people={addingWorkspace?.people ?? []}
           projects={addingWorkspace?.projects ?? []}
-          workspaceId={addingProject.workspace}
-          workspaces={workspaces}
+          workspaceId={workspaceId}
         />
       )}
       {openTask !== null && <CardLauncher onClose={() => setOpenTask(null)} taskId={openTask} />}

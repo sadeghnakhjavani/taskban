@@ -136,7 +136,12 @@ export async function deleteComment(commentId: number): Promise<{ error?: string
 /** Changes a comment's text: only its author (the collection's access rule decides). */
 export async function updateComment(
   commentId: number,
-  input: { body: string; mentions: number[] },
+  input: {
+    attachmentNames?: Record<string, string>
+    attachments?: number[]
+    body: string
+    mentions: number[]
+  },
 ): Promise<{ comment?: CommentRow; error?: string }> {
   const user = await getCurrentUser()
   const { t } = await getI18n()
@@ -146,7 +151,16 @@ export async function updateComment(
     const doc = await payload.update({
       collection: 'comments',
       id: commentId,
-      data: { body: input.body, mentions: input.mentions.filter(Number.isInteger) },
+      data: {
+        body: input.body,
+        mentions: input.mentions.filter(Number.isInteger),
+        ...(input.attachments
+          ? {
+              attachmentNames: input.attachmentNames ?? {},
+              attachments: input.attachments.filter(Number.isInteger),
+            }
+          : {}),
+      },
       depth: 0,
       overrideAccess: false,
       user,

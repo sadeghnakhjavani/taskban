@@ -148,7 +148,15 @@ export const TaskComments: React.FC<{
   )
   const [flash, setFlash] = useState<null | number>(null)
   const [showList, setShowList] = useState(false)
-  const [editing, setEditing] = useState<null | { body: string; id: number }>(null)
+  const [editing, setEditing] = useState<null | { body: string; files: Attachment[]; id: number; mentions: number[] }>(null)
+  const editFileInput = useRef<HTMLInputElement>(null)
+  const [editUploading, setEditUploading] = useState(0)
+  const [editMention, setEditMention] = useState<null | {
+    index: number
+    query: string
+    start: number
+  }>(null)
+  const editArea = useRef<HTMLTextAreaElement>(null)
   const [deleting, setDeleting] = useState<CommentRow | null>(null)
   const [removing, setRemoving] = useState(false)
   const textarea = useRef<HTMLTextAreaElement>(null)
@@ -199,19 +207,49 @@ export const TaskComments: React.FC<{
   const nameOf = (id: null | number) => person(id)?.display ?? t('comments.formerMember')
   const replyTo = draft.parentId !== null ? byId.get(draft.parentId) : undefined
 
-  const candidates = useMemo(() => {
-    if (!mention) return []
-    const q = mention.query.toLocaleLowerCase()
+  const candidatesFor = (m: null | { query: string }) => {
+    if (!m) return []
+    const q = m.query.toLocaleLowerCase()
     return members
-      .filter((m) => m.id !== meId)
+      .filter((x) => x.id !== meId)
       .filter(
-        (m) =>
+        (x) =>
           !q ||
-          m.display.toLocaleLowerCase().includes(q) ||
-          (m.name ?? '').toLocaleLowerCase().includes(q),
+          x.display.toLocaleLowerCase().includes(q) ||
+          (x.name ?? '').toLocaleLowerCase().includes(q),
       )
       .slice(0, 8)
-  }, [mention, members, meId])
+  }
+  const candidates = useMemo(
+    () => candidatesFor(mention),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mention, members, meId],
+  )
+  const editCandidates = candidatesFor(editMention)
+
+  const syncEditMention = (text: string, caret: number) => {
+    const found = mentionQuery(text, caret)
+    setEditMention(found ? { index: 0, ...found } : null)
+  }
+
+  const pickEditMention = (m: BoardMember) => {
+    if (!editing || !editMention) return
+    const el = editArea.current
+    const caret = el?.selectionStart ?? editing.body.length
+    const insert = `@${m.display} `
+    const body = editing.body.slice(0, editMention.start) + insert + editing.body.slice(caret)
+    setEditing({
+      ...editing,
+      body,
+      mentions: editing.mentions.includes(m.id) ? editing.mentions : [...editing.mentions, m.id],
+    })
+    const at = editMention.start + insert.length
+    setEditMention(null)
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(at, at)
+    })
+  }
 
   const syncMention = (text: string, caret: number) => {
     const found = mentionQuery(text, caret)
@@ -264,6 +302,36 @@ export const TaskComments: React.FC<{
     }
   }
 
+  const editInsert = (text: string) => {
+    const el = editArea.current
+    setEditing((e) => {
+      if (!e) return e
+      const start = el?.selectionStart ?? e.body.length
+      const end = el?.selectionEnd ?? start
+      requestAnimationFrame(() => {
+        el?.focus()
+        el?.setSelectionRange(start + text.length, start + text.length)
+      })
+      return { ...e, body: e.body.slice(0, start) + text + e.body.slice(end) }
+    })
+  }
+
+  const editUpload = async (picked: File[]) => {
+    for (const file of picked) {
+      setEditUploading((n) => n + 1)
+      try {
+        const { attachment } = await uploadMedia(file, t('card.attach.pasted'), (name) =>
+          t('card.attach.failed', { name }),
+        )
+        setEditing((e) => (e ? { ...e, files: [...e.files, attachment] } : e))
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : t('common.error'))
+      } finally {
+        setEditUploading((n) => n - 1)
+      }
+    }
+  }
+
   const send = async () => {
     const body = draft.body.trim()
     if (sending || uploading || (!body && !draft.files.length)) return
@@ -311,22 +379,28 @@ export const TaskComments: React.FC<{
   }
 
   const saveEdit = async () => {
-    if (!editing) return
+    if (!editing || editUploading) return
     const body = editing.body.trim()
     const original = (comments ?? []).find((x) => x.id === editing.id)
     if (!original) return setEditing(null)
-    if (!body && !original.files.length) return
-    const mentions = original.mentions.filter((id) => {
+    if (!body && !editing.files.length) return
+    const mentions = [...new Set([...original.mentions, ...editing.mentions])].filter((id) => {
       const m = person(id)
       return m && body.includes(`@${m.display}`)
     })
-    const result = await updateComment(editing.id, { body, mentions })
+    const result = await updateComment(editing.id, {
+      attachmentNames: Object.fromEntries(editing.files.map((f) => [String(f.id), f.name])),
+      attachments: editing.files.map((f) => f.id),
+      body,
+      mentions,
+    })
     if (result.error || !result.comment) {
       toast.error(result.error ?? t('comments.failed'))
       return
     }
     setComments((all) => (all ?? []).map((x) => (x.id === editing.id ? result.comment! : x)))
     setEditing(null)
+    setEditMention(null)
   }
 
   const jumpTo = (id: number) => {
@@ -489,17 +563,76 @@ export const TaskComments: React.FC<{
                           {...{ [COMPOSER_ATTR]: '' }}
                           data-busy=""
                         >
+                          <div className="relative">
+                          {editMention && editCandidates.length > 0 && (
+                            <ul
+                              className="absolute inset-x-0 top-full z-30 mt-1 flex max-h-56 flex-col overflow-y-auto rounded-2xl border bg-popover p-1 shadow-xl"
+                              dir={dir}
+                              role="listbox"
+                            >
+                              {editCandidates.map((m, i) => (
+                                <li key={m.id}>
+                                  <button
+                                    aria-selected={i === editMention.index}
+                                    className={cn(
+                                      'flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-start text-sm',
+                                      i === editMention.index ? 'bg-primary/10' : 'hover:bg-muted',
+                                    )}
+                                    onMouseDown={(e) => {
+                                      e.preventDefault()
+                                      pickEditMention(m)
+                                    }}
+                                    onMouseEnter={() => setEditMention({ ...editMention, index: i })}
+                                    role="option"
+                                    type="button"
+                                  >
+                                    <Avatar className="size-7" id={m.id} name={m.name} src={m.avatarUrl} />
+                                    <span className="truncate font-medium" dir="auto">
+                                      {m.display}
+                                    </span>
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                           <textarea
+                            ref={editArea}
                             autoFocus
                             className="field-sizing-content max-h-48 min-h-9 w-full resize-none rounded-lg border bg-background px-2 py-1.5 text-start text-sm leading-6 outline-none focus:border-primary"
                             dir={textDir(editing.body) ?? dir}
                             maxLength={5000}
-                            onChange={(e) => setEditing({ ...editing, body: e.target.value })}
+                            onBlur={() => setEditMention(null)}
+                            onChange={(e) => {
+                              setEditing({ ...editing, body: e.target.value })
+                              syncEditMention(e.target.value, e.target.selectionStart)
+                            }}
+                            onClick={(e) =>
+                              syncEditMention(e.currentTarget.value, e.currentTarget.selectionStart)
+                            }
                             onKeyDown={(e) => {
                               if (e.nativeEvent.isComposing || e.keyCode === 229) return
+                              if (editMention && editCandidates.length) {
+                                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                                  e.preventDefault()
+                                  const step = e.key === 'ArrowDown' ? 1 : -1
+                                  setEditMention({
+                                    ...editMention,
+                                    index:
+                                      (editMention.index + step + editCandidates.length) %
+                                      editCandidates.length,
+                                  })
+                                  return
+                                }
+                                if (e.key === 'Enter' || e.key === 'Tab') {
+                                  e.preventDefault()
+                                  pickEditMention(editCandidates[editMention.index] ?? editCandidates[0]!)
+                                  return
+                                }
+                              }
                               if (e.key === 'Escape') {
                                 e.stopPropagation()
-                                setEditing(null)
+                                if (editMention) setEditMention(null)
+                                else setEditing(null)
                               }
                               else if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault()
@@ -508,7 +641,37 @@ export const TaskComments: React.FC<{
                             }}
                             value={editing.body}
                           />
-                          <span className="flex gap-1.5">
+                          </div>
+                          {(editing.files.length > 0 || editUploading > 0) && (
+                            <div className="flex flex-col gap-1.5">
+                              <FileTiles
+                                files={editing.files}
+                                onRemove={(id) =>
+                                  setEditing((e) =>
+                                    e ? { ...e, files: e.files.filter((f) => f.id !== id) } : e,
+                                  )
+                                }
+                                small
+                              />
+                              {editUploading > 0 && (
+                                <span className="flex items-center gap-1.5 text-[0.7rem] text-muted-foreground">
+                                  <Loader2 aria-hidden className="size-3.5 animate-spin" />
+                                  {t('card.attach.uploading')}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <input
+                            ref={editFileInput}
+                            className="hidden"
+                            multiple
+                            onChange={(e) => {
+                              void editUpload([...(e.target.files ?? [])])
+                              e.target.value = ''
+                            }}
+                            type="file"
+                          />
+                          <span className="flex items-center gap-1.5">
                             <button
                               className="cursor-pointer rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground"
                               onClick={() => void saveEdit()}
@@ -523,6 +686,18 @@ export const TaskComments: React.FC<{
                             >
                               {t('comments.cancelEdit')}
                             </button>
+                            <span className="ms-auto flex items-center gap-0.5">
+                              <EmojiButton onPick={editInsert} />
+                              <button
+                                aria-label={t('comments.attach')}
+                                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
+                                onClick={() => editFileInput.current?.click()}
+                                title={t('comments.attach')}
+                                type="button"
+                              >
+                                <Paperclip aria-hidden className="size-5" />
+                              </button>
+                            </span>
                           </span>
                         </div>
                       ) : (
@@ -570,7 +745,7 @@ export const TaskComments: React.FC<{
                           onCloseAutoFocus={(e) => e.preventDefault()}
                         >
                           {mine && editing?.id !== c.id && (
-                            <DropdownMenuItem onSelect={() => setEditing({ body: c.body, id: c.id })}>
+                            <DropdownMenuItem onSelect={() => setEditing({ body: c.body, files: c.files, id: c.id, mentions: [] })}>
                               <Pencil aria-hidden className="size-4" />
                               {t('comments.edit')}
                             </DropdownMenuItem>

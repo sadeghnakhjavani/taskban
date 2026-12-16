@@ -606,6 +606,7 @@ export const MeetingsView: React.FC<{
               {...filterFold.bar}
               active={active}
               count={t('meetings.count', { n: digits(shown.length) })}
+              hideCountOnPhone
               onClear={() => {
                 const next = new URLSearchParams(window.location.search)
                 for (const key of ['q', 'project', 'mine']) next.delete(key)

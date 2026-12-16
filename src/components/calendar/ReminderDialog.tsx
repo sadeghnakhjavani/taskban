@@ -54,13 +54,7 @@ export const ReminderDialog: React.FC<{
   onClose: () => void
   /** The reminder being opened; absent for a new one. */
   reminder?: ReminderItem
-}> = ({
-  canDelete,
-  canEdit,
-  initialStart,
-  onClose,
-  reminder,
-}) => {
+}> = ({ canDelete, canEdit, initialStart, onClose, reminder }) => {
   const { dir, locale, t } = useI18n()
   const router = useRouter()
   const [title, setTitle] = useState(reminder?.title ?? '')
@@ -118,10 +112,7 @@ export const ReminderDialog: React.FC<{
         saved,
       )
     if (!repeating)
-      return void send(
-        [[`/${reminder.id}`, 'PATCH', { ...data, recurrence: rule, start }]],
-        saved,
-      )
+      return void send([[`/${reminder.id}`, 'PATCH', { ...data, recurrence: rule, start }]], saved)
     if (only === 'this')
       // This occurrence leaves the series and becomes a reminder of its own.
       return void send(
@@ -186,7 +177,11 @@ export const ReminderDialog: React.FC<{
   return (
     <Dialog onOpenChange={(open) => !open && !pending && onClose()} open>
       <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
-        <form className="flex max-h-[92dvh] flex-col max-sm:max-h-[calc(92dvh-1.25rem-var(--kb,0px))]" noValidate onSubmit={submit}>
+        <form
+          className="flex max-h-[92dvh] flex-col max-sm:max-h-[calc(92dvh-1.25rem-var(--kb,0px))]"
+          noValidate
+          onSubmit={submit}
+        >
           <DialogTitle className="sr-only">
             {t(reminder ? 'calendar.reminder.title' : 'calendar.reminder.new')}
           </DialogTitle>
@@ -268,7 +263,11 @@ export const ReminderDialog: React.FC<{
                   disabled={pending}
                   // A second press confirms; a repeating one asks which occurrences.
                   onClick={() =>
-                    repeating ? setScope('delete') : confirming ? remove('all') : setConfirming(true)
+                    repeating
+                      ? setScope('delete')
+                      : confirming
+                        ? remove('all')
+                        : setConfirming(true)
                   }
                   type="button"
                   variant="ghost"

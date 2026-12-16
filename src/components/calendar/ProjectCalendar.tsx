@@ -321,9 +321,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
     canEdit && (
       <div className="grid grid-cols-1 gap-2">
         {(
-          [
-            ['task', SquareCheckBig, 'calendar.task.new', 'bg-primary/10 text-primary'],
-          ] as const
+          [['task', SquareCheckBig, 'calendar.task.new', 'bg-primary/10 text-primary']] as const
         ).map(([what, Icon, label, tone]) => (
           <button
             className="tb-lift flex cursor-pointer flex-col items-center gap-2 rounded-2xl border bg-card p-4 text-sm font-semibold hover:border-primary/40"
@@ -500,38 +498,38 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   const filtered = Boolean(assignee.length || label.length || stage.length)
   const pills = (
     <>
-          <MultiFilter
-            allIcon={<Users aria-hidden className="size-4 text-muted-foreground" />}
-            allLabel={t('ptasks.assignee.all')}
-            label={t('ptasks.assignee')}
-            onChange={setAssignee}
-            options={members.map((m) => ({ label: m.display, value: String(m.id) }))}
-            value={assignee}
-          />
-          <MultiFilter
-            allIcon={<Tag aria-hidden className="size-4 text-muted-foreground" />}
-            allLabel={t('ptasks.label.all')}
-            label={t('ptasks.label')}
-            onChange={setLabel}
-            options={labels.map((l) => ({
-              icon: <Tag aria-hidden className="size-4" style={{ color: l.color }} />,
-              label: l.name,
-              value: String(l.id),
-            }))}
-            value={label}
-          />
-          <MultiFilter
-            allIcon={<CircleDot aria-hidden className="size-4 text-muted-foreground" />}
-            allLabel={t('ptasks.stage.all')}
-            label={t('ptasks.stage')}
-            onChange={setStage}
-            options={STATUSES.map((s) => ({
-              icon: <CircleDot aria-hidden className="size-4" style={{ color: STATUS_COLOR[s] }} />,
-              label: t(STATUS_LABEL[s]),
-              value: s,
-            }))}
-            value={stage}
-          />
+      <MultiFilter
+        allIcon={<Users aria-hidden className="size-4 text-muted-foreground" />}
+        allLabel={t('ptasks.assignee.all')}
+        label={t('ptasks.assignee')}
+        onChange={setAssignee}
+        options={members.map((m) => ({ label: m.display, value: String(m.id) }))}
+        value={assignee}
+      />
+      <MultiFilter
+        allIcon={<Tag aria-hidden className="size-4 text-muted-foreground" />}
+        allLabel={t('ptasks.label.all')}
+        label={t('ptasks.label')}
+        onChange={setLabel}
+        options={labels.map((l) => ({
+          icon: <Tag aria-hidden className="size-4" style={{ color: l.color }} />,
+          label: l.name,
+          value: String(l.id),
+        }))}
+        value={label}
+      />
+      <MultiFilter
+        allIcon={<CircleDot aria-hidden className="size-4 text-muted-foreground" />}
+        allLabel={t('ptasks.stage.all')}
+        label={t('ptasks.stage')}
+        onChange={setStage}
+        options={STATUSES.map((s) => ({
+          icon: <CircleDot aria-hidden className="size-4" style={{ color: STATUS_COLOR[s] }} />,
+          label: t(STATUS_LABEL[s]),
+          value: s,
+        }))}
+        value={stage}
+      />
     </>
   )
   return (

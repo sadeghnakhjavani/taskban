@@ -10,7 +10,7 @@ import { loadCreateContext } from '@/lib/createContext'
 import { WITH_TRASHED } from '@/lib/taskTrash'
 
 import { pageContext } from '../session'
-import { TasksActions } from './TasksActions'
+import { TasksActions, TasksPhoneNew, TasksPhoneTrash } from './TasksActions'
 
 export const metadata: Metadata = { title: 'Tasks' }
 
@@ -20,7 +20,11 @@ export const metadata: Metadata = { title: 'Tasks' }
  * project admin, and otherwise only the cards assigned to them. `?view=trash`: the cards in the
  * trash instead, to restore or delete for good.
  */
-export default async function TasksPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function TasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>
+}) {
   const { t, user, workspace } = await pageContext()
   const trash = (await searchParams).view === 'trash'
   const payload = await getPayload({ config: configPromise })
@@ -49,13 +53,25 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader
         actions={
-          <TasksActions meId={user.id} projects={here.length ? here : live} trash={trash} trashCount={trashCount} />
+          <TasksActions
+            meId={user.id}
+            projects={here.length ? here : live}
+            trash={trash}
+            trashCount={trashCount}
+          />
         }
-        compactOnPhone
+        className="max-sm:hidden"
         subtitle={t(trash ? 'list.trash' : 'tasks.subtitle')}
         title={t('nav.tasks')}
       />
-      <ProjectTasks key={trash ? 'trash' : 'live'} scope="all" trash={trash} {...rows} />
+      <ProjectTasks
+        key={trash ? 'trash' : 'live'}
+        phoneNew={<TasksPhoneNew meId={user.id} projects={here.length ? here : live} />}
+        phoneTrash={<TasksPhoneTrash trash={trash} trashCount={trashCount} />}
+        scope="all"
+        trash={trash}
+        {...rows}
+      />
     </>
   )
 }

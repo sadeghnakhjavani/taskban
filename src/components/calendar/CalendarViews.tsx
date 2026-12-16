@@ -16,20 +16,22 @@ import React, { useMemo, useState } from 'react'
 import {
   EN_DAYS,
   FA_DAYS,
+  FA_MONTHS,
   formatLongDay,
   formatTime,
   startOfDay,
   ymd,
+  weekStart,
 } from '@/components/board/DuePicker'
 import { GoogleIcon } from '@/components/shell/GoogleIcon'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { dayKey, eventDays, monthGrid } from '@/lib/calendar'
+import { dayKey, eventDays, monthGrid, shiftDays } from '@/lib/calendar'
 import { localizeDigits } from '@/lib/i18n/digits'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { DateJump, dateOf } from './DateJump'
+import { DateJump, dateOf, titleOf } from './DateJump'
 
 export type CalKind = 'google' | 'meeting' | 'reminder' | 'task'
 
@@ -44,6 +46,8 @@ export type CalItem = {
   key: string
   kind: CalKind
   onOpen?: () => void
+  /** Set when the hour grids may drag it to another time or day (and, but a task, resize it). */
+  onMove?: (to: { end: null | string; start: string }) => void
   /** An occurrence of a repeating task or meeting not created yet: drawn faintly. */
   planned?: boolean
   start: string
@@ -210,6 +214,9 @@ export type MonthCtx = {
 /** Rows a day cell shows before "+n". */
 const CELL_ROWS = 3
 
+/** Coloured bullets on a week card before "+n". */
+const DOTS = 5
+
 /**
  * A month of days with what happens on each. A day press calls `onDay` (desktop), and on phones
  * picks the day, listed under the grid. `toolbar` sits beside the month switcher.
@@ -220,10 +227,13 @@ export const MonthView: React.FC<{
   onDay?: (day: Date) => void
   /** Right after "today" (e.g. a view switch). */
   controls?: React.ReactNode
+  hideToday?: boolean
   /** Before the month switcher (e.g. a sidebar toggle). */
   lead?: React.ReactNode
   /** Google-like look: plain event lines, a secondary date, no tinted weekends. */
   flat?: boolean
+  /** Only the picked day's week (one row), turned a week at a time. */
+  week?: boolean
   /** A column beside the grid, its top level with the grid's; a function gets the month state. */
   side?: React.ReactNode | ((ctx: MonthCtx) => React.ReactNode)
   /** At the far end of the header row (e.g. filters). */
@@ -231,7 +241,20 @@ export const MonthView: React.FC<{
   /** The month shown, when its owner keeps it (shared with other views). */
   month?: { d: number; m: number; y: number }
   onMonth?: (month: { d: number; m: number; y: number }) => void
-}> = ({ controls, flat, items, lead, month: heldMonth, now, onDay, onMonth, side, toolbar }) => {
+}> = ({
+  controls,
+  flat,
+  hideToday,
+  items,
+  lead,
+  month: heldMonth,
+  now,
+  onDay,
+  onMonth,
+  side,
+  toolbar,
+  week,
+}) => {
   const { dir, locale, t } = useI18n()
   const today = startOfDay(now)
   const [ownMonth, setOwnMonth] = useState(() => ymd(now, locale))
@@ -249,10 +272,16 @@ export const MonthView: React.FC<{
   const weekend = (day: Date) =>
     locale === 'fa' ? day.getDay() === 5 : day.getDay() === 0 || day.getDay() === 6
   const step = (delta: number) =>
-    setMonth((v) => {
-      const m = v.m + delta
-      return m < 1 ? { ...v, m: 12, y: v.y - 1 } : m > 12 ? { ...v, m: 1, y: v.y + 1 } : { ...v, m }
-    })
+    week
+      ? setSelected(shiftDays(selected, delta * 7))
+      : setMonth((v) => {
+          const m = v.m + delta
+          return m < 1
+            ? { ...v, m: 12, y: v.y - 1 }
+            : m > 12
+              ? { ...v, m: 1, y: v.y + 1 }
+              : { ...v, m }
+        })
   const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft
   const Next = dir === 'rtl' ? ChevronLeft : ChevronRight
   const iconButton =
@@ -261,6 +290,18 @@ export const MonthView: React.FC<{
   const sideNode =
     typeof side === 'function' ? side({ month, selected, setMonth, setSelected, today }) : side
   const other = locale === 'fa' ? 'en' : 'fa'
+  // The pinned header's height, for the side panel to sit under it.
+  const root = React.useRef<HTMLDivElement>(null)
+  const bar = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const el = bar.current
+    if (!el || !flat) return
+    const measure = () => root.current?.style.setProperty('--cal-top', `${el.offsetHeight}px`)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [flat])
   // Phones: a sideways swipe on the grid turns the month (mirrored in RTL).
   const touch = React.useRef<null | { x: number; y: number }>(null)
   const onTouchStart = (e: React.TouchEvent) => {
@@ -271,7 +312,7 @@ export const MonthView: React.FC<{
     const from = touch.current
     const p = e.changedTouches[0]
     touch.current = null
-    if (!from || !p) return
+    if (!from || !p || week) return
     const dx = p.clientX - from.x
     const dy = p.clientY - from.y
     if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return
@@ -279,41 +320,67 @@ export const MonthView: React.FC<{
   }
 
   return (
-    <div className={cn('flex flex-col gap-3 max-sm:gap-6', flat && 'flex-1')}>
-      <div className="flex flex-wrap items-center gap-2 max-sm:gap-y-6">
+    <div className={cn('flex flex-col gap-3', flat ? 'flex-1' : 'max-sm:gap-6')} ref={root}>
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-2',
+          flat
+            ? 'sticky top-0 z-30 bg-background pb-3 max-lg:-mx-4 max-lg:px-4 max-sm:gap-y-3 sm:max-lg:-mx-6 sm:max-lg:px-6 -mt-6 pt-6'
+            : 'max-sm:gap-y-6',
+        )}
+        ref={bar}
+      >
         {lead}
         <div className="flex items-center gap-2 max-sm:order-first max-sm:w-full">
-          <button
-            aria-label={t('calendar.prev')}
-            className={iconButton}
-            data-shortcut="prev"
-            onClick={() => step(-1)}
-            type="button"
-          >
-            <Prev aria-hidden className="size-4" />
-          </button>
+          {!week && (
+            <button
+              aria-label={t('calendar.prev')}
+              className={iconButton}
+              data-shortcut="prev"
+              onClick={() => step(-1)}
+              type="button"
+            >
+              <Prev aria-hidden className="size-4" />
+            </button>
+          )}
           <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-44">
-            <DateJump className="w-full" day={selected} now={now} onPick={setSelected} />
+            {week ? (
+              <span className="flex h-9 items-center justify-center px-2 font-bold whitespace-nowrap">
+                {titleOf(today, locale, 'week')}
+              </span>
+            ) : (
+              <DateJump
+                className="w-full"
+                day={selected}
+                format={week ? 'week' : 'month'}
+                now={now}
+                onPick={setSelected}
+              />
+            )}
           </h2>
-          <button
-            aria-label={t('calendar.next')}
-            className={iconButton}
-            data-shortcut="next"
-            onClick={() => step(1)}
-            type="button"
-          >
-            <Next aria-hidden className="size-4" />
-          </button>
+          {!week && (
+            <button
+              aria-label={t('calendar.next')}
+              className={iconButton}
+              data-shortcut="next"
+              onClick={() => step(1)}
+              type="button"
+            >
+              <Next aria-hidden className="size-4" />
+            </button>
+          )}
         </div>
-        <Button
-          data-shortcut="today"
-          className="h-9 rounded-xl max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
-          onClick={() => setSelected(today)}
-          type="button"
-          variant="outline"
-        >
-          {t('gantt.today')}
-        </Button>
+        {!hideToday && (
+          <Button
+            data-shortcut="today"
+            className="h-9 rounded-xl max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
+            onClick={() => setSelected(today)}
+            type="button"
+            variant="outline"
+          >
+            {t('gantt.today')}
+          </Button>
+        )}
         {controls}
         <span className="grow max-sm:hidden" />
         {toolbar}
@@ -331,10 +398,93 @@ export const MonthView: React.FC<{
           <div
             className={cn(
               'overflow-hidden rounded-2xl border bg-card',
+              flat && 'max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 sm:max-lg:-mx-6',
+              flat && 'max-md:border-0',
+              flat && week && 'max-md:bg-transparent max-md:px-4',
               flat && 'md:flex md:min-h-[28rem] md:flex-1 md:flex-col',
             )}
           >
-            <div className="grid grid-cols-7 border-b text-center text-xs font-bold text-muted-foreground">
+            {/* Phones: the month's name over its days, as in the year view. */}
+            {flat && !week && (
+              <h3 className="px-4 pt-4 pb-1 text-sm font-bold md:hidden">
+                {locale === 'fa'
+                  ? FA_MONTHS[month.m - 1]
+                  : new Intl.DateTimeFormat('en-US', { month: 'long' }).format(
+                      new Date(2000, month.m - 1, 1),
+                    )}
+              </h3>
+            )}
+            {/* Phones, week: seven larger cards (three, three, then one across), each with its items. */}
+            {flat && week && (
+              <div
+                className="grid grid-cols-3 gap-2.5 md:hidden"
+                key={dayKey(weekStart(today, locale))}
+              >
+                {Array.from({ length: 7 }, (_, i) => shiftDays(weekStart(today, locale), i)).map(
+                  (day, i) => {
+                    const key = dayKey(day)
+                    const entries = days.get(key) ?? []
+                    const isToday = key === dayKey(today)
+                    const isSelected = key === dayKey(selected)
+                    return (
+                      <section
+                        className={cn(
+                          'flex min-h-24 min-w-0 flex-col gap-2 rounded-2xl border bg-card p-2.5',
+
+                          isSelected && 'border-primary/50',
+                        )}
+                        key={key}
+                        onClick={() => setSelected(day)}
+                      >
+                        <div className="flex flex-col items-start gap-1">
+                          <span
+                            className={cn(
+                              'grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold',
+                              isToday && 'bg-primary text-primary-foreground',
+                              !isToday && isSelected && 'bg-primary/15 text-primary',
+                            )}
+                          >
+                            {digits(ymd(day, locale).d)}
+                          </span>
+                          <span className="max-w-full truncate px-0.5 text-xs font-semibold text-muted-foreground">
+                            {new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en-US', {
+                              weekday: 'long',
+                            }).format(day)}
+                          </span>
+                        </div>
+                        {entries.length > 0 && (
+                          <div className="flex min-w-0 flex-wrap items-center gap-1">
+                            {entries.slice(0, DOTS).map((item) => (
+                              <span
+                                aria-hidden
+                                className={cn(
+                                  'size-2.5 rounded-full',
+                                  !item.color && KIND_STYLE[item.kind].dot,
+                                )}
+                                key={item.key}
+                                style={item.color ? { backgroundColor: item.color } : undefined}
+                              />
+                            ))}
+                            {entries.length > DOTS && (
+                              <span className="text-xs leading-none font-bold text-muted-foreground">
+                                +{digits(entries.length - DOTS)}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    )
+                  },
+                )}
+              </div>
+            )}
+            <div
+              className={cn(
+                week && 'max-md:hidden',
+                'grid grid-cols-7 border-b text-center text-xs font-bold text-muted-foreground',
+                flat && 'max-md:border-b-0',
+              )}
+            >
               {(locale === 'fa' ? FA_DAYS : EN_DAYS).map((name) => (
                 <span className="py-2" key={name}>
                   {name}
@@ -345,26 +495,33 @@ export const MonthView: React.FC<{
             <div
               className={cn(
                 'tb-cells -me-px -mb-px grid grid-cols-7',
+                week && 'max-md:hidden',
                 flat && 'md:flex-1 md:auto-rows-fr',
               )}
-              key={`${month.y}-${month.m}`}
+              key={week ? dayKey(weekStart(today, locale)) : `${month.y}-${month.m}`}
               onTouchEnd={onTouchEnd}
               onTouchStart={onTouchStart}
             >
-              {monthGrid(month.y, month.m, locale).map((day) => {
+              {(week
+                ? Array.from({ length: 7 }, (_, i) => shiftDays(weekStart(today, locale), i))
+                : monthGrid(month.y, month.m, locale)
+              ).map((day) => {
                 const key = dayKey(day)
                 const entries = days.get(key) ?? []
                 const { d, m } = ymd(day, locale)
                 const isToday = key === dayKey(today)
                 const isSelected = key === dayKey(selected)
-                const outside = m !== month.m
+                const outside = !week && m !== month.m
                 return (
                   <div
                     className={cn(
                       'relative flex min-h-14 min-w-0 flex-col gap-1 border-e border-b p-1 transition-colors md:min-h-28',
+                      week && 'min-h-24 md:min-h-64',
                       flat && 'border-border/60',
                       !flat && weekend(day) && 'bg-destructive/5',
                       outside && 'bg-muted/40 text-muted-foreground',
+                      // Phones: days of the neighbouring months stay blank, as in the year view.
+                      outside && flat && 'max-md:bg-transparent max-md:*:invisible',
                       flat && 'max-md:min-h-12 max-md:gap-0.5 max-md:border-transparent',
                       onDay && 'md:hover:bg-primary/5',
                     )}
@@ -389,6 +546,12 @@ export const MonthView: React.FC<{
                         className={cn(
                           'grid size-7 place-items-center rounded-full text-xs font-bold transition-colors max-md:size-8 max-md:text-sm',
                           (!flat || !isToday) && weekend(day) && 'text-destructive-foreground',
+                          // Phones, as in the year view: days with something are bold and blue.
+                          flat && !isToday && 'max-md:text-foreground',
+                          flat &&
+                            !isToday &&
+                            entries.length > 0 &&
+                            'max-md:font-bold max-md:text-primary',
                           outside && 'opacity-45',
                           // Today is filled, the picked day is a soft circle.
                           isSelected && !isToday && 'bg-primary/15 text-primary',
@@ -443,23 +606,15 @@ export const MonthView: React.FC<{
                     {entries.length > 0 && (
                       <span
                         aria-hidden
-                        className="pointer-events-none flex h-2 items-center justify-center gap-0.5 md:hidden"
+                        className="pointer-events-none flex h-1.5 items-center justify-center md:hidden"
                       >
-                        {entries.slice(0, 3).map((item) => (
+                        {!isToday && (
                           <span
                             className={cn(
-                              'size-1.5 rounded-full',
-                              !item.color && KIND_STYLE[item.kind].dot,
+                              'size-1 rounded-full bg-primary',
                               outside && 'opacity-50',
                             )}
-                            key={item.key}
-                            style={item.color ? { backgroundColor: item.color } : undefined}
                           />
-                        ))}
-                        {entries.length > 3 && (
-                          <span className="text-[0.5625rem] leading-none font-bold text-muted-foreground">
-                            +
-                          </span>
                         )}
                       </span>
                     )}

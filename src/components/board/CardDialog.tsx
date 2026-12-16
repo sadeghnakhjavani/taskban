@@ -1062,8 +1062,9 @@ export const CardDialog: React.FC<{
   // The status badges and the card tools: in the header on desktop, in the sticky top bar on mobile.
   const pills = (
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {/* On phones the status is already a field below, so the top bar leaves it out. */}
       <span
-        className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold text-white"
+        className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold text-white max-sm:hidden"
         style={{ background: STATUS_COLOR[status] }}
       >
         <CircleDot aria-hidden className="size-3.5 shrink-0" />
@@ -1248,53 +1249,66 @@ export const CardDialog: React.FC<{
           noValidate
           onSubmit={submit}
         >
-          {/* Mobile: a bottom sheet whose top bar stays put; the rest scrolls under it. */}
-          <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-background/95 px-2 py-1.5 backdrop-blur sm:hidden">
+          {/* Mobile: a bottom sheet. A new card has just the small close mark of the other "new …"
+          sheets; an existing one keeps a top bar (card tools) with the close mark. */}
+          {!editing && (
             <button
               aria-label={t('common.cancel')}
-              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted"
+              className="absolute end-4 top-4 z-20 cursor-pointer rounded-xs text-muted-foreground opacity-70 sm:hidden"
               onClick={requestClose}
               type="button"
             >
-              <X aria-hidden className="size-5" />
+              <X aria-hidden className="size-4" />
             </button>
-            <span className="min-w-0 flex-1">{pills}</span>
-            {tools}
-            {editing && !readOnly && (
-              <DropdownMenu dir={dir}>
-                <DropdownMenuTrigger
-                  aria-label={t('card.moreActions')}
-                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted"
-                  disabled={loading}
-                >
-                  <Ellipsis aria-hidden className="size-5" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuItem
-                    disabled={pending || archiving}
-                    onSelect={() => void toggleArchived()}
+          )}
+          {editing && (
+            <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-background/95 px-2 py-1.5 backdrop-blur sm:hidden">
+              <button
+                aria-label={t('common.cancel')}
+                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted"
+                onClick={requestClose}
+                type="button"
+              >
+                <X aria-hidden className="size-5" />
+              </button>
+              <span className="min-w-0 flex-1">{pills}</span>
+              {tools}
+              {editing && !readOnly && (
+                <DropdownMenu dir={dir}>
+                  <DropdownMenuTrigger
+                    aria-label={t('card.moreActions')}
+                    className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted"
+                    disabled={loading}
                   >
-                    {archived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
-                    {t(archived ? 'card.unarchive' : 'card.archive')}
-                  </DropdownMenuItem>
-                  {canMoveOut && (
-                    <DropdownMenuItem disabled={pending} onSelect={() => setMoving(true)}>
-                      <ArrowLeftRight aria-hidden />
-                      {t('card.move')}
+                    <Ellipsis aria-hidden className="size-5" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuItem
+                      disabled={pending || archiving}
+                      onSelect={() => void toggleArchived()}
+                    >
+                      {archived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
+                      {t(archived ? 'card.unarchive' : 'card.archive')}
                     </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    disabled={!canDelete || pending}
-                    onSelect={() => setConfirmDelete(true)}
-                  >
-                    <Trash2 aria-hidden />
-                    {t('card.delete')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </div>
+                    {canMoveOut && (
+                      <DropdownMenuItem disabled={pending} onSelect={() => setMoving(true)}>
+                        <ArrowLeftRight aria-hidden />
+                        {t('card.move')}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      disabled={!canDelete || pending}
+                      onSelect={() => setConfirmDelete(true)}
+                    >
+                      <Trash2 aria-hidden />
+                      {t('card.delete')}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+          )}
           {/* Fields on one side, the conversation on the other (stacked on narrow screens). */}
           <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row max-sm:flex-auto max-sm:shrink-0 max-sm:overflow-visible">
             <div className="flex min-w-0 flex-1 flex-col [scrollbar-width:thin] lg:min-h-0 lg:overflow-y-auto">
@@ -1317,7 +1331,7 @@ export const CardDialog: React.FC<{
                   )}
                 </div>
               )}
-              <header className="flex flex-col gap-3 px-6 pt-5 pb-4 max-sm:gap-2.5 max-sm:px-4 max-sm:pt-3 max-sm:pb-3">
+              <header className="flex flex-col gap-3 px-6 pt-5 pb-4 max-sm:gap-2.5 max-sm:px-4 max-sm:pb-3 max-sm:pt-2">
                 <div className="flex items-center justify-between gap-2 max-sm:hidden">
                   {pills}
                   {tools}
@@ -1405,7 +1419,10 @@ export const CardDialog: React.FC<{
                               return p ? <ProjectLabel {...p} /> : null
                             })()}
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="start" className="max-h-80 w-60 overflow-y-auto">
+                          <DropdownMenuContent
+                            align="start"
+                            className="max-h-80 w-60 overflow-y-auto"
+                          >
                             <DropdownMenuLabel>{t('ptasks.project')}</DropdownMenuLabel>
                             {projectChoice.projects.map((p) => (
                               <DropdownMenuItem
@@ -1415,7 +1432,9 @@ export const CardDialog: React.FC<{
                                 <span className="min-w-0 flex-1">
                                   <ProjectLabel {...p} />
                                 </span>
-                                {p.id === projectId && <Check aria-hidden className="text-primary" />}
+                                {p.id === projectId && (
+                                  <Check aria-hidden className="text-primary" />
+                                )}
                               </DropdownMenuItem>
                             ))}
                           </DropdownMenuContent>

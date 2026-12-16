@@ -534,9 +534,9 @@ export const MeetingDetail: React.FC<{
       </header>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        {/* Before the meeting the agenda leads; once it starts, the minutes do. */}
+        {/* Always: agenda first, then the tasks, minutes last. */}
         <div className="tb-stagger flex min-w-0 flex-col gap-4">
-          {phase === 'upcoming' ? [agenda, actions, minutes] : [minutes, actions, agenda]}
+          {[agenda, actions, minutes]}
         </div>
 
         <aside className="tb-stagger flex flex-col gap-4 lg:sticky lg:top-4">

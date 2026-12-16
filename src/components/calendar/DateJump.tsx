@@ -9,9 +9,10 @@ import {
   FA_MONTHS,
   monthDays,
   startOfDay,
+  weekStart,
   ymd,
 } from '@/components/board/DuePicker'
-import { dayKey, monthGrid } from '@/lib/calendar'
+import { dayKey, monthGrid, shiftDays } from '@/lib/calendar'
 import { localizeDigits } from '@/lib/i18n/digits'
 import type { Locale } from '@/lib/i18n/messages'
 import { useI18n } from '@/providers/I18n'
@@ -41,6 +42,45 @@ const dayTitle = (day: Date, locale: Locale) => {
   return `${weekday} ${localizeDigits(String(d), locale)} ${FA_MONTHS[m - 1]} ${localizeDigits(String(y), locale)}`
 }
 
+export type JumpFormat = 'day' | 'full' | 'month' | 'week'
+
+/** The title for each view: the month and year, the week's span and year, or the weekday, month and day. */
+export const titleOf = (day: Date, locale: Locale, format: JumpFormat) => {
+  if (format === 'full') return dayTitle(day, locale)
+  const n = (v: number) => localizeDigits(String(v), locale)
+  const name = (m: number) =>
+    locale === 'fa'
+      ? FA_MONTHS[m - 1]!
+      : new Intl.DateTimeFormat('en-US', { month: 'short' }).format(new Date(2000, m - 1, 1))
+  const { d, m, y } = ymd(day, locale)
+  if (format === 'month') return `${name(m)} ${n(y)}`
+  if (format === 'day') {
+    const weekday = new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en-US', {
+      weekday: locale === 'fa' ? 'long' : 'short',
+    }).format(day)
+    return locale === 'fa' ? `${weekday} ${n(d)} ${name(m)}` : `${weekday}, ${name(m)} ${d}`
+  }
+  const from = ymd(weekStart(day, locale), locale)
+  const to = ymd(shiftDays(weekStart(day, locale), 6), locale)
+  if (locale === 'fa') {
+    const start =
+      from.y !== to.y
+        ? `${n(from.d)} ${name(from.m)} ${n(from.y)}`
+        : from.m !== to.m
+          ? `${n(from.d)} ${name(from.m)}`
+          : n(from.d)
+    return `${start} تا ${n(to.d)} ${name(to.m)} ${n(to.y)}`
+  }
+  const start =
+    from.y !== to.y
+      ? `${name(from.m)} ${from.d}, ${from.y}`
+      : from.m !== to.m
+        ? `${name(from.m)} ${from.d}`
+        : `${name(from.m)} ${from.d}`
+  const end = from.m === to.m && from.y === to.y ? `${to.d}` : `${name(to.m)} ${to.d}`
+  return `${start} – ${end}, ${to.y}`
+}
+
 /** Years on one page of the year list. */
 const YEARS = 12
 
@@ -48,9 +88,11 @@ const YEARS = 12
 export const DateJump: React.FC<{
   className?: string
   day: Date
+  /** What the title says; the picker is the same. */
+  format?: JumpFormat
   now: Date
   onPick: (day: Date) => void
-}> = ({ className, day, now, onPick }) => {
+}> = ({ className, day, format = 'full', now, onPick }) => {
   const { dir, locale, t } = useI18n()
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<'day' | 'month' | 'year'>('day')
@@ -110,15 +152,19 @@ export const DateJump: React.FC<{
     >
       <PopoverTrigger asChild>
         <button
-          aria-label={`${dayTitle(day, locale)}، ${t('calendar.jump')}`}
+          aria-label={`${titleOf(day, locale, format)}، ${t('calendar.jump')}`}
           className={cn(
             'flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-2 font-bold whitespace-nowrap transition-colors hover:bg-muted',
             className,
           )}
           type="button"
         >
-          <span aria-live="polite" className="tb-page inline-block" key={dayKey(day)}>
-            {dayTitle(day, locale)}
+          <span
+            aria-live="polite"
+            className="tb-page inline-block"
+            key={titleOf(day, locale, format)}
+          >
+            {titleOf(day, locale, format)}
           </span>
           <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>

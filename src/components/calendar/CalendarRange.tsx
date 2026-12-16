@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronLeft, ChevronRight, CircleCheck, Eye, EyeOff } from 'lucide-react'
+import { CalendarCheck, ChevronLeft, ChevronRight, List } from 'lucide-react'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import {
@@ -26,7 +26,7 @@ import { DateJump, dateOf } from './DateJump'
 export type CalRange = 'day' | 'month' | 'schedule' | 'week' | 'year'
 export type CalMode = 'calendar' | 'tasks'
 
-const RANGES: CalRange[] = ['day', 'week', 'month', 'year', 'schedule']
+const RANGES: CalRange[] = ['day', 'week', 'month', 'year']
 /** One key per range, as in Google Calendar. */
 const RANGE_KEY: Record<CalRange, { code: string; label: string }> = {
   day: { code: 'KeyD', label: 'D' },
@@ -34,6 +34,14 @@ const RANGE_KEY: Record<CalRange, { code: string; label: string }> = {
   schedule: { code: 'KeyA', label: 'A' },
   week: { code: 'KeyW', label: 'W' },
   year: { code: 'KeyY', label: 'Y' },
+}
+
+/** The Persian panel names the ranges by their first letters; the keys stay D, W, M, Y. */
+const FA_RANGE_LABEL: Partial<Record<CalRange, string>> = {
+  day: 'ر',
+  month: 'م',
+  week: 'ه',
+  year: 'س',
 }
 
 const editable = (el: EventTarget | null) =>
@@ -45,19 +53,19 @@ const SEG_BASE =
 const SEG_ON = 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary'
 
 /**
- * The range switch: D W M Y (and A, the schedule) and the tasks list, one segment each, with their
- * keys as in Google Calendar; beside it a second switch for completed tasks. Hidden buttons keep
+ * The range switch: D W M Y and the list of everything, one segment each, with their
+ * keys as in Google Calendar, and a separate button that jumps to today. Hidden buttons keep
  * `V` cycling through the ranges.
  */
 export const RangeSwitch: React.FC<{
   mode: CalMode
   onMode: (mode: CalMode) => void
   onRange: (range: CalRange) => void
-  onShowDone: (on: boolean) => void
+  onToday: () => void
   range: CalRange
-  showDone: boolean
-}> = ({ mode, onMode, onRange, onShowDone, range, showDone }) => {
-  const { t } = useI18n()
+}> = ({ mode, onMode, onRange, onToday, range }) => {
+  const { locale, t } = useI18n()
+  const rangeLabel = (r: CalRange) => (locale === 'fa' && FA_RANGE_LABEL[r]) || RANGE_KEY[r].label
   const pick = React.useCallback(
     (next: CalRange) => {
       onMode('calendar')
@@ -79,6 +87,17 @@ export const RangeSwitch: React.FC<{
   }, [pick])
   return (
     <>
+      {/* "Current" is an action, not a view, so it stands apart from the switch. */}
+      <button
+        aria-label={t('gantt.today')}
+        className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted"
+        data-shortcut="today"
+        onClick={onToday}
+        title={t('gantt.today')}
+        type="button"
+      >
+        <CalendarCheck aria-hidden className="size-4" />
+      </button>
       <div
         className="flex h-9 overflow-hidden rounded-full border bg-card max-sm:min-w-0 max-sm:flex-1"
         dir="ltr"
@@ -92,10 +111,10 @@ export const RangeSwitch: React.FC<{
             data-shortcut="view"
             key={r}
             onClick={() => pick(r)}
-            title={`${t(`calendar.range.${r}`)} (${RANGE_KEY[r].label})`}
+            title={`${t(`calendar.range.${r}`)} (${rangeLabel(r)})`}
             type="button"
           >
-            {RANGE_KEY[r].label}
+            {rangeLabel(r)}
           </button>
         ))}
         <button
@@ -106,31 +125,8 @@ export const RangeSwitch: React.FC<{
           title={t('calendar.mode.tasks')}
           type="button"
         >
-          <CircleCheck aria-hidden className="size-[1.125rem]" />
+          <List aria-hidden className="size-[1.125rem]" />
         </button>
-      </div>
-      <div
-        className="flex h-9 overflow-hidden rounded-full border bg-card max-sm:flex-none"
-        dir="ltr"
-        role="group"
-      >
-        {([false, true] as const).map((on, i) => {
-          const Icon = on ? Eye : EyeOff
-          const label = t(on ? 'calendar.showDone' : 'calendar.hideDone')
-          return (
-            <button
-              aria-label={label}
-              aria-pressed={showDone === on}
-              className={cn(SEG_BASE, 'w-11 px-0', i > 0 && 'border-s', showDone === on && SEG_ON)}
-              key={String(on)}
-              onClick={() => onShowDone(on)}
-              title={label}
-              type="button"
-            >
-              <Icon aria-hidden className="size-[1.125rem]" />
-            </button>
-          )
-        })}
       </div>
     </>
   )
@@ -250,8 +246,101 @@ export const TimeGrid: React.FC<{
   const head = useRef<HTMLDivElement>(null)
   const hours = useRef<HTMLDivElement>(null)
   const hour = HOUR
+  // Dragging a block moves it (time by 15 minutes, day by column); its bottom edge resizes it.
+  const [drag, setDrag] = useState<{
+    dDay: number
+    dMin: number
+    key: string
+    mode: 'move' | 'resize'
+  } | null>(null)
+  const suppressClick = useRef(false)
+  const shifted = (item: CalItem, d: NonNullable<typeof drag>) => {
+    const { end, start } = spanOf(item)
+    const at = (date: Date, minutes: number, dayDelta: number) => {
+      const out = new Date(date)
+      out.setDate(out.getDate() + dayDelta)
+      out.setMinutes(out.getMinutes() + minutes)
+      return out
+    }
+    if (d.mode === 'resize') {
+      const to = at(end, d.dMin, 0)
+      const floor = at(start, 15, 0)
+      return { end: to < floor ? floor : to, start }
+    }
+    return {
+      end: item.end ? at(end, d.dMin, d.dDay) : null,
+      start: at(start, d.dMin, d.dDay),
+    }
+  }
   const allDay = useMemo(() => byDay(items.filter((i) => i.allDay)), [items])
-  const timed = useMemo(() => items.filter((i) => !i.allDay), [items])
+  const timed = useMemo(() => {
+    const list = items.filter((i) => !i.allDay)
+    if (!drag) return list
+    return list.map((item) => {
+      if (item.key !== drag.key) return item
+      const to = shifted(item, drag)
+      return { ...item, end: to.end?.toISOString() ?? item.end, start: to.start.toISOString() }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, drag])
+  const begin = (e: React.PointerEvent, item: CalItem, mode: 'move' | 'resize') => {
+    const grid = hours.current
+    if (!item.onMove || e.button !== 0 || !grid) return
+    if (mode === 'resize') e.stopPropagation()
+    const touch = e.pointerType === 'touch'
+    const [sx, sy] = [e.clientX, e.clientY]
+    const columns = [...grid.querySelectorAll<HTMLElement>('[data-daycol]')]
+    const width = columns[0]?.getBoundingClientRect().width || 1
+    const sign = getComputedStyle(grid).direction === 'rtl' ? -1 : 1
+    let active = !touch
+    let moved = false
+    let last: NonNullable<typeof drag> | null = null
+    // A finger must hold a moment first, so a swipe still scrolls.
+    const timer = touch ? setTimeout(() => (active = true), 350) : undefined
+    const hold = (ev: TouchEvent) => active && ev.cancelable && ev.preventDefault()
+    const stop = () => {
+      clearTimeout(timer)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('touchmove', hold)
+    }
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - sx
+      const dy = ev.clientY - sy
+      if (!active) {
+        if (Math.hypot(dx, dy) > 8) stop()
+        return
+      }
+      if (!moved && Math.hypot(dx, dy) < 5) return
+      moved = true
+      const index = days.findIndex((d) => dayKey(d) === dayKey(spanOf(item).start))
+      const dDay =
+        mode === 'resize' || index < 0 || days.length < 2
+          ? 0
+          : Math.min(Math.max(index + Math.round((dx * sign) / width), 0), days.length - 1) - index
+      last = { dDay, dMin: Math.round((dy / hour) * 4) * 15, key: item.key, mode }
+      setDrag(last)
+    }
+    const cancel = () => {
+      stop()
+      setDrag(null)
+    }
+    const up = () => {
+      stop()
+      setDrag(null)
+      if (!moved || !last) return
+      suppressClick.current = true
+      setTimeout(() => (suppressClick.current = false), 0)
+      if (!last.dDay && !last.dMin) return
+      const to = shifted(item, last)
+      item.onMove?.({ end: to.end?.toISOString() ?? null, start: to.start.toISOString() })
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('touchmove', hold, { passive: false })
+  }
   const showsToday = days.some((d) => dayKey(d) === dayKey(today))
   const daysKey = days.map(dayKey).join()
   // Open at the current hour (today) or the morning, as Google does.
@@ -370,6 +459,7 @@ export const TimeGrid: React.FC<{
             return (
               <div
                 className="relative border-s border-border/60"
+                data-daycol
                 key={dayKey(day)}
                 style={{
                   backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${hour - 1}px, color-mix(in oklch, var(--border) 60%, transparent) ${hour - 1}px, color-mix(in oklch, var(--border) 60%, transparent) ${hour}px)`,
@@ -392,18 +482,24 @@ export const TimeGrid: React.FC<{
                 )}
                 {placeDay(timed, day).map(({ col, cols: n, end, item, start: from }) => {
                   const look = blockStyle(item)
-                  const height = ((end - from) / 60) * hour - 2
+                  const isTask = item.kind === 'task'
+                  // A task keeps a fixed height at its due time; the block looks like a meeting's.
+                  const height = isTask ? 48 : ((end - from) / 60) * hour - 2
                   const { end: realEnd, start: realStart } = spanOf(item)
                   return (
                     <button
                       className={cn(
-                        'absolute flex cursor-pointer flex-col overflow-hidden rounded-md border-s-[3px] px-1.5 py-0.5 text-start text-xs leading-tight shadow-xs transition-[filter] hover:brightness-110',
+                        'absolute flex cursor-pointer overflow-hidden text-start text-xs leading-tight shadow-xs transition-[filter] hover:brightness-110',
+                        'flex-col rounded-md border-s-[3px] px-1.5 py-0.5',
+                        item.onMove && 'touch-pan-y select-none',
+                        drag?.key === item.key && 'z-20 cursor-grabbing shadow-lg brightness-105',
                         look.className,
                         item.planned && 'opacity-60',
                         item.done && 'opacity-60',
                       )}
                       key={item.key}
-                      onClick={item.onOpen}
+                      onClick={() => !suppressClick.current && item.onOpen?.()}
+                      onPointerDown={(e) => begin(e, item, 'move')}
                       style={{
                         ...look.style,
                         height,
@@ -414,17 +510,30 @@ export const TimeGrid: React.FC<{
                       title={item.title}
                       type="button"
                     >
-                      <span
-                        className={cn('truncate font-semibold', item.done && 'line-through')}
-                        dir="auto"
-                      >
-                        {item.title}
+                      <span className="flex min-w-0 items-center gap-1">
+                        {React.createElement(KIND_STYLE[item.kind].icon, {
+                          'aria-hidden': true,
+                          className: 'size-3.5 shrink-0',
+                        })}
+                        <span
+                          className={cn('truncate font-semibold', item.done && 'line-through')}
+                          dir="auto"
+                        >
+                          {item.title}
+                        </span>
                       </span>
                       {height > 30 && (
                         <span className="truncate opacity-80 tabular-nums">
-                          {formatTime(minutesOf(realStart), locale)} –{' '}
-                          {formatTime(minutesOf(realEnd), locale)}
+                          {formatTime(minutesOf(realStart), locale)}
+                          {!isTask && ` – ${formatTime(minutesOf(realEnd), locale)}`}
                         </span>
+                      )}
+                      {item.onMove && !isTask && (
+                        <span
+                          aria-hidden
+                          className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
+                          onPointerDown={(e) => begin(e, item, 'resize')}
+                        />
                       )}
                     </button>
                   )
@@ -451,9 +560,10 @@ export const TimeGrid: React.FC<{
 export const YearGrid: React.FC<{
   items: CalItem[]
   now: Date
+  jump?: number
   onDay: (day: Date) => void
   year: number
-}> = ({ items, now, onDay, year }) => {
+}> = ({ items, jump, now, onDay, year }) => {
   const { locale } = useI18n()
   const days = useMemo(() => byDay(items), [items])
   const todayKey = dayKey(startOfDay(now))
@@ -463,12 +573,30 @@ export const YearGrid: React.FC<{
       : Array.from({ length: 12 }, (_, i) =>
           new Intl.DateTimeFormat('en-US', { month: 'long' }).format(new Date(2000, i, 1)),
         )
+  // Opening the current year brings this month to the top (under the pinned header).
+  const current = useRef<HTMLElement>(null)
+  const nowMonth = ymd(now, locale)
+  useEffect(() => {
+    const el = current.current
+    if (!el || nowMonth.y !== year) return
+    // Only the page scrolls (never an ancestor, which would push the pinned header away), and
+    // after the parent's own "back to the top" on a view switch.
+    const frame = requestAnimationFrame(() => {
+      const top = parseFloat(getComputedStyle(el).getPropertyValue('--cal-top')) || 64
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - top - 16 })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [jump, nowMonth.y, year])
   return (
-    <div className="grid gap-x-6 gap-y-8 rounded-2xl border bg-card p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-3 2xl:grid-cols-4">
+    <div className="grid gap-x-6 gap-y-8 rounded-2xl border max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 sm:max-lg:-mx-6 bg-card p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-3 2xl:grid-cols-4">
       {names.map((name, i) => {
         const m = i + 1
         return (
-          <section className="flex flex-col gap-2" key={name}>
+          <section
+            className="flex scroll-mt-[calc(var(--cal-top,4rem)+1rem)] flex-col gap-2"
+            key={name}
+            ref={nowMonth.y === year && nowMonth.m === m ? current : undefined}
+          >
             <h3 className="px-1 text-sm font-bold">{name}</h3>
             <div className="grid grid-cols-7 text-center text-[0.6875rem] text-muted-foreground">
               {(locale === 'fa' ? FA_DAYS : EN_DAYS).map((d) => (
@@ -511,8 +639,8 @@ export const YearGrid: React.FC<{
 }
 
 /** The red "now" line of the schedule. */
-const NowLine: React.FC = () => (
-  <div aria-hidden className="relative h-0 py-px">
+const NowLine: React.FC<{ nowRef?: React.Ref<HTMLDivElement> }> = ({ nowRef }) => (
+  <div aria-hidden className="relative h-0 py-px" ref={nowRef}>
     <span className="absolute inset-x-0 top-0 h-0.5 bg-red-500" />
     <span className="absolute -start-1.5 -top-[5px] size-3 rounded-full bg-red-500" />
   </div>
@@ -527,12 +655,22 @@ export const ScheduleList: React.FC<{
   empty: React.ReactNode
   from: Date
   items: CalItem[]
+  jump?: number
   keep?: (item: CalItem) => boolean
   now: Date
-}> = ({ empty, from, items, keep, now: start }) => {
+}> = ({ empty, from, items, jump, keep, now: start }) => {
   const { locale, t } = useI18n()
   const now = useNow(start)
   const today = startOfDay(now)
+  // Opening the list scrolls the red "now" line into view (after the page's own scroll reset).
+  const nowLine = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const id = setTimeout(
+      () => nowLine.current?.scrollIntoView({ behavior: 'instant', block: 'center' }),
+      150,
+    )
+    return () => clearTimeout(id)
+  }, [jump])
   const groups = useMemo(() => {
     const map = byDay(items)
     return [...map.entries()]
@@ -570,15 +708,15 @@ export const ScheduleList: React.FC<{
   const lineBefore = hasToday ? -1 : groups.findIndex((g) => g.day > today)
 
   return (
-    <div className="tb-stagger overflow-hidden rounded-2xl border bg-card">
+    <div className="tb-stagger shrink-0 overflow-hidden rounded-2xl border bg-card max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 sm:max-lg:-mx-6">
       {groups.map(({ day, items: list }, gi) => {
         const isToday = dayKey(day) === todayKey
         const nextIndex = isToday ? list.findIndex((i) => !i.allDay && new Date(i.start) > now) : -2
         return (
           <React.Fragment key={dayKey(day)}>
-            {gi === lineBefore && <NowLine />}
-            <section className="flex gap-3 border-b border-border/60 px-3 py-2 last:border-b-0 sm:gap-6 sm:px-5">
-              <div className="flex w-28 shrink-0 items-start gap-2 pt-1 sm:w-40">
+            {gi === lineBefore && <NowLine nowRef={nowLine} />}
+            <section className="flex gap-1 border-b border-border/60 px-3 py-2 last:border-b-0 max-sm:flex-col sm:gap-6 sm:px-5">
+              <div className="flex shrink-0 items-start gap-2 pt-1 sm:w-40">
                 <span
                   className={cn(
                     'grid size-9 shrink-0 place-items-center rounded-full text-xl font-medium tabular-nums',
@@ -604,10 +742,10 @@ export const ScheduleList: React.FC<{
               <div className="flex min-w-0 flex-1 flex-col">
                 {list.map((item, i) => (
                   <React.Fragment key={item.key}>
-                    {i === nextIndex && <NowLine />}
+                    {i === nextIndex && <NowLine nowRef={nowLine} />}
                     <button
                       className={cn(
-                        'flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg px-2 text-start text-sm transition-colors hover:bg-muted sm:gap-5',
+                        'flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg px-2 text-start text-sm transition-colors hover:bg-muted max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-1 max-sm:rounded-none max-sm:border-b max-sm:border-border/60 max-sm:py-2.5 max-sm:last:border-b-0 sm:gap-5',
                         item.planned && 'opacity-60',
                       )}
                       onClick={item.onOpen}
@@ -621,13 +759,25 @@ export const ScheduleList: React.FC<{
                         )}
                         style={item.color ? { backgroundColor: item.color } : undefined}
                       />
-                      <span className="w-24 shrink-0 text-xs text-muted-foreground tabular-nums sm:w-32 sm:text-sm sm:text-foreground">
+                      <span className="shrink-0 text-xs max-sm:flex-1 text-muted-foreground tabular-nums sm:w-32 sm:text-sm sm:text-foreground">
                         {time(item)}
                       </span>
-                      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+                      <span
+                        className={cn(
+                          'flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[0.6875rem] font-medium',
+                          KIND_STYLE[item.kind].chip,
+                        )}
+                      >
+                        {React.createElement(KIND_STYLE[item.kind].icon, {
+                          'aria-hidden': true,
+                          className: 'size-3',
+                        })}
+                        {t(`mycal.kindOne.${item.kind}`)}
+                      </span>
+                      <span className="flex min-w-0 flex-col max-sm:basis-full sm:flex-1 sm:flex-row sm:items-center sm:gap-3">
                         <span
                           className={cn(
-                            'truncate',
+                            'sm:truncate',
                             item.done && 'text-muted-foreground line-through',
                           )}
                           dir="auto"
@@ -635,19 +785,21 @@ export const ScheduleList: React.FC<{
                           {item.title}
                         </span>
                         {item.sub && (
-                          <span className="truncate text-xs text-muted-foreground">{item.sub}</span>
+                          <span className="text-xs text-muted-foreground sm:truncate">
+                            {item.sub}
+                          </span>
                         )}
                       </span>
                     </button>
                   </React.Fragment>
                 ))}
-                {isToday && nextIndex === -1 && <NowLine />}
+                {isToday && nextIndex === -1 && <NowLine nowRef={nowLine} />}
               </div>
             </section>
           </React.Fragment>
         )
       })}
-      {lineBefore === -1 && !hasToday && <NowLine />}
+      {lineBefore === -1 && !hasToday && <NowLine nowRef={nowLine} />}
     </div>
   )
 }
@@ -660,7 +812,10 @@ export const RangeView: React.FC<{
   anchor: Date
   controls?: React.ReactNode
   empty: React.ReactNode
+  hideToday?: boolean
   items: CalItem[]
+  /** Changes when "current" is pressed: the schedule scrolls to its now line. */
+  jump?: number
   keep?: (item: CalItem) => boolean
   lead?: React.ReactNode
   now: Date
@@ -675,7 +830,9 @@ export const RangeView: React.FC<{
   anchor,
   controls,
   empty,
+  hideToday,
   items,
+  jump,
   keep,
   lead,
   now,
@@ -709,13 +866,13 @@ export const RangeView: React.FC<{
   const bar = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = bar.current
-    if (!el || !hourly) return
+    if (!el) return
     const measure = () => root.current?.style.setProperty('--cal-top', `${el.offsetHeight}px`)
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [hourly])
+  }, [])
   const days =
     range === 'week'
       ? Array.from({ length: 7 }, (_, i) => shiftDays(weekStart(anchor, locale), i))
@@ -739,12 +896,13 @@ export const RangeView: React.FC<{
   }
 
   return (
-    <div className={cn('flex flex-1 flex-col', !hourly && 'min-h-0 gap-3 max-sm:gap-6')} ref={root}>
+    <div
+      className={cn('flex flex-1 flex-col', !hourly && 'gap-3', range === 'year' && 'min-h-0')}
+      ref={root}
+    >
       <div
         className={cn(
-          'flex flex-wrap items-center gap-2 max-sm:gap-y-6',
-          hourly &&
-            'sticky top-0 z-30 bg-background pb-3 max-lg:-mx-4 max-lg:px-4 max-sm:gap-y-3 sm:max-lg:-mx-6 sm:max-lg:px-6 lg:-mt-3 lg:pt-3',
+          'sticky top-0 z-30 flex flex-wrap items-center gap-2 bg-background pb-3 max-lg:-mx-4 max-lg:px-4 max-sm:gap-y-3 sm:max-lg:-mx-6 sm:max-lg:px-6 -mt-6 pt-6',
         )}
         ref={bar}
       >
@@ -765,7 +923,13 @@ export const RangeView: React.FC<{
                 {localizeDigits(String(at.y), locale)}
               </span>
             ) : (
-              <DateJump className="w-full" day={anchor} now={now} onPick={onAnchor} />
+              <DateJump
+                className="w-full"
+                day={anchor}
+                format={range === 'day' ? 'day' : 'full'}
+                now={now}
+                onPick={onAnchor}
+              />
             )}
           </h2>
           <button
@@ -778,15 +942,17 @@ export const RangeView: React.FC<{
             <Next aria-hidden className="size-4" />
           </button>
         </div>
-        <Button
-          className="h-9 rounded-xl max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
-          data-shortcut="today"
-          onClick={() => onAnchor(today)}
-          type="button"
-          variant="outline"
-        >
-          {t('gantt.today')}
-        </Button>
+        {!hideToday && (
+          <Button
+            className="h-9 rounded-xl max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
+            data-shortcut="today"
+            onClick={() => onAnchor(today)}
+            type="button"
+            variant="outline"
+          >
+            {t('gantt.today')}
+          </Button>
+        )}
         {controls}
         <span className="grow max-sm:hidden" />
         {toolbar}
@@ -794,23 +960,24 @@ export const RangeView: React.FC<{
       <div
         className={cn(
           'grid flex-1 gap-3',
-          !hourly && 'min-h-0',
+          range === 'year' && 'min-h-0',
           side && 'lg:grid-cols-[auto_minmax(0,1fr)]',
         )}
       >
         {side}
         <div
-          className={cn('tb-page flex min-w-0 flex-col', !hourly && 'min-h-0')}
+          className={cn('tb-page flex min-w-0 flex-col', range === 'year' && 'min-h-0')}
           key={range}
           {...swipe}
         >
           {range === 'year' ? (
-            <YearGrid items={items} now={now} onDay={onOpenDay} year={at.y} />
+            <YearGrid items={items} jump={jump} now={now} onDay={onOpenDay} year={at.y} />
           ) : range === 'schedule' ? (
             <ScheduleList
               empty={empty}
               from={startOfDay(anchor)}
               items={items}
+              jump={jump}
               keep={keep}
               now={now}
             />

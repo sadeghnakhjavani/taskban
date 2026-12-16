@@ -63,7 +63,12 @@ import { type BoardTask, CardFace } from './Board'
 import { useShowCovers } from './boardPrefs'
 import type { BoardLabel, BoardMember } from './CardDialog'
 import { CardLauncher } from './CardLauncher'
-import { EmptyTaskTrashButton, TrashedTaskDialog, TrashLeft, TrashRowActions } from './TaskTrashControls'
+import {
+  EmptyTaskTrashButton,
+  TrashedTaskDialog,
+  TrashLeft,
+  TrashRowActions,
+} from './TaskTrashControls'
 import { TrashNote } from '@/components/shell/PersonalTrashControls'
 import { TaskTick, useTaskTick } from './TaskTick'
 import { dueLabel, startOfDay } from './DuePicker'
@@ -182,7 +187,10 @@ const ListCard: React.FC<{
           trash ? (
             // In the trash: how long it stays, then restore / delete for good at the end.
             <span className="flex items-center gap-2 ps-6">
-              <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground" dir={dir}>
+              <span
+                className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground"
+                dir={dir}
+              >
                 {across && project ? `${project.name} · ` : ''}
                 <TrashLeft trashedAt={task.trashedAt} />
               </span>
@@ -253,11 +261,14 @@ const FilterSelect: React.FC<{
  */
 export const ProjectTasks: React.FC<
   ProjectTaskData & {
+    /** Phones, the Tasks page: the new-task button leading the toolbar row, and the trash switch ending it. */
+    phoneNew?: React.ReactNode
+    phoneTrash?: React.ReactNode
     scope: 'all' | 'project'
     /** The cards in the trash: same list, opened to restore or delete them for good. */
     trash?: boolean
   }
-> = ({ labels, meId, members, projects, scope, tasks, trash = false }) => {
+> = ({ labels, meId, members, phoneNew, phoneTrash, projects, scope, tasks, trash = false }) => {
   const { dir, locale, t } = useI18n()
   const across = scope === 'all'
   const params = useSearchParams()
@@ -663,15 +674,19 @@ export const ProjectTasks: React.FC<
   if (!tasks.length)
     return (
       <div className="tb-rise flex flex-col gap-3">
-      {trash && <TrashNote />}
-      <section className="flex flex-col items-center gap-3 rounded-3xl border border-dashed px-6 py-16 text-center">
-        <span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
-          {trash ? <Trash2 aria-hidden className="size-6" /> : <ListChecks aria-hidden className="size-6" />}
-        </span>
-        <p className="max-w-md text-sm leading-6 text-muted-foreground">
-          {t(trash ? 'list.trash.empty' : across ? 'tasks.emptyAll' : 'ptasks.empty')}
-        </p>
-      </section>
+        {trash && <TrashNote />}
+        <section className="flex flex-col items-center gap-3 rounded-3xl border border-dashed px-6 py-16 text-center">
+          <span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+            {trash ? (
+              <Trash2 aria-hidden className="size-6" />
+            ) : (
+              <ListChecks aria-hidden className="size-6" />
+            )}
+          </span>
+          <p className="max-w-md text-sm leading-6 text-muted-foreground">
+            {t(trash ? 'list.trash.empty' : across ? 'tasks.emptyAll' : 'ptasks.empty')}
+          </p>
+        </section>
       </div>
     )
   const openTask = openId === null ? undefined : tasks.find((task) => task.id === openId)
@@ -887,6 +902,7 @@ export const ProjectTasks: React.FC<
       {trash && <TrashNote />}
 
       <DataTable
+        toolbarStart={phoneNew}
         toolbar={
           <>
             {trash && tasks.some((task) => task.canManage) && (
@@ -915,6 +931,7 @@ export const ProjectTasks: React.FC<
                 <ImageOff aria-hidden className="size-4" />
               )}
             </button>
+            {phoneTrash}
           </>
         }
         toolbarBelow={

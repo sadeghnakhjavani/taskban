@@ -2,13 +2,14 @@
 
 import {
   CalendarDays,
+  Eye,
+  EyeOff,
   Loader2,
   LogOut,
   PanelLeft,
   Plus,
   RefreshCw,
   SlidersHorizontal,
-  SquareCheckBig,
 } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
@@ -30,12 +31,7 @@ import type { CalendarPrefs } from '@/lib/personalTrash'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import {
-  type CalMode,
-  type CalRange,
-  RangeSwitch,
-  RangeView,
-} from './CalendarRange'
+import { type CalMode, type CalRange, RangeSwitch, RangeView } from './CalendarRange'
 import { type CalItem, type CalKind, KIND_STYLE, type MonthCtx, MonthView } from './CalendarViews'
 import { dateOf } from './DateJump'
 import { MiniMonth } from './MiniMonth'
@@ -73,9 +69,9 @@ export type MyCalendarSource = { color: null | string; key: string; name: string
 const KINDS: CalKind[] = ['task', 'meeting', 'reminder']
 const RANGE_PREF = 'taskban:mycal:range'
 const isRange = (v: null | string): v is CalRange =>
-  v === 'day' || v === 'week' || v === 'month' || v === 'year' || v === 'schedule'
+  v === 'day' || v === 'week' || v === 'month' || v === 'year'
 /** Tasks mode keeps undone tasks from before the shown day. */
-const undoneTask = (item: CalItem) => item.kind === 'task' && !item.done
+const everything = () => true
 
 /**
  * Everything of the user's on one calendar: a month or the next 30 days. A side list (like Google
@@ -103,6 +99,8 @@ export const MyCalendar: React.FC<{
   useEffect(() => {
     const saved = localStorage.getItem(RANGE_PREF)
     if (isRange(saved)) setRangeState(saved)
+    // Phones open on the day until the user picks another view.
+    else if (window.matchMedia('(max-width: 767px)').matches) setRangeState('day')
   }, [])
   const setRange = React.useCallback((next: CalRange) => {
     setRangeState(next)
@@ -110,6 +108,8 @@ export const MyCalendar: React.FC<{
   }, [])
   const [mode, setMode] = useState<CalMode>('calendar')
   const [anchor, setAnchor] = useState<Date | null>(null)
+  // Counts presses of "current": the schedule scrolls back to its now line on each.
+  const [nowJump, setNowJump] = useState(0)
   const [showDone, setShowDone] = useBoolPref('taskban:mycal:show-done', true)
   const [hidden, setHidden] = useState<CalKind[]>([])
   const [hiddenCals, setHiddenCals] = useState<string[]>(initialPrefs.hiddenCals)
@@ -155,6 +155,36 @@ export const MyCalendar: React.FC<{
       )
   }, [google.error, t])
 
+  // A dragged or resized card shows its new time at once, until the server's copy arrives.
+  const [moved, setMoved] = useState<Record<string, { end: null | string; start: string }>>({})
+  useEffect(() => setMoved({}), [items])
+  const send = (url: string, body: unknown, method = 'PATCH') =>
+    fetch(url, {
+      body: JSON.stringify(body),
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      method,
+    }).then(async (res) => {
+      if (res.ok) return
+      const answer = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] }
+      throw new Error(answer.errors?.[0]?.message || t('common.error'))
+    })
+  const reschedule =
+    (key: string, run: (to: { end: null | string; start: string }) => Promise<void>) =>
+    (to: { end: null | string; start: string }) => {
+      setMoved((m) => ({ ...m, [key]: to }))
+      run(to)
+        .then(() => router.refresh())
+        .catch((err) => {
+          setMoved((m) => {
+            const rest = { ...m }
+            delete rest[key]
+            return rest
+          })
+          toast.error(err instanceof Error ? err.message : t('common.error'))
+        })
+    }
+
   const shown: CalItem[] = useMemo(() => {
     const ours: CalItem[] = items
       .filter(
@@ -163,13 +193,41 @@ export const MyCalendar: React.FC<{
           !hiddenCals.includes(item.calendar) &&
           (showDone || !(item.kind === 'task' && item.done)),
       )
-      .map(({ calendar: _cal, meeting, plannedMeeting, reminder, taskId, ...item }) =>
-        taskId
-          ? { ...item, onOpen: () => setOpenTask(taskId) }
+      .map(({ calendar: _cal, meeting, plannedMeeting, reminder, taskId, ...raw }) => {
+        const to = moved[raw.key]
+        const item = to ? { ...raw, end: to.end ?? raw.end, start: to.start } : raw
+        return taskId
+          ? {
+              ...item,
+              onMove: reschedule(item.key, (at) =>
+                send(`/api/tasks/${taskId}`, { dueDate: at.start }),
+              ),
+              onOpen: () => setOpenTask(taskId),
+            }
           : meeting
-            ? { ...item, onOpen: () => setOpenMeeting(meeting.id) }
+            ? {
+                ...item,
+                onMove: reschedule(item.key, (at) =>
+                  send(`/api/meetings/${meeting.id}`, {
+                    end: at.end ?? meeting.end,
+                    start: at.start,
+                  }),
+                ),
+                onOpen: () => setOpenMeeting(meeting.id),
+              }
             : reminder
-              ? { ...item, onOpen: () => setOpenReminder(reminder) }
+              ? {
+                  ...item,
+                  onMove: reminder.recurrence
+                    ? undefined
+                    : reschedule(item.key, (at) =>
+                        send(`/api/project-reminders/${reminder.id}`, {
+                          ...(at.end ? { end: at.end } : {}),
+                          start: at.start,
+                        }),
+                      ),
+                  onOpen: () => setOpenReminder(reminder),
+                }
               : plannedMeeting
                 ? {
                     ...item,
@@ -181,8 +239,8 @@ export const MyCalendar: React.FC<{
                             : toast.error(result.error ?? t('common.error')),
                       ),
                   }
-                : item,
-      )
+                : item
+      })
     if (hidden.includes('google')) return ours
     const visible = new Set(
       google.calendars.filter((cal) => googleOn[cal.id] ?? cal.selected).map((cal) => cal.id),
@@ -191,9 +249,9 @@ export const MyCalendar: React.FC<{
       .filter((item) => visible.has(item.calendarId))
       .map(({ calendarId: _id, ...item }) => item)
     return [...ours, ...theirs]
-  }, [items, hidden, hiddenCals, showDone, google.calendars, google.items, googleOn])
+  }, [items, moved, hidden, hiddenCals, showDone, google.calendars, google.items, googleOn])
 
-  const hourly = mode === 'calendar' && (range === 'day' || range === 'week')
+  const hourly = mode === 'calendar' && range === 'day'
   const section = useRef<HTMLElement>(null)
   // The hour grids open scrolled to now; the other views, and the filters, start at the top.
   useEffect(() => {
@@ -220,9 +278,11 @@ export const MyCalendar: React.FC<{
       mode={mode}
       onMode={setMode}
       onRange={setRange}
-      onShowDone={setShowDone}
+      onToday={() => {
+        setAnchor(today)
+        setNowJump((n) => n + 1)
+      }}
       range={range}
-      showDone={showDone}
     />
   )
   // The kinds, where the project calendar has its filters.
@@ -304,6 +364,22 @@ export const MyCalendar: React.FC<{
             <MiniMonth ctx={ctx} />
           </div>
         )}
+        <button
+          aria-pressed={showDone}
+          className={cn(
+            'flex h-9 w-fit cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-medium transition-colors',
+            showDone ? 'bg-primary/10 text-primary' : 'bg-card text-muted-foreground',
+          )}
+          onClick={() => setShowDone(!showDone)}
+          type="button"
+        >
+          {showDone ? (
+            <Eye aria-hidden className="size-4" />
+          ) : (
+            <EyeOff aria-hidden className="size-4" />
+          )}
+          {t('calendar.showDone')}
+        </button>
         {/* Phones: the kind filters live here instead of crowding the toolbar. */}
         <div className="lg:hidden">{kindChips}</div>
         <CalendarPicker
@@ -395,26 +471,28 @@ export const MyCalendar: React.FC<{
     )
 
   return (
-    // Phones: the page itself never scrolls; the calendar scrolls inside this section.
     <section
       className={cn(
-        'tb-rise flex flex-col gap-4 max-lg:overflow-y-auto max-lg:overscroll-contain lg:min-h-[calc(100dvh-3rem)]',
-        hourly
-          ? // Day and week cover the screen: over the shell's gutters and down behind the tab bar.
-            'max-lg:-mx-4 max-lg:-mb-32 max-lg:h-[calc(100dvh-1.5rem)] max-lg:px-4 sm:max-lg:-mx-6 sm:max-lg:px-6'
-          : // The shell's top padding and the tab bar's space are taken off the screen's height.
-            'max-lg:h-[calc(100dvh-9.5rem)]',
+        'tb-rise flex flex-col gap-4 lg:min-h-[calc(100dvh-3rem)]',
+        // Day and week cover the screen and scroll inside: over the shell's gutters and down behind
+        // the tab bar. The other views are plain page content: the page scrolls, the header pins.
+        hourly &&
+          'max-lg:-mx-4 max-lg:-mt-6 max-lg:-mb-32 max-lg:h-dvh max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:px-4 sm:max-lg:-mx-6 sm:max-lg:px-6',
       )}
       ref={section}
     >
       <div
-        className={cn('tb-page flex flex-1 flex-col', !hourly && 'min-h-0')}
+        className={cn(
+          'tb-page flex flex-1 flex-col',
+          mode === 'calendar' && range === 'year' && 'min-h-0',
+        )}
         key={`${mode}-${range}`}
       >
-        {mode === 'calendar' && range === 'month' ? (
+        {mode === 'calendar' && (range === 'month' || range === 'week') ? (
           <MonthView
             controls={controls}
             flat
+            hideToday
             items={shown}
             lead={lead}
             month={ymd(day, locale)}
@@ -423,19 +501,17 @@ export const MyCalendar: React.FC<{
             onMonth={(m) => setAnchor(dateOf(m.y, m.m, m.d, locale))}
             side={panel}
             toolbar={<div className="max-lg:hidden">{kindChips}</div>}
+            week={range === 'week'}
           />
         ) : (
           <RangeView
             anchor={day}
             controls={controls}
-            empty={
-              <EmptyState
-                icon={mode === 'tasks' ? SquareCheckBig : CalendarDays}
-                text={t(mode === 'tasks' ? 'mycal.tasks.empty' : 'mycal.schedule.empty')}
-              />
-            }
-            items={mode === 'tasks' ? shown.filter((i) => i.kind === 'task') : shown}
-            keep={mode === 'tasks' ? undoneTask : undefined}
+            empty={<EmptyState icon={CalendarDays} text={t('mycal.schedule.empty')} />}
+            hideToday
+            items={shown}
+            jump={nowJump}
+            keep={mode === 'tasks' ? everything : undefined}
             lead={lead}
             now={now}
             onAnchor={setAnchor}
@@ -444,7 +520,7 @@ export const MyCalendar: React.FC<{
               setRange('day')
             }}
             onSlot={(at) => setCreating(at)}
-            range={mode === 'tasks' ? 'schedule' : (range as Exclude<CalRange, 'month'>)}
+            range={mode === 'tasks' ? 'schedule' : (range as Exclude<CalRange, 'month' | 'week'>)}
             side={panel({
               month: ymd(day, locale),
               selected: day,

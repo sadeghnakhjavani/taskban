@@ -284,14 +284,14 @@ export default async function Dashboard() {
       value: num(dueToday),
     },
     {
-      href: '/calendar',
+      href: '/calendar?view=d',
       icon: Users,
       label: t('dash.stat.meetings'),
       tone: 'from-orange-500/15 text-orange-600 dark:text-orange-400',
       value: num(meetingsToday),
     },
     {
-      href: '/calendar',
+      href: '/calendar?view=d',
       icon: BellRing,
       label: t('dash.stat.reminders'),
       tone: 'from-yellow-500/15 text-yellow-600 dark:text-yellow-400',

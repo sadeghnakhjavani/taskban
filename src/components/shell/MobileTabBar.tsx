@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarRange, LayoutDashboard, ListChecks, Menu, Plus, type LucideIcon } from 'lucide-react'
+import { CalendarRange, FolderKanban, LayoutDashboard, Menu, Plus, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
@@ -17,7 +17,7 @@ const isActive = (pathname: string, href: string) =>
 /** Grid columns, from the start (the right, in Farsi). Column 2 is the raised quick-create button. */
 const LINKS: { col: number; href: string; icon: LucideIcon; label: MessageKey }[] = [
   { col: 0, href: '/', icon: LayoutDashboard, label: 'nav.dashboard' },
-  { col: 1, href: '/tasks', icon: ListChecks, label: 'nav.tasks' },
+  { col: 1, href: '/projects', icon: FolderKanban, label: 'nav.projects' },
   { col: 3, href: '/calendar', icon: CalendarRange, label: 'nav.calendar' },
 ]
 
@@ -27,7 +27,7 @@ const ICON = 'grid place-items-center transition-transform duration-300 ease-[cu
 
 /**
  * Replaces the mobile top bar: a floating bottom dock for the phone's most-used destinations —
- * dashboard, tasks, a raised quick-create button, calendar and "more" (the drawer the sidebar used
+ * dashboard, projects, a raised quick-create button, calendar and "more" (the drawer the sidebar used
  * to open from the top). One soft pill glides behind the active tab with a slight spring; it is
  * positioned with a mirrored custom property so it travels the right way in Farsi.
  */

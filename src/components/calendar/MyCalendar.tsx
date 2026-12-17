@@ -70,6 +70,31 @@ const KINDS: CalKind[] = ['task', 'meeting', 'reminder']
 const RANGE_PREF = 'taskban:mycal:range'
 const isRange = (v: null | string): v is CalRange =>
   v === 'day' || v === 'week' || v === 'month' || v === 'year'
+/**
+ * URL filters: `?view=d|w|m|y|l` (l: the list) and `?type=task,session,reminder,google` (only
+ * those kinds). They apply without replacing the saved view, and stay until the user changes it.
+ */
+const VIEW_PARAM: Record<string, CalRange | 'list'> = {
+  d: 'day',
+  l: 'list',
+  m: 'month',
+  w: 'week',
+  y: 'year',
+}
+const TYPE_PARAM: Record<string, CalKind> = {
+  google: 'google',
+  meeting: 'meeting',
+  reminder: 'reminder',
+  session: 'meeting',
+  task: 'task',
+}
+/** A `null` state lets the router see the new URL too. */
+const dropParam = (name: string) => {
+  const url = new URL(window.location.href)
+  if (!url.searchParams.has(name)) return
+  url.searchParams.delete(name)
+  window.history.replaceState(null, '', url)
+}
 /** Tasks mode keeps undone tasks from before the shown day. */
 const everything = () => true
 
@@ -94,8 +119,8 @@ export const MyCalendar: React.FC<{
   const router = useRouter()
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => setNow(new Date()), [])
-  // Day … Schedule, remembered on this device; the month by default.
-  const [range, setRangeState] = useState<CalRange>('month')
+  // Day … Schedule, remembered on this device; by default the week, and the day on phones.
+  const [range, setRangeState] = useState<CalRange>('week')
   useEffect(() => {
     const saved = localStorage.getItem(RANGE_PREF)
     if (isRange(saved)) setRangeState(saved)
@@ -103,10 +128,15 @@ export const MyCalendar: React.FC<{
     else if (window.matchMedia('(max-width: 767px)').matches) setRangeState('day')
   }, [])
   const setRange = React.useCallback((next: CalRange) => {
+    dropParam('view')
     setRangeState(next)
     localStorage.setItem(RANGE_PREF, next)
   }, [])
   const [mode, setMode] = useState<CalMode>('calendar')
+  const pickMode = React.useCallback((next: CalMode) => {
+    dropParam('view')
+    setMode(next)
+  }, [])
   const [anchor, setAnchor] = useState<Date | null>(null)
   // Counts presses of "current": the schedule scrolls back to its now line on each.
   const [nowJump, setNowJump] = useState(0)
@@ -120,8 +150,23 @@ export const MyCalendar: React.FC<{
   // Phones: the calendars panel is folded away until the toolbar button opens it.
   const [mobilePanel, setMobilePanel] = useState(false)
   const [creating, setCreating] = useState<Date | null>(null)
-  // `?new=task|meeting|reminder`: straight to that form.
   const searchParams = useSearchParams()
+  // After the saved view above, so the URL wins.
+  const askedView = searchParams.get('view')
+  useEffect(() => {
+    const view = VIEW_PARAM[askedView ?? '']
+    if (!view) return
+    setAnchor(null)
+    setMode(view === 'list' ? 'tasks' : 'calendar')
+    if (view !== 'list') setRangeState(view)
+  }, [askedView])
+  const askedType = searchParams.get('type')
+  useEffect(() => {
+    const wantedKinds = (askedType ?? '').split(',').flatMap((v) => TYPE_PARAM[v] ?? [])
+    if (!wantedKinds.length) return
+    setHidden([...KINDS, 'google' as const].filter((kind) => !wantedKinds.includes(kind)))
+  }, [askedType])
+  // `?new=task|meeting|reminder`: straight to that form.
   const wanted = searchParams.get('new')
   useEffect(() => {
     if (wanted !== 'task' && wanted !== 'meeting' && wanted !== 'reminder') return
@@ -276,7 +321,7 @@ export const MyCalendar: React.FC<{
   const controls = (
     <RangeSwitch
       mode={mode}
-      onMode={setMode}
+      onMode={pickMode}
       onRange={setRange}
       onToday={() => {
         setAnchor(today)
@@ -299,7 +344,10 @@ export const MyCalendar: React.FC<{
               on ? KIND_STYLE[kind].chip : 'bg-card text-muted-foreground line-through opacity-70',
             )}
             key={kind}
-            onClick={() => setHidden((all) => toggle(all, kind))}
+            onClick={() => {
+              dropParam('type')
+              setHidden((all) => toggle(all, kind))
+            }}
             type="button"
           >
             <Icon aria-hidden className="size-4" />

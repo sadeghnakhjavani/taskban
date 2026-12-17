@@ -27,6 +27,7 @@ import { getProjectStats } from '@/lib/workspace'
 import { SortablePins } from '@/components/shell/SortablePins'
 import { ProjectCard } from './ProjectCard'
 import { pageContext } from './session'
+import { UpcomingList, type UpcomingItem } from './UpcomingList'
 import { WeekBoard } from './WeekBoard'
 import { withoutOwnMention } from './withoutOwnMention'
 import { DAY, occurrences, parseRecurrence } from '@/lib/recurrence'
@@ -87,22 +88,24 @@ export default async function Dashboard() {
     : { docs: [] }
   // My day across every workspace (as on «تقویم من»): meetings I can see and my reminders.
   const todayFrom = dayStart(now)
-  const todayTo = todayFrom + 24 * 60 * 60 * 1000
+  const todayTo = todayFrom + DAY
+  // The rest of today and the seven days after it.
+  const weekTo = todayTo + 7 * DAY
   const [meetingsSoon, remindersFound] = await Promise.all([
     // A month ahead: today's are counted, and the nearest one shows at the top.
     loadMeetings(user, { from: new Date(todayFrom).toISOString(), to: new Date(todayFrom + 30 * DAY).toISOString() }),
-    // Today's own reminders, and repeating ones still running (counted by their occurrences).
+    // My reminders until then, and repeating ones still running (their occurrences are worked out below).
     payload.find({
       collection: 'project-reminders',
       depth: 0,
       overrideAccess: false,
       pagination: false,
-      select: { end: true, exceptions: true, recurrence: true, start: true },
+      select: { allDay: true, exceptions: true, recurrence: true, start: true, title: true },
       user,
       where: {
         and: [
           { kind: { equals: 'reminder' } },
-          { start: { less_than: new Date(todayTo).toISOString() } },
+          { start: { less_than: new Date(weekTo).toISOString() } },
           { createdBy: { equals: user.id } },
           {
             or: [
@@ -124,18 +127,23 @@ export default async function Dashboard() {
       },
     }),
   ])
-  const remindersToday = remindersFound.docs.filter((r) => {
+  const reminders = remindersFound.docs.flatMap((r) => {
     const rule = parseRecurrence(r.recurrence)
-    if (!rule) return Date.parse(r.start) >= todayFrom
-    return occurrences(rule, r.start, todayFrom, todayTo, { exceptions: r.exceptions, limit: 1 }).length > 0
-  }).length
+    const starts = rule
+      ? occurrences(rule, r.start, todayFrom, weekTo, { exceptions: r.exceptions }).map((at) => at.getTime())
+      : [Date.parse(r.start)].filter((at) => at >= todayFrom)
+    return starts.map((at) => ({ allDay: Boolean(r.allDay), at, id: r.id, title: r.title }))
+  })
+  // Repeating reminders count once a day.
+  const remindersToday = new Set(reminders.filter((r) => r.at < todayTo).map((r) => r.id)).size
   const meetingsToday = meetingsSoon.filter((m) => Date.parse(m.start) < todayTo).length
-  // My nearest meeting: one running now, else the next to start. A meeting with no attendee list is
-  // for everyone who can see it.
-  const nextMeeting = meetingsSoon
+  // My meetings that are not over, soonest first. One with no attendee list is for everyone who can see it.
+  const myMeetings = meetingsSoon
     .filter((m) => !m.attendees.length || m.createdBy === user.id || m.attendees.some((a) => a.user === user.id))
     .filter((m) => (m.end ? Date.parse(m.end) : Date.parse(m.start) + 60 * 60 * 1000) > now)
-    .sort((a, b) => a.start.localeCompare(b.start))[0]
+    .sort((a, b) => a.start.localeCompare(b.start))
+  // The one at the top: running now, else the next to start.
+  const nextMeeting = myMeetings[0]
 
   // Every pinned project, in the order the user arranged them (`workspace.projects` lists them that way).
   const pinned = workspace.projects.filter((p) => p.pinned)
@@ -254,14 +262,60 @@ export default async function Dashboard() {
     'flex h-10 w-full min-w-0 items-center rounded-[10px] border px-3 text-sm transition-colors hover:border-foreground/20 sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-4rem)/5*2+1rem)] 2xl:w-[calc((100%-4rem)/5)]'
   const live = nextMeeting && Date.parse(nextMeeting.start) <= now
   // «امروز، ۱۱:۰۰», «فردا، ۱۱:۰۰», then the date (`full`: with its weekday, for the tooltip).
-  const meetingWhen = (start: number, full = false) => {
-    const days = Math.round((dayStart(start) - today) / DAY)
+  const dayLabel = (at: number, format = longDay) => {
+    const days = Math.round((dayStart(at) - today) / DAY)
     const day =
       days === 0 || days === 1
         ? new Intl.RelativeTimeFormat(tag, { numeric: 'auto' }).format(days, 'day')
-        : (full ? longDay : short).format(start)
-    return `${day.charAt(0).toUpperCase()}${day.slice(1)}${locale === 'fa' ? '،' : ','} ${clock.format(start)}`
+        : format.format(at)
+    return `${day.charAt(0).toUpperCase()}${day.slice(1)}`
   }
+  const meetingWhen = (start: number, full = false) =>
+    `${dayLabel(start, full ? longDay : short)}${locale === 'fa' ? '،' : ','} ${clock.format(start)}`
+
+  // The days ahead: my open tasks by due time (late ones are in the focus list), meetings and reminders.
+  const upcoming: UpcomingItem[] = [
+    ...report.urgent
+      .filter((task) => task.due >= now && task.due < weekTo)
+      .map((task) => {
+        const project = projectById.get(Number(relId(task.project)))
+        return {
+          at: task.due,
+          href: `/projects/${project?.id}?card=${task.id}`,
+          key: `t${task.id}`,
+          kind: 'task' as const,
+          sub: project?.name ?? '',
+          time: clock.format(task.due),
+          title: task.title,
+        }
+      }),
+    ...myMeetings
+      .filter((m) => Date.parse(m.start) < weekTo)
+      .map((m) => ({
+        at: Date.parse(m.start),
+        href: `/meetings/${m.id}`,
+        key: `m${m.id}`,
+        kind: 'meeting' as const,
+        sub: m.location || t('quick.meeting'),
+        time: clock.format(Date.parse(m.start)),
+        title: m.title,
+      })),
+    ...reminders
+      .filter((r) => r.allDay || r.at >= now)
+      .map((r) => ({
+        at: r.at,
+        href: '/calendar?view=w&type=reminder',
+        key: `r${r.id}-${r.at}`,
+        kind: 'reminder' as const,
+        sub: t('quick.reminder'),
+        time: r.allDay ? '' : clock.format(r.at),
+        title: r.title,
+      })),
+  ].sort((a, b) => a.at - b.at)
+  const upcomingDays = [...Map.groupBy(upcoming, (item) => dayStart(item.at))].map(([day, items]) => ({
+    items,
+    label: dayLabel(day),
+  }))
 
   return (
     <div className="flex flex-col gap-6">
@@ -356,9 +410,9 @@ export default async function Dashboard() {
         </ul>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         {/* My focus: my late tasks and those waiting for my approval, oldest first. */}
-        <Card className="tb-rise flex min-w-0 flex-col p-5 lg:col-span-5" style={{ animationDelay: '80ms' }}>
+        <Card className="tb-rise flex min-w-0 flex-col p-5" style={{ animationDelay: '80ms' }}>
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="font-medium">{t('dash.focus.title')}</h2>
@@ -414,8 +468,58 @@ export default async function Dashboard() {
           )}
         </Card>
 
+        {/* New for me: what others wrote that waits for my answer. */}
+        <Card className="tb-rise min-w-0 p-5" style={{ animationDelay: '120ms' }}>
+          <h2 className="mb-3 font-medium">{t('dash.inbox.title')}</h2>
+          {inbox.length ? (
+            <ul className="-mx-2 flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+              {inbox.map(({ author, comment, kind, mentions, task, text }) => (
+                <li key={comment.id}>
+                  <Link
+                    className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-muted"
+                    href={`/projects/${Number(relId(task.project))}?card=${task.id}`}
+                  >
+                    <Avatar
+                      className="row-span-2 size-8 self-start"
+                      id={author?.id ?? 0}
+                      name={author?.name ?? '?'}
+                      src={author?.avatarUrl ?? null}
+                    />
+                    <span className="truncate text-sm leading-6">
+                      <bdi className="font-medium">{author?.name}</bdi>{' '}
+                      <span className="text-muted-foreground">{t(kind)}</span>
+                    </span>
+                    <time
+                      className="text-end text-xs text-muted-foreground tabular-nums"
+                      dateTime={comment.createdAt}
+                    >
+                      {timeAgo(comment.createdAt, locale)}
+                    </time>
+                    <span className="col-span-2 col-start-2 flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-4">
+                      <span className="min-w-0 flex-1 truncate text-sm leading-6">
+                        <bdi>
+                          {text ? (
+                            <MentionText members={mentionable} mentions={mentions} text={text} />
+                          ) : (
+                            !comment.body && t('dash.inbox.file')
+                          )}
+                        </bdi>
+                      </span>
+                      <span className="truncate text-xs leading-5 text-muted-foreground sm:max-w-[45%]">
+                        <bdi>{task.title}</bdi>
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">{t('dash.inbox.none')}</p>
+          )}
+        </Card>
+
         {/* My week as a small board: a column per day, a card per finished task. */}
-        <Card className="tb-rise flex min-w-0 flex-col p-5 lg:col-span-7" style={{ animationDelay: '120ms' }}>
+        <Card className="tb-rise flex min-w-0 flex-col p-5" style={{ animationDelay: '160ms' }}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-medium">{t('dash.week.title')}</h2>
@@ -452,55 +556,23 @@ export default async function Dashboard() {
             }))}
           />
         </Card>
-      </div>
 
-      {/* New for me: what others wrote that waits for my answer. */}
-      <Card className="tb-rise p-5" style={{ animationDelay: '160ms' }}>
-        <h2 className="mb-3 font-medium">{t('dash.inbox.title')}</h2>
-        {inbox.length ? (
-          <ul className="-mx-2 flex max-h-72 flex-col gap-0.5 overflow-y-auto">
-            {inbox.map(({ author, comment, kind, mentions, task, text }) => (
-              <li key={comment.id}>
-                <Link
-                  className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-muted xl:grid-cols-[2rem_15rem_minmax(0,1fr)_14rem_5rem]"
-                  href={`/projects/${Number(relId(task.project))}?card=${task.id}`}
-                >
-                  <Avatar
-                    className="row-span-3 size-8 self-start xl:row-span-1 xl:self-center"
-                    id={author?.id ?? 0}
-                    name={author?.name ?? '?'}
-                    src={author?.avatarUrl ?? null}
-                  />
-                  <span className="truncate text-sm leading-6">
-                    <bdi className="font-medium">{author?.name}</bdi>{' '}
-                    <span className="text-muted-foreground">{t(kind)}</span>
-                  </span>
-                  <time
-                    className="text-end text-xs text-muted-foreground tabular-nums xl:order-last"
-                    dateTime={comment.createdAt}
-                  >
-                    {timeAgo(comment.createdAt, locale)}
-                  </time>
-                  <span className="col-span-2 col-start-2 truncate text-sm leading-6 xl:col-span-1 xl:col-start-auto">
-                    <bdi>
-                      {text ? (
-                        <MentionText members={mentionable} mentions={mentions} text={text} />
-                      ) : (
-                        !comment.body && t('dash.inbox.file')
-                      )}
-                    </bdi>
-                  </span>
-                  <span className="col-span-2 col-start-2 truncate text-xs leading-5 text-muted-foreground xl:col-span-1 xl:col-start-auto">
-                    <bdi>{task.title}</bdi>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="py-6 text-center text-sm text-muted-foreground">{t('dash.inbox.none')}</p>
-        )}
-      </Card>
+        {/* The days ahead: what is due, my meetings and my reminders. */}
+        <Card className="tb-rise flex min-w-0 flex-col p-5" style={{ animationDelay: '200ms' }}>
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-medium">{t('dash.upcoming.title')}</h2>
+              <p className="text-sm text-muted-foreground">{t('dash.upcoming.hint')}</p>
+            </div>
+            <MoreLink href="/calendar?view=l" label={t('dash.viewAll')} />
+          </div>
+          {upcomingDays.length ? (
+            <UpcomingList days={upcomingDays} />
+          ) : (
+            <p className="my-auto py-8 text-center text-sm text-muted-foreground">{t('dash.upcoming.none')}</p>
+          )}
+        </Card>
+      </div>
 
       {pinned.length > 0 && (
         <section className="mt-2">

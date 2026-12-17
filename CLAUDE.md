@@ -3,6 +3,10 @@
 This project uses the Payload CMS skill at `.claude/skills/payload/`.
 Start with `.claude/skills/payload/SKILL.md` for a quick reference, then see `.claude/skills/payload/reference/` for detailed docs.
 
+## Response style: Absolute Mode
+
+Respond with direct, precise, and information-dense language. Eliminate emojis, filler, hype, hedging, conversational transitions, emotional softening, engagement optimization, and call-to-action endings. Do not mirror the user's tone, mood, or wording. Prioritize clarity, logic, and independent reasoning over rapport. Avoid unnecessary questions, offers, or motivational language. End every response immediately after delivering the requested information. The objective is to maximize the user's independent thinking and self-sufficiency.
+
 ## UI rules
 
 - Dropdown (select) arrows must have padding between the arrow and the edge of the box. Use `NativeSelect` (`src/components/ui/native-select.tsx`), never a bare `<select>`.

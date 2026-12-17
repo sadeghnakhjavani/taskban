@@ -2,6 +2,7 @@
   "env": {
     "AGENT_BROWSER_EXECUTABLE_PATH": "/usr/bin/chromium-browser",
     "AGENT_BROWSER_ARGS": "--no-sandbox",
+    "CHROME_PATH": "/usr/bin/chromium-browser",
     "TMPDIR": "/root/snap/chromium/common/agent-browser-tmp"
   },
   "enabledMcpjsonServers": [
@@ -18,7 +19,8 @@
     }
   },
   "enabledPlugins": {
-    "ponytail@ponytail": true
+    "ponytail@ponytail": true,
+    "ui-ux-pro-max@ui-ux-pro-max-skill": false
   },
   "hooks": {
     "PreToolUse": [

@@ -26,6 +26,8 @@ import {
   StretchHorizontal,
   Trash2,
   Undo2,
+  Lock,
+  LockOpen,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
@@ -187,6 +189,10 @@ export const HandwritingPad: React.FC<{
   /** 1 = the paper fits the screen width (up to MAX_WIDTH). */
   const [zoom, setZoom] = useState(1)
   const zoomRef = useRef(zoom)
+  // Zoom lock (as in Samsung Notes): buttons, Ctrl+wheel and pinch stop zooming; panning stays.
+  const [zoomLocked, setZoomLocked] = useState(false)
+  const lockedRef = useRef(false)
+  lockedRef.current = zoomLocked
   zoomRef.current = zoom
   const [selected, setSelected] = useState<Stroke[]>([])
   const [styleOpen, setStyleOpen] = useState(false)
@@ -306,6 +312,7 @@ export const HandwritingPad: React.FC<{
     redraw()
   }, [zoom, applyAnchor, redraw])
   const zoomAt = (cx: number, cy: number, next: number) => {
+    if (lockedRef.current) return
     const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next))
     const r = sheet.current?.getBoundingClientRect()
     if (!r) return
@@ -322,7 +329,7 @@ export const HandwritingPad: React.FC<{
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return
-      e.preventDefault()
+      e.preventDefault() // also keeps the browser's own page zoom off while locked
       zoomAt(e.clientX, e.clientY, zoomRef.current * Math.exp(-e.deltaY * 0.01))
     }
     el.addEventListener('wheel', onWheel, { passive: false })
@@ -687,7 +694,7 @@ export const HandwritingPad: React.FC<{
       if (!g.ids.includes(e.pointerId) || touches.current.size < 2) return
       const { d, mid } = pinchFrame()
       anchor.current = { cx: mid[0], cy: mid[1], p: g.p0 }
-      const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (g.z0 * d) / g.d0))
+      const z = lockedRef.current ? zoomRef.current : Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (g.z0 * d) / g.d0))
       if (Math.abs(z - zoomRef.current) < 0.001) applyAnchor()
       else setZoom(z)
       return
@@ -775,14 +782,24 @@ export const HandwritingPad: React.FC<{
   const sepWide = <span className="mx-1 h-6 w-px shrink-0 bg-current opacity-15 max-sm:hidden" />
   const zoomControls = (
     <>
-      <button aria-label={t('draw.zoomOut')} className={btn} disabled={zoom <= MIN_ZOOM} onClick={() => zoomCenter(zoom / 1.25)} title={t('draw.zoomOut')} type="button">
+      <button aria-label={t('draw.zoomOut')} className={btn} disabled={zoomLocked || zoom <= MIN_ZOOM} onClick={() => zoomCenter(zoom / 1.25)} title={t('draw.zoomOut')} type="button">
         <ZoomOut aria-hidden className="size-[18px]" />
       </button>
-      <button className="h-9 min-w-12 shrink-0 cursor-pointer rounded-lg px-1 text-xs font-medium tabular-nums hover:bg-muted" onClick={() => zoomCenter(1)} title={t('draw.zoomReset')} type="button">
+      <button className="h-9 min-w-12 shrink-0 cursor-pointer rounded-lg px-1 text-xs font-medium tabular-nums hover:bg-muted disabled:cursor-default disabled:opacity-50" disabled={zoomLocked} onClick={() => zoomCenter(1)} title={t('draw.zoomReset')} type="button">
         {digits(String(Math.round(zoom * 100)))}{dir === 'rtl' ? '٪' : '%'}
       </button>
-      <button aria-label={t('draw.zoomIn')} className={btn} disabled={zoom >= MAX_ZOOM} onClick={() => zoomCenter(zoom * 1.25)} title={t('draw.zoomIn')} type="button">
+      <button aria-label={t('draw.zoomIn')} className={btn} disabled={zoomLocked || zoom >= MAX_ZOOM} onClick={() => zoomCenter(zoom * 1.25)} title={t('draw.zoomIn')} type="button">
         <ZoomIn aria-hidden className="size-[18px]" />
+      </button>
+      <button
+        aria-label={t(zoomLocked ? 'draw.zoomUnlock' : 'draw.zoomLock')}
+        aria-pressed={zoomLocked}
+        className={cn(btn, zoomLocked && 'bg-primary/15 text-primary')}
+        onClick={() => setZoomLocked((v) => !v)}
+        title={t(zoomLocked ? 'draw.zoomUnlock' : 'draw.zoomLock')}
+        type="button"
+      >
+        {zoomLocked ? <Lock aria-hidden className="size-[18px]" /> : <LockOpen aria-hidden className="size-[18px]" />}
       </button>
     </>
   )

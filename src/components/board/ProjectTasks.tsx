@@ -381,6 +381,7 @@ export const ProjectTasks: React.FC<
         if (!due) return false
         if (filters.due === 'overdue') return !task.completed && due < now
         if (filters.due === 'today') return sameDay(due, now)
+        if (filters.due === 'tomorrow') return sameDay(due, new Date(now.getTime() + DAY))
         // The report's «needs attention»: late, or due within the next seven days.
         if (filters.due === 'attention')
           return !task.completed && due.getTime() < dayStart(now.getTime()) + 8 * DAY

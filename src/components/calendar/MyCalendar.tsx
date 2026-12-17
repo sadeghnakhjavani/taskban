@@ -393,7 +393,7 @@ export const MyCalendar: React.FC<{
     collapsed && !mobilePanel ? null : (
       <aside
         className={cn(
-          'flex w-full shrink-0 flex-col gap-4 max-lg:gap-3 max-lg:rounded-2xl max-lg:border max-lg:bg-card max-lg:p-3 lg:sticky lg:top-[calc(var(--cal-top,0px)+1rem)] lg:max-h-[calc(100dvh-var(--cal-top,0px)-2rem)] lg:w-64 lg:self-start lg:overflow-y-auto',
+          'flex w-full shrink-0 flex-col gap-4 max-lg:gap-3 max-lg:rounded-2xl max-lg:border max-lg:bg-card max-lg:p-3 lg:min-h-0 lg:w-64 lg:overflow-y-auto',
           collapsed && 'lg:hidden',
           !mobilePanel && 'max-lg:hidden',
         )}
@@ -522,7 +522,8 @@ export const MyCalendar: React.FC<{
   return (
     <section
       className={cn(
-        'tb-rise flex flex-col gap-4 lg:min-h-[calc(100dvh-3rem)]',
+        // Desktop: the calendar fills the screen; its box stays put and scrolls inside.
+        'tb-rise flex flex-col gap-4 lg:-mt-6 lg:-mb-32 lg:h-dvh lg:pt-6 lg:pb-24',
         // Day and week cover the screen and scroll inside: over the shell's gutters and down behind
         // the tab bar. The other views are plain page content: the page scrolls, the header pins.
         hourly &&
@@ -532,7 +533,7 @@ export const MyCalendar: React.FC<{
     >
       <div
         className={cn(
-          'tb-page flex flex-1 flex-col',
+          'tb-page flex flex-1 flex-col lg:min-h-0',
           mode === 'calendar' && range === 'year' && 'min-h-0',
         )}
         key={`${mode}-${range}`}

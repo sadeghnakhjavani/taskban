@@ -320,7 +320,7 @@ export const MonthView: React.FC<{
   }
 
   return (
-    <div className={cn('flex flex-col gap-3', flat ? 'flex-1' : 'max-sm:gap-6')} ref={root}>
+    <div className={cn('flex flex-col gap-3', flat ? 'flex-1 lg:min-h-0' : 'max-sm:gap-6')} ref={root}>
       <div
         className={cn(
           'flex flex-wrap items-center gap-2',
@@ -388,20 +388,20 @@ export const MonthView: React.FC<{
       <div
         className={cn(
           'grid gap-3',
-          flat ? 'md:flex-1' : 'items-start',
+          flat ? 'md:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]' : 'items-start',
           sideNode &&
             (flat ? 'lg:grid-cols-[auto_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_auto]'),
         )}
       >
         {flat && sideNode}
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className={cn('flex min-w-0 flex-col gap-3', flat && 'lg:min-h-0')}>
           <div
             className={cn(
               'overflow-hidden rounded-2xl border bg-card',
               flat && 'max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 sm:max-lg:-mx-6',
               flat && 'max-md:border-0',
               flat && week && 'max-md:bg-transparent max-md:px-4',
-              flat && 'md:flex md:min-h-[28rem] md:flex-1 md:flex-col',
+              flat && 'md:flex md:min-h-[28rem] md:flex-1 md:flex-col lg:min-h-0 lg:overflow-y-auto',
             )}
           >
             {/* Phones: the month's name over its days, as in the year view. */}
@@ -480,6 +480,8 @@ export const MonthView: React.FC<{
                 week && 'max-md:hidden',
                 'grid grid-cols-7 border-b text-center text-xs font-medium text-muted-foreground',
                 flat && 'max-md:border-b-0',
+                // Desktop: the days' names stay while the box scrolls.
+                flat && 'lg:sticky lg:top-0 lg:z-10 lg:shrink-0 lg:bg-card',
               )}
             >
               {(locale === 'fa' ? FA_DAYS : EN_DAYS).map((name) => (

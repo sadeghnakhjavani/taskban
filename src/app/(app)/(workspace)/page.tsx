@@ -162,6 +162,7 @@ export default async function Dashboard() {
   const num = (value: number) => formatNumber(value, locale)
   const today = dayStart(now)
   const dueToday = report.urgent.filter((task) => dayStart(task.due) === today).length
+  const dueTomorrow = report.urgent.filter((task) => dayStart(task.due) === today + DAY).length
   const short = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', timeZone: 'Asia/Tehran' })
   const weekday = new Intl.DateTimeFormat(tag, { timeZone: 'Asia/Tehran', weekday: 'narrow' })
   const weekdayLong = new Intl.DateTimeFormat(tag, {
@@ -310,12 +311,13 @@ export default async function Dashboard() {
     },
     { href: tasksHref({ approval: 'mine', status: ['done'] }), label: t('dash.stat.approval'), value: report.awaiting },
     { href: tasksHref({ assignee: ['me'], due: 'today' }), label: t('dash.stat.today'), value: dueToday },
+    { href: tasksHref({ assignee: ['me'], due: 'tomorrow' }), label: t('dash.stat.tomorrow'), value: dueTomorrow },
     { calendar: 'meeting' as const, label: t('dash.stat.meetings'), value: meetingsToday },
     { calendar: 'reminder' as const, label: t('dash.stat.reminders'), value: remindersToday },
   ]
   // The box lines up with the figure cards under it: one card wide, two where a card is too narrow.
   const meetingBox =
-    'flex h-10 w-full min-w-0 items-center rounded-[10px] border px-3 text-sm transition-colors hover:border-foreground/20 sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-4rem)/5*2+1rem)] 2xl:w-[calc((100%-4rem)/5)]'
+    'flex h-10 w-full min-w-0 items-center rounded-[10px] border px-3 text-sm transition-colors hover:border-foreground/20 sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-5rem)/6*2+1rem)] 2xl:w-[calc((100%-5rem)/6)]'
   const live = nextMeeting && Date.parse(nextMeeting.start) <= now
   // «امروز، ۱۱:۰۰», «فردا، ۱۱:۰۰», then the date (`full`: with its weekday, for the tooltip).
   const dayLabel = (at: number, format = longDay) => {
@@ -444,7 +446,7 @@ export default async function Dashboard() {
       )}
 
       <section aria-label={t('nav.dashboard')} className="tb-rise" style={{ animationDelay: '40ms' }}>
-        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-6 lg:gap-4">
           {figures.map(({ calendar, href, label, late, value }) => {
             const className =
               'flex h-full flex-col justify-between gap-2 rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/20'
@@ -462,7 +464,7 @@ export default async function Dashboard() {
               </>
             )
             return (
-              <li className="last:max-lg:col-span-2" key={label}>
+              <li key={label}>
                 {calendar ? (
                   <CalendarLink className={className} kind={calendar}>
                     {body}

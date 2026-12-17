@@ -376,8 +376,8 @@ export const TimeGrid: React.FC<{
 
   return (
     // Phones: edge to edge, over the page's own gutters.
-    <div className="flex flex-1 flex-col max-lg:-mx-4 sm:max-lg:-mx-6">
-      <div className="sticky top-[var(--cal-top,0px)] z-20 border-b bg-background" ref={head}>
+    <div className="flex flex-1 flex-col max-lg:-mx-4 sm:max-lg:-mx-6 lg:min-h-0 lg:overflow-y-auto">
+      <div className="sticky top-[var(--cal-top,0px)] z-20 border-b bg-background lg:top-0" ref={head}>
         {/* One day is already named in the toolbar's title. */}
         {days.length > 1 && (
           <div className="grid" style={cols}>
@@ -582,13 +582,19 @@ export const YearGrid: React.FC<{
     // Only the page scrolls (never an ancestor, which would push the pinned header away), and
     // after the parent's own "back to the top" on a view switch.
     const frame = requestAnimationFrame(() => {
+      // Desktop: the year's own box scrolls; on smaller screens the page does.
+      const box = el.parentElement!
+      if (getComputedStyle(box).overflowY === 'auto') {
+        box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 16
+        return
+      }
       const top = parseFloat(getComputedStyle(el).getPropertyValue('--cal-top')) || 64
       window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - top - 16 })
     })
     return () => cancelAnimationFrame(frame)
   }, [jump, nowMonth.y, year])
   return (
-    <div className="grid gap-x-6 gap-y-8 rounded-2xl border max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 sm:max-lg:-mx-6 bg-card p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-3 2xl:grid-cols-4">
+    <div className="grid gap-x-6 gap-y-8 rounded-2xl border max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 sm:max-lg:-mx-6 bg-card p-4 sm:grid-cols-2 sm:p-6 lg:min-h-0 lg:overflow-y-auto lg:grid-cols-3 2xl:grid-cols-4">
       {names.map((name, i) => {
         const m = i + 1
         return (
@@ -708,7 +714,7 @@ export const ScheduleList: React.FC<{
   const lineBefore = hasToday ? -1 : groups.findIndex((g) => g.day > today)
 
   return (
-    <div className="tb-stagger shrink-0 overflow-hidden rounded-2xl border bg-card max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 sm:max-lg:-mx-6">
+    <div className="tb-stagger shrink-0 overflow-hidden rounded-2xl border bg-card lg:min-h-0 lg:shrink lg:overflow-y-auto max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 sm:max-lg:-mx-6">
       {groups.map(({ day, items: list }, gi) => {
         const isToday = dayKey(day) === todayKey
         const nextIndex = isToday ? list.findIndex((i) => !i.allDay && new Date(i.start) > now) : -2
@@ -897,7 +903,7 @@ export const RangeView: React.FC<{
 
   return (
     <div
-      className={cn('flex flex-1 flex-col', !hourly && 'gap-3', range === 'year' && 'min-h-0')}
+      className={cn('flex flex-1 flex-col lg:min-h-0', !hourly && 'gap-3', range === 'year' && 'min-h-0')}
       ref={root}
     >
       <div
@@ -959,14 +965,14 @@ export const RangeView: React.FC<{
       </div>
       <div
         className={cn(
-          'grid flex-1 gap-3',
+          'grid flex-1 gap-3 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]',
           range === 'year' && 'min-h-0',
           side && 'lg:grid-cols-[auto_minmax(0,1fr)]',
         )}
       >
         {side}
         <div
-          className={cn('tb-page flex min-w-0 flex-col', range === 'year' && 'min-h-0')}
+          className={cn('tb-page flex min-w-0 flex-col lg:min-h-0', range === 'year' && 'min-h-0')}
           key={range}
           {...swipe}
         >

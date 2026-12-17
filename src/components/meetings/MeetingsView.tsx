@@ -2,7 +2,6 @@
 
 import { CalendarDays, Clock, FolderKanban, Plus, Trash2, UserCheck } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import type { ColumnDef } from '@tanstack/react-table'
@@ -31,6 +30,7 @@ import type { Person } from '@/components/shell/PeoplePicker'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/i18n/messages'
 import { meetingPhase, type MeetingRow } from '@/lib/meetingTypes'
+import { openMeeting } from '@/components/shell/openMeeting'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
@@ -121,11 +121,10 @@ export const MeetingsView: React.FC<{
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people])
   const projectName = (id: null | number) => projects.find((p) => p.id === id)?.name ?? null
   const range = useTimeRange()
-  const router = useRouter()
   const prepare = async (p: PlannedRow) => {
     const result = await prepareOccurrence(p.seriesId, p.at)
     if (result.error || !result.id) return void toast.error(result.error ?? t('common.error'))
-    router.push(`/meetings/${result.id}`)
+    openMeeting(result.id)
   }
   const date = useMemo(
     () => new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { dateStyle: 'medium' }),

@@ -90,52 +90,37 @@ describe('project reminders and meetings access', () => {
     await payload.destroy?.()
   })
 
-  it('lets every member edit, but only the creator and admins delete', async () => {
-    const make = () =>
-      payload.create({
-        collection: 'project-reminders',
-        data: { kind: 'reminder', project: project.id, start: new Date().toISOString(), title: 'cal-test' },
-        ...asU(creator),
-      })
-    const first = await make()
-    const edited = await payload.update({
-      collection: 'project-reminders',
-      data: { description: 'agenda' },
-      id: first.id,
-      ...asU(other),
-    })
-    expect(edited.description).toBe('agenda')
-    await expect(
-      payload.delete({ collection: 'project-reminders', id: first.id, ...asU(other) }),
-    ).rejects.toThrow()
-    await payload.delete({ collection: 'project-reminders', id: first.id, ...asU(creator) })
-    const second = await make()
-    await payload.delete({ collection: 'project-reminders', id: second.id, ...asU(owner) })
-  })
-
-  it('keeps mentions to project people and notifies them once', async () => {
+  it('keeps a reminder personal: only its creator sees, changes and deletes it', async () => {
     const reminder = await payload.create({
       collection: 'project-reminders',
       data: {
         kind: 'reminder',
-        mentions: [other.id, outsider.id, creator.id],
+        mentions: [other.id],
         project: project.id,
         start: new Date().toISOString(),
-        title: 'cal-test mention',
+        title: 'cal-test',
       },
       ...asU(creator),
     })
-    expect(reminder.mentions?.map((m) => (typeof m === 'object' ? m.id : m)).sort()).toEqual(
-      [creator.id, other.id].sort(),
-    )
-    await payload.update({ collection: 'project-reminders', data: { title: 'cal-test mention 2' }, id: reminder.id, ...asU(other) })
-    const notes = await payload.find({
-      collection: 'notifications',
-      overrideAccess: true,
-      where: { type: { equals: 'reminder' } },
+    // A personal reminder has neither a project nor mentions.
+    expect(reminder.project ?? null).toBeNull()
+    expect(reminder.mentions ?? []).toEqual([])
+    for (const someone of [other, owner]) {
+      const found = await payload.find({ collection: 'project-reminders', where: { id: { equals: reminder.id } }, ...asU(someone) })
+      expect(found.totalDocs).toBe(0)
+      await expect(
+        payload.update({ collection: 'project-reminders', data: { description: 'x' }, id: reminder.id, ...asU(someone) }),
+      ).rejects.toThrow()
+      await expect(payload.delete({ collection: 'project-reminders', id: reminder.id, ...asU(someone) })).rejects.toThrow()
+    }
+    const edited = await payload.update({
+      collection: 'project-reminders',
+      data: { description: 'agenda' },
+      id: reminder.id,
+      ...asU(creator),
     })
-    // Only `other`: the author is never notified, the outsider was dropped, an edit re-notifies nobody.
-    expect(notes.docs.map((n) => (typeof n.recipient === 'object' ? n.recipient.id : n.recipient))).toEqual([other.id])
+    expect(edited.description).toBe('agenda')
+    await payload.delete({ collection: 'project-reminders', id: reminder.id, ...asU(creator) })
   })
 
   it('shows a meeting to its creator, attendees and the owner only', async () => {

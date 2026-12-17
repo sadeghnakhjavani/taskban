@@ -85,6 +85,8 @@ export const MeetingDetail: React.FC<{
   canDelete: boolean
   meId: number
   meeting: MeetingRow
+  /** Set when the meeting shows in a dialog over another page. */
+  overlay?: { close: () => void; dirty: (value: boolean) => void; reload: () => void }
   people: Person[]
   projectMembers: number[]
   projects: MeetingProject[]
@@ -96,6 +98,7 @@ export const MeetingDetail: React.FC<{
   canDelete,
   meId,
   meeting,
+  overlay,
   people,
   projectMembers,
   projects,
@@ -164,6 +167,8 @@ export const MeetingDetail: React.FC<{
   }
   const dirty = JSON.stringify(form()) !== JSON.stringify(saved)
 
+  useEffect(() => overlay?.dirty(dirty), [dirty]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Leaving with unsaved changes asks first.
   useEffect(() => {
     if (!dirty) return
@@ -178,6 +183,7 @@ export const MeetingDetail: React.FC<{
     try {
       await saveMeeting(meeting.id, form(list))
       router.refresh()
+      overlay?.reload()
       return true
     } catch (err) {
       toast.error(err instanceof Error && err.message !== 'error' ? err.message : t('common.error'))
@@ -441,13 +447,15 @@ export const MeetingDetail: React.FC<{
   return (
     <div className="flex flex-col gap-5">
       <header className="tb-rise flex flex-col gap-3">
-        <Link
-          className="flex min-h-8 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary"
-          href="/meetings"
-        >
-          <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
-          {t('meetings.back')}
-        </Link>
+        {!overlay && (
+          <Link
+            className="flex min-h-8 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary"
+            href="/meetings"
+          >
+            <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
+            {t('meetings.back')}
+          </Link>
+        )}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -675,7 +683,11 @@ export const MeetingDetail: React.FC<{
           canDelete={canDelete}
           meId={meId}
           meeting={{ ...meeting, attendees }}
-          onClose={() => setEditing(false)}
+          onClose={() => {
+            setEditing(false)
+            overlay?.reload()
+          }}
+          onDeleted={overlay?.close}
           people={people}
           projects={projects}
           workspaceId={meeting.workspace}

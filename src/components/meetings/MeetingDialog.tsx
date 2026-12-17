@@ -38,6 +38,7 @@ import {
 import { ScopeChoice } from '@/components/calendar/ReminderDialog'
 import type { MeetingRow } from '@/lib/meetingTypes'
 import { describeRecurrence, sameRule, type Recurrence } from '@/lib/recurrence'
+import { openMeeting } from '@/components/shell/openMeeting'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
@@ -233,13 +234,13 @@ export const MeetingDialog: React.FC<{
           ? {
               action: {
                 label: t('meetings.openPage'),
-                onClick: () => router.push(`/meetings/${doc.id}`),
+                onClick: () => openMeeting(doc.id),
               },
             }
           : undefined,
       )
-      if (!meeting && doc && !stay) router.push(`/meetings/${doc.id}`)
-      else router.refresh()
+      if (!meeting && doc && !stay) openMeeting(doc.id)
+      router.refresh()
       onClose()
     } catch (err) {
       toast.error(err instanceof Error && err.message !== 'error' ? err.message : t('common.error'))

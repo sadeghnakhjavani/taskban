@@ -2,7 +2,6 @@
 
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -13,6 +12,7 @@ import {
   type SeriesInfo,
 } from '@/app/(app)/seriesActions'
 import { SeriesStrip } from '@/components/board/SeriesStrip'
+import { openMeeting } from '@/components/shell/openMeeting'
 import { useI18n } from '@/providers/I18n'
 
 const navButton =
@@ -27,7 +27,6 @@ export const SeriesNav: React.FC<{ meetingId: number; seriesId: number }> = ({
   seriesId,
 }) => {
   const { dir, t } = useI18n()
-  const router = useRouter()
   const [info, setInfo] = useState<null | SeriesInfo>(null)
   const [opening, setOpening] = useState(false)
   useEffect(() => {
@@ -53,7 +52,7 @@ export const SeriesNav: React.FC<{ meetingId: number; seriesId: number }> = ({
     const result = await prepareOccurrence(seriesId, at)
     setOpening(false)
     if (result.error || !result.id) return void toast.error(result.error ?? t('common.error'))
-    router.push(`/meetings/${result.id}`)
+    openMeeting(result.id)
   }
 
   return (

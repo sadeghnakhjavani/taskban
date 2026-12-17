@@ -28,6 +28,7 @@ import { EmptyState } from '@/components/shell/Page'
 import { dueOn } from '@/lib/calendar'
 import type { MeetingRow } from '@/lib/meetingTypes'
 import type { CalendarPrefs } from '@/lib/personalTrash'
+import { openMeeting as showMeeting } from '@/components/shell/openMeeting'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
@@ -280,7 +281,7 @@ export const MyCalendar: React.FC<{
                       void prepareOccurrence(plannedMeeting.seriesId, plannedMeeting.at).then(
                         (result) =>
                           result.id
-                            ? router.push(`/meetings/${result.id}`)
+                            ? showMeeting(result.id)
                             : toast.error(result.error ?? t('common.error')),
                       ),
                   }

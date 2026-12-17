@@ -360,7 +360,7 @@ export default async function Dashboard() {
       .filter((r) => r.allDay || r.at >= now)
       .map((r) => ({
         at: r.at,
-        href: '/calendar?view=w&type=reminder',
+        href: `/calendar?view=w&type=reminder&reminder=${r.id}&at=${new Date(r.at).toISOString()}`,
         key: `r${r.id}-${r.at}`,
         kind: 'reminder' as const,
         sub: t('quick.reminder'),

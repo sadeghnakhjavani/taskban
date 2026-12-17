@@ -73,11 +73,12 @@ export const ProjectReminders: CollectionConfig = {
       checkRepeat,
       setCreatedBy('createdBy'),
       // People cannot make holidays, and a personal reminder has neither mentions nor a project.
-      ({ data, originalDoc, req }) => {
+      ({ data, operation, originalDoc, req }) => {
         if (!isPanelUser(req.user)) {
           data.kind = originalDoc?.kind ?? 'reminder'
           data.mentions = []
-          if (!originalDoc) data.project = null
+          // `originalDoc` is an empty object on create, so ask for the operation.
+          if (operation === 'create') data.project = null
         }
         return data
       },

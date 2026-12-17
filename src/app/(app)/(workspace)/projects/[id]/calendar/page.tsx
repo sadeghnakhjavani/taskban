@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: 'Calendar' }
 
 /** The project's cards, holidays and birthdays by day. Read as the viewer. */
 export default async function ProjectCalendarPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id, payload, role, user } = await loadProject((await params).id)
+  const { id, payload, project, role, user } = await loadProject((await params).id)
   // Due occurrences first, so a planned one is never drawn beside its real card.
   await ensureDueSeries(payload)
   const [rows, reminders, planned] = await Promise.all([
@@ -63,6 +63,8 @@ export default async function ProjectCalendarPage({ params }: { params: Promise<
       reminders={items}
       isAdmin={role === 'admin'}
       projectId={id}
+      projectName={project.name}
+      color={project.color ?? null}
     />
   )
 }

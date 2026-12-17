@@ -10,7 +10,7 @@ import {
   ListChecks,
   Paperclip,
   PencilLine,
-  EllipsisVertical,
+  Ellipsis,
   Eye,
   EyeOff,
   Plus,
@@ -203,7 +203,7 @@ export const CardFace: React.FC<{
   return (
     <div
       className={cn(
-        'flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-colors',
+        'flex flex-col gap-1.5 rounded-lg border bg-card px-3 py-2 shadow-[0_1px_2px_rgb(0_0_0/0.06)] transition-colors dark:bg-muted',
         overlay
           ? 'rotate-2 cursor-grabbing border-primary/40 shadow-xl'
           : 'hover:border-primary/30',
@@ -214,7 +214,7 @@ export const CardFace: React.FC<{
     >
       {cover && (
         // The whole image, centred (a tall or wide one is not cropped).
-        <span className="-mx-3 flex max-h-44 justify-center bg-muted/50">
+        <span className="-mx-3 flex max-h-44 justify-center bg-foreground/5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             alt=""
@@ -224,6 +224,21 @@ export const CardFace: React.FC<{
             src={cover}
           />
         </span>
+      )}
+      {labels.length > 0 && (
+        // Colour strips, as on a physical card; the name shows on hover and to screen readers.
+        <ul className={cn('flex flex-wrap gap-1', !cover && 'pt-1')}>
+          {labels.map((l) => (
+            <li
+              key={l.id}
+              className="h-2 w-10 rounded-full"
+              style={{ background: l.color }}
+              title={l.name}
+            >
+              <span className="sr-only">{l.name}</span>
+            </li>
+          ))}
+        </ul>
       )}
       <p className="flex items-start gap-2 text-sm font-medium leading-6">
         <button
@@ -284,26 +299,14 @@ export const CardFace: React.FC<{
             </span>
           )}
         </span>
-        {people.length > 0 && (
-          <span className="ms-auto flex shrink-0 -space-x-1.5 pt-0.5">
-            {people.slice(0, 3).map((m) => (
-              <Avatar
-                key={m.id}
-                className="size-6 ring-2 ring-card"
-                id={m.id}
-                name={m.name}
-                src={m.avatarUrl}
-              />
-            ))}
-          </span>
-        )}
       </p>
       {(dueText ||
         task.checklist.total > 0 ||
         task.attachments > 0 ||
         task.archived ||
+        people.length > 0 ||
         (task.completed && task.approvers.length > 0)) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ps-6 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {task.completed && task.approvers.length > 0 && (
             <span
               className={cn(
@@ -326,7 +329,7 @@ export const CardFace: React.FC<{
             </span>
           )}
           {task.archived && (
-            <span className="flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-medium">
+            <span className="flex items-center gap-1 rounded-md bg-foreground/[0.06] px-1.5 py-0.5 font-medium">
               <Archive aria-hidden className="size-3.5" />
               {t('card.archived')}
             </span>
@@ -335,7 +338,7 @@ export const CardFace: React.FC<{
             <span
               className={cn(
                 'flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium',
-                overdue ? 'bg-destructive/10 text-destructive-foreground' : 'bg-muted',
+                overdue ? 'bg-destructive/10 text-destructive-foreground' : 'bg-foreground/[0.06]',
               )}
             >
               <CalendarClock aria-hidden className="size-3.5" />
@@ -369,19 +372,19 @@ export const CardFace: React.FC<{
               <span dir="ltr">{formatNumber(task.attachments, locale)}</span>
             </span>
           )}
-        </div>
-      )}
-      {labels.length > 0 && (
-        <div className="flex flex-wrap gap-1 ps-6">
-          {labels.map((l) => (
-            <span
-              key={l.id}
-              className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-[0.7rem] font-medium text-foreground/80"
-            >
-              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: l.color }} />
-              {l.name}
+          {people.length > 0 && (
+            <span className="ms-auto flex shrink-0 -space-x-1.5">
+              {people.slice(0, 3).map((m) => (
+                <Avatar
+                  key={m.id}
+                  className="size-6 ring-2 ring-card dark:ring-muted"
+                  id={m.id}
+                  name={m.name}
+                  src={m.avatarUrl}
+                />
+              ))}
             </span>
-          ))}
+          )}
         </div>
       )}
       {footer}
@@ -406,7 +409,7 @@ const SortableCard: React.FC<{
     <li
       ref={setNodeRef}
       className={cn(
-        'tb-card cursor-pointer touch-manipulation rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        'tb-card cursor-pointer touch-manipulation rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary',
         canDrag && 'active:cursor-grabbing',
         isDragging && 'opacity-40',
       )}
@@ -443,6 +446,9 @@ const progressOf = (tasks: BoardTask[]) =>
   )
 
 const STATUS_ICON = { doing: CircleDot, done: CircleCheck, todo: CircleDashed }
+
+/** The panel a column's header, cards and "add a card" sit in. */
+const COLUMN_SURFACE = 'border border-transparent bg-muted dark:border-border dark:bg-sidebar'
 
 const StatusColumn: React.FC<{
   canAddCards: boolean
@@ -487,101 +493,95 @@ const StatusColumn: React.FC<{
   const pct = percentOf(done, total)
   const num = (n: number) => formatNumber(n, locale)
 
+  const header = (
+    <header className="flex min-h-9 shrink-0 items-center gap-2 ps-2">
+      <StatusIcon
+        aria-hidden
+        className={cn(
+          'size-4 shrink-0',
+          status === 'done' ? 'text-success' : 'text-muted-foreground',
+        )}
+      />
+      <h2 className="min-w-0 flex-1 truncate text-sm font-semibold leading-6" title={title}>
+        {title}
+        <span className="ms-2 font-normal text-muted-foreground tabular-nums">
+          {num(live.length)}
+        </span>
+      </h2>
+      {showProgress && total > 0 && (
+        <span
+          aria-label={t('board.column.progress')}
+          aria-valuemax={100}
+          aria-valuemin={0}
+          aria-valuenow={pct}
+          aria-valuetext={t('board.column.progressValue', { done, total })}
+          className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums"
+          role="progressbar"
+          title={`${t('board.column.progress')}: ${t('board.column.progressValue', { done, total })}`}
+        >
+          <span aria-hidden className="h-1 w-12 overflow-hidden rounded-full bg-foreground/10">
+            <span
+              className="block h-full rounded-full bg-foreground/60"
+              style={{ width: `${pct}%` }}
+            />
+          </span>
+          {num(pct)}
+          {locale === 'fa' ? '٪' : '%'}
+        </span>
+      )}
+      <DropdownMenu dir={dir} modal={false}>
+        <DropdownMenuTrigger
+          aria-label={t('board.column.menu')}
+          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:bg-foreground/[0.06] focus-visible:outline-none"
+          title={t('board.column.menu')}
+        >
+          <Ellipsis aria-hidden className="size-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuItem onSelect={() => setShowArchived(!showArchived)}>
+            {showArchived ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+            {t(showArchived ? 'board.column.hideArchived' : 'board.column.showArchived')}
+            {!showArchived && archivedCount > 0 && (
+              <span className="ms-auto rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">
+                {num(archivedCount)}
+              </span>
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="flex items-center gap-1.5">
+            <ArrowDownUp aria-hidden className="size-3.5" />
+            {t('board.sort')}
+          </DropdownMenuLabel>
+          <DropdownMenuRadioGroup onValueChange={(value) => onSort(value as Sort)} value={sort}>
+            {SORTS.map((value) => (
+              <DropdownMenuRadioItem key={value} value={value}>
+                {t(SORT_LABEL[value])}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </header>
+  )
+
   return (
     <section
       ref={setNodeRef}
       aria-label={title}
-      className="flex max-h-[calc(var(--board-h,calc(100dvh_-_12rem))_-_1rem)] w-[min(20.5rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-2"
-    >
-      <header className="flex min-h-11 items-center gap-2 border-b ps-1">
-        <StatusIcon
-          aria-hidden
-          className={cn('size-4 shrink-0', status === 'done' ? 'text-success' : 'text-muted-foreground')}
-        />
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold leading-6" title={title}>
-          {title}
-          <span className="ms-2 font-normal text-muted-foreground tabular-nums">{num(live.length)}</span>
-        </h2>
-        {showProgress && total > 0 && (
-          <span
-            aria-label={t('board.column.progress')}
-            aria-valuemax={100}
-            aria-valuemin={0}
-            aria-valuenow={pct}
-            aria-valuetext={t('board.column.progressValue', { done, total })}
-            className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums"
-            role="progressbar"
-            title={`${t('board.column.progress')}: ${t('board.column.progressValue', { done, total })}`}
-          >
-            <span aria-hidden className="h-1 w-12 overflow-hidden rounded-full bg-foreground/10">
-              <span className="block h-full rounded-full bg-foreground/60" style={{ width: `${pct}%` }} />
-            </span>
-            {num(pct)}
-            {locale === 'fa' ? '٪' : '%'}
-          </span>
-        )}
-        <DropdownMenu dir={dir} modal={false}>
-          <DropdownMenuTrigger
-            aria-label={t('board.column.menu')}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none"
-            title={t('board.column.menu')}
-          >
-            <EllipsisVertical aria-hidden className="size-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-60">
-            <DropdownMenuItem onSelect={() => setShowArchived(!showArchived)}>
-              {showArchived ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-              {t(showArchived ? 'board.column.hideArchived' : 'board.column.showArchived')}
-              {!showArchived && archivedCount > 0 && (
-                <span className="ms-auto rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">
-                  {num(archivedCount)}
-                </span>
-              )}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="flex items-center gap-1.5">
-              <ArrowDownUp aria-hidden className="size-3.5" />
-              {t('board.sort')}
-            </DropdownMenuLabel>
-            <DropdownMenuRadioGroup onValueChange={(value) => onSort(value as Sort)} value={sort}>
-              {SORTS.map((value) => (
-                <DropdownMenuRadioItem key={value} value={value}>
-                  {t(SORT_LABEL[value])}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </header>
-
-      {canAddCards && (
-        <button
-          data-shortcut="new"
-          className="flex min-h-10 w-full shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          onClick={onAddCard}
-          type="button"
-        >
-          <Plus aria-hidden className="size-4" />
-          {t('board.card.add')}
-          {hasNewDraft && (
-            <span className="rounded-full bg-amber-500/15 px-1.5 text-[0.65rem] font-medium text-amber-700 dark:text-amber-300">
-              {t('draft.badge')}
-            </span>
-          )}
-        </button>
+      className={cn(
+        'flex max-h-[calc(var(--board-h,calc(100dvh_-_12rem))_-_1rem)] w-[min(18.5rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-1.5 rounded-2xl p-2 transition-shadow max-sm:w-[min(20.5rem,calc(100vw-3rem))]',
+        COLUMN_SURFACE,
+        isOver && 'ring-2 ring-ring/40',
       )}
+    >
+      {header}
 
       <SortableContext
         items={tasks.map((task) => taskKey(task.id))}
         strategy={verticalListSortingStrategy}
       >
         {/* `relative` keeps the cards' sr-only text inside the list; otherwise it overflows the board. */}
-        <ol
-          className={cn(
-            'relative -mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain rounded-xl px-1 py-0.5 transition-colors [scrollbar-width:thin]',
-            isOver && 'bg-primary/5',
-          )}
-        >
+        <ol className="relative -mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain px-1 py-0.5 [scrollbar-width:thin]">
           {tasks.map((task) => (
             <SortableCard
               key={task.id}
@@ -595,6 +595,23 @@ const StatusColumn: React.FC<{
           ))}
         </ol>
       </SortableContext>
+
+      {canAddCards && (
+        <button
+          data-shortcut="new"
+          className="flex min-h-9 w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          onClick={onAddCard}
+          type="button"
+        >
+          <Plus aria-hidden className="size-4" />
+          {t('board.card.add')}
+          {hasNewDraft && (
+            <span className="rounded-full bg-amber-500/15 px-1.5 text-[0.65rem] font-medium text-amber-700 dark:text-amber-300">
+              {t('draft.badge')}
+            </span>
+          )}
+        </button>
+      )}
     </section>
   )
 }
@@ -676,7 +693,6 @@ export const Board: React.FC<{
   // A drop over the card it started from also fires a click; don't open the form for it.
   const lastDragEnd = useRef(0)
   const scroller = useRef<HTMLDivElement>(null)
-
   // The page itself never scrolls: the columns fill what is left of the window
   // and scroll on their own. `tb-board-lock` (globals.css) holds the page still.
   useLayoutEffect(() => {
@@ -685,22 +701,45 @@ export const Board: React.FC<{
     const root = document.documentElement
     root.classList.add('tb-board-lock')
     const fit = () => {
+      // A phone turned sideways may arrive scrolled; the locked page could not scroll back.
+      window.scrollTo(0, 0)
       const top = el.getBoundingClientRect().top + window.scrollY
       // Phones keep the tab bar and its + button clear below the lists.
       const reserve =
-        window.innerWidth >= 1024 ? '1.5rem' : '7rem - env(safe-area-inset-bottom, 0px)'
+        window.innerWidth >= 1024 ? '1.5rem' : '5.25rem - env(safe-area-inset-bottom, 0px)'
       el.style.setProperty('--board-h', `max(15rem, calc(100dvh - ${top}px - ${reserve}))`)
     }
     fit()
     window.addEventListener('resize', fit)
     const ro = new ResizeObserver(fit)
     ro.observe(el.closest('main') ?? document.body)
+    // The lists grow as the title row folds away (`tb-compact`).
+    const head = document.querySelector('.tb-project-head')
+    if (head) ro.observe(head)
     return () => {
       window.removeEventListener('resize', fit)
       ro.disconnect()
       root.classList.remove('tb-board-lock')
     }
   }, [])
+
+  // Phones: panned to another column, the title row follows the list now in the middle.
+  // (Scrolling a list itself is handled with the tabs, in `ProjectNav`.)
+  const onBoardPan = ({ currentTarget, target }: React.UIEvent<HTMLDivElement>) => {
+    if (target !== currentTarget) return
+    const box = currentTarget.getBoundingClientRect()
+    const middle = box.left + box.width / 2
+    const column = [...currentTarget.children].find((child) => {
+      const { left, right } = child.getBoundingClientRect()
+      return left <= middle && right >= middle
+    })
+    const list = column?.querySelector('ol')
+    if (!list) return
+    const root = document.documentElement
+    if (list.scrollTop > 8 && list.scrollHeight - list.clientHeight > 64)
+      root.classList.add('tb-compact')
+    else if (list.scrollTop <= 0) root.classList.remove('tb-compact')
+  }
 
   const taskIdOf = (key: number | string) => Number(String(key).slice(2))
   const columnOf = (key: number | string, cols: Columns = columns): null | TaskStatus => {
@@ -841,7 +880,8 @@ export const Board: React.FC<{
       >
         <div
           ref={scroller}
-          className="tb-rise -mx-4 flex snap-x items-start gap-3 scroll-px-4 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pb-4 max-lg:-mb-8 [scrollbar-width:thin] sm:-mx-6 sm:scroll-px-6 sm:px-6"
+          onScroll={onBoardPan}
+          className="tb-rise -mx-4 flex snap-x items-start gap-3 scroll-px-4 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pb-4 max-lg:-mb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-6 sm:scroll-px-6 sm:px-6"
         >
           {STATUSES.map((status) => (
             <StatusColumn

@@ -26,6 +26,17 @@ export const ScrollTabs: React.FC<React.ComponentProps<'div'>> = ({ children, cl
     reveal(ref.current?.querySelector('[aria-current],[aria-selected="true"]'), true)
   })
 
+  // The box itself may change width (the project's mark joining the row on a phone).
+  useEffect(() => {
+    const box = ref.current
+    if (!box) return
+    const ro = new ResizeObserver(() =>
+      reveal(box.querySelector('[aria-current],[aria-selected="true"]'), false),
+    )
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [])
+
   return (
     <div
       {...props}

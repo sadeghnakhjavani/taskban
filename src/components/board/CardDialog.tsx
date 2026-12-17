@@ -1250,7 +1250,7 @@ export const CardDialog: React.FC<{
           onSubmit={submit}
         >
           {/* Mobile: a bottom sheet. A new card has just the small close mark of the other "new …"
-          sheets; an existing one keeps a top bar (card tools) with the close mark. */}
+          sheets; an existing one has a borderless row: the card tools, then the same mark, at the end. */}
           {!editing && (
             <button
               aria-label={t('common.cancel')}
@@ -1262,25 +1262,16 @@ export const CardDialog: React.FC<{
             </button>
           )}
           {editing && (
-            <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-background/95 px-2 py-1.5 backdrop-blur sm:hidden">
-              <button
-                aria-label={t('common.cancel')}
-                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted"
-                onClick={requestClose}
-                type="button"
-              >
-                <X aria-hidden className="size-5" />
-              </button>
-              <span className="min-w-0 flex-1">{pills}</span>
-              {tools}
+            <div className="sticky top-0 z-10 -mt-2 flex shrink-0 items-center gap-0.5 bg-background px-2 sm:hidden">
+              <span className="min-w-0 flex-1 px-1">{pills}</span>
               {editing && !readOnly && (
                 <DropdownMenu dir={dir}>
                   <DropdownMenuTrigger
                     aria-label={t('card.moreActions')}
-                    className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted"
+                    className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground active:bg-muted"
                     disabled={loading}
                   >
-                    <Ellipsis aria-hidden className="size-5" />
+                    <Ellipsis aria-hidden className="size-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
                     <DropdownMenuItem
@@ -1307,6 +1298,15 @@ export const CardDialog: React.FC<{
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              {tools}
+              <button
+                aria-label={t('common.cancel')}
+                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground opacity-70 active:bg-muted"
+                onClick={requestClose}
+                type="button"
+              >
+                <X aria-hidden className="size-4" />
+              </button>
             </div>
           )}
           {/* Fields on one side, the conversation on the other (stacked on narrow screens). */}

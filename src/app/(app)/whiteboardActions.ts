@@ -123,14 +123,20 @@ export async function saveScene(id: number, elements: unknown, preview?: null | 
   if (JSON.stringify(merged).length > MAX_SCENE_BYTES) return { error: t('whiteboard.tooBig') }
   const svg =
     preview === null ? null : typeof preview === 'string' && preview.length < 400_000 && preview.startsWith('<svg') ? preview : undefined
-  await payload.update({
-    collection: 'whiteboards',
-    data: { scene: { elements: merged }, ...(svg !== undefined ? { preview: svg } : {}) },
-    depth: 0,
-    id,
-    overrideAccess: false,
-    user,
-  })
+  const write = (data: Partial<Whiteboard>) =>
+    payload.update({ collection: 'whiteboards', data, depth: 0, id, overrideAccess: false, user })
+  const scene = { elements: merged }
+  try {
+    await write({ scene, ...(svg !== undefined ? { preview: svg } : {}) })
+  } catch (err) {
+    payload.logger.error({ err, msg: `whiteboard ${id}: save failed` })
+    // A rejected cover must not cost the drawing.
+    try {
+      await write({ scene })
+    } catch {
+      return { error: t('common.error') }
+    }
+  }
   return { ok: true }
 }
 
@@ -165,6 +171,8 @@ export async function saveFiles(id: number, files: BoardFile[]): Promise<Result>
         f.dataURL.startsWith(`data:${f.mimeType}`) &&
         f.dataURL.length <= MAX_FILE_BYTES * 1.4,
     )
+  // A skipped image would be lost on reload: say so.
+  if (valid.length < files.length) return { error: t('whiteboard.imageRejected') }
   if (!valid.length) return { ok: true }
   const { docs } = await payload.find({
     collection: 'whiteboard-files',

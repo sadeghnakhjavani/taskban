@@ -475,7 +475,11 @@ export const ProjectTasks: React.FC<
                         key={l.id}
                         className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-[0.7rem] font-medium text-foreground/80"
                       >
-                        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: l.color }} />
+                        <span
+                          aria-hidden
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ background: l.color }}
+                        />
                         {l.name}
                       </span>
                     ))}
@@ -884,24 +888,29 @@ export const ProjectTasks: React.FC<
   return (
     <section
       aria-label={t(trash ? 'list.trash' : across ? 'nav.tasks' : 'project.tab.tasks')}
-      className="tb-rise flex flex-col gap-3"
+      // Phones, a project's tabs: the search box and the buttons keep the Files tab's 12px.
+      className={cn('tb-rise flex flex-col gap-3 max-sm:[&>div>ul]:mt-1', !across && 'max-sm:pt-2')}
     >
-      <FilterBar
-        active={filtered}
-        detached
-        hideToggle
-        onOpenChange={setFiltersOpen}
-        open={filtersOpen}
-        onClear={() => setFilters((f) => ({ ...NONE, sort: f.sort, status: f.status }))}
-        onSearch={(v) => set('q', v)}
-        search={t('ptasks.search')}
-        value={filters.q}
-      >
-        {pills}
-      </FilterBar>
-      {trash && <TrashNote />}
-
       <DataTable
+        header={
+          <div className="flex flex-col gap-3 sm:mb-1">
+            <FilterBar
+              active={filtered}
+              detached
+              hideToggle
+              onOpenChange={setFiltersOpen}
+              open={filtersOpen}
+              onClear={() => setFilters((f) => ({ ...NONE, sort: f.sort, status: f.status }))}
+              onSearch={(v) => set('q', v)}
+              search={t('ptasks.search')}
+              value={filters.q}
+            >
+              {pills}
+            </FilterBar>
+            {trash && <TrashNote />}
+          </div>
+        }
+        search={{ label: t('ptasks.search'), onChange: (v) => set('q', v), value: filters.q }}
         toolbarStart={phoneNew}
         toolbar={
           <>

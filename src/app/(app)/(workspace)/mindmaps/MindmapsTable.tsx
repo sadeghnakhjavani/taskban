@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { FilterBar, useFilterFold } from '@/components/ui/filter-bar'
+import { PhoneToolbar } from '@/components/ui/phone-toolbar'
 import { localizeDigits } from '@/lib/i18n/digits'
 import { normalize } from '@/lib/search'
 import { replaceQuery } from '@/lib/taskFilters'
@@ -182,20 +183,23 @@ export const MindmapsTable: React.FC<{
           value={q}
         >
           {pills}
-          {trash && (
-rows.length > 0 && <EmptyTrashButton kind="mindmaps" />
-          )}
+          {trash && rows.length > 0 && <EmptyTrashButton kind="mindmaps" />}
         </FilterBar>
-        {/* Phones: no title or count; sort, filters and the trash sit in one row under the search. */}
-        <div className="flex items-center justify-end gap-2 sm:hidden">
-          <Button
-            className="me-auto h-9 rounded-xl px-4 shadow-sm"
-            onClick={() => document.querySelector<HTMLElement>('[data-shortcut="new"]')?.click()}
-            type="button"
-          >
-            <Plus aria-hidden className="size-4" />
-            {t('mindmaps.new')}
-          </Button>
+        <PhoneToolbar
+          below={!trash && filterFold.below(pills, active, clear)}
+          rowClassName="sm:hidden"
+          search={{ label: t('mindmaps.search'), onChange: (value) => write('q', value), value: q }}
+          start={
+            <Button
+              className="h-9 rounded-xl px-4 shadow-sm"
+              onClick={() => document.querySelector<HTMLElement>('[data-shortcut="new"]')?.click()}
+              type="button"
+            >
+              <Plus aria-hidden className="size-4" />
+              {t('mindmaps.new')}
+            </Button>
+          }
+        >
           {trash && rows.length > 0 && <EmptyTrashButton kind="mindmaps" />}
           {!trash && (
             <DropdownMenu dir={dir}>
@@ -219,8 +223,7 @@ rows.length > 0 && <EmptyTrashButton kind="mindmaps" />
           )}
           {!trash && filterFold.toggle(active)}
           {trashLink}
-        </div>
-        {!trash && filterFold.below(pills, active, clear)}
+        </PhoneToolbar>
         {trash && <TrashNote />}
         {shown.length === 0 ? (
           <EmptyState

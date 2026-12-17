@@ -49,12 +49,16 @@ const Excalidraw = dynamic(async () => (await loadExcalidraw()).Excalidraw, {
 
 const SAVE_DELAY = 1200
 const POINTER_EVERY = 40
+/** While something is unsaved after a failure, try again this often. */
+const RETRY_EVERY = 15_000
 
 export type BoardRef = { id: number } | { token: string }
 
 export type EditorPresence = {
-  /** Saves pending changes now (before leaving the board). */
-  flush: () => Promise<void>
+  /** Downloads the board as it is in this tab: a PNG that carries the scene (opens by dropping it on a board). */
+  exportBackup: (name: string) => Promise<void>
+  /** Saves pending changes now (before leaving the board); false if some of the work is not stored. */
+  flush: () => Promise<boolean>
   members: RealtimeMember[]
   saving: SaveState
   self: null | RealtimeMember
@@ -95,6 +99,11 @@ export const WhiteboardEditor: React.FC<{
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const dirty = useRef(false)
   const savingNow = useRef<Promise<void> | null>(null)
+  const failed = useRef(false)
+  // Images added here that the server does not have yet.
+  const unsentFiles = useRef(new Map<string, BoardFile>())
+  const uploading = useRef<Promise<void>>(Promise.resolve())
+  const [filesFailed, setFilesFailed] = useState(false)
   const lastPointer = useRef(0)
   const [saving, setSaving] = useState<SaveState>('saved')
   const [collaborators, setCollaborators] = useState(new Map<SocketId, Collaborator>())
@@ -137,67 +146,103 @@ export const WhiteboardEditor: React.FC<{
     [board],
   )
 
+  /** Whether an image still on the board is missing from the server. */
+  const imagesUnsent = useCallback(() => {
+    if (!unsentFiles.current.size || !api.current) return false
+    return fileIdsOf(api.current.getSceneElements() as unknown as SceneElement[]).some((id) => unsentFiles.current.has(id))
+  }, [])
+
+  const toastOnce = useCallback((message: string) => {
+    if (deniedOnce.current) return
+    deniedOnce.current = true
+    toast.error(message)
+  }, [])
+
+  /** Uploads the waiting images, one request each (a request has a size limit). */
+  const sendFiles = useCallback(() => {
+    uploading.current = uploading.current.then(async () => {
+      if (!boardId) return
+      for (const f of [...unsentFiles.current.values()]) {
+        const result = await saveFiles(boardId, [f]).catch(() => ({ error: t('common.error') }))
+        if (result.error) toastOnce(result.error)
+        else unsentFiles.current.delete(f.id)
+      }
+      setFilesFailed(imagesUnsent())
+    })
+    return uploading.current
+  }, [boardId, imagesUnsent, t, toastOnce])
+
   const uploadFiles = useCallback(
-    async (files: BinaryFiles) => {
+    (files: BinaryFiles) => {
       if (!boardId) return
       const fresh = Object.values(files).filter((f) => !knownFiles.current.has(f.id))
       if (!fresh.length) return
-      fresh.forEach((f) => knownFiles.current.add(f.id))
-      const result = await saveFiles(
-        boardId,
-        fresh.map((f) => ({ created: f.created, dataURL: f.dataURL, id: f.id, mimeType: f.mimeType })),
-      ).catch(() => ({ error: t('common.error') }))
-      if (result.error) {
-        fresh.forEach((f) => knownFiles.current.delete(f.id))
-        toast.error(result.error)
+      for (const f of fresh) {
+        knownFiles.current.add(f.id)
+        unsentFiles.current.set(f.id, { created: f.created, dataURL: f.dataURL, id: f.id, mimeType: f.mimeType })
       }
+      void sendFiles()
     },
-    [boardId, t],
+    [boardId, sendFiles],
   )
 
   /* ------------------------------ saving ------------------------------ */
 
-  const flush = useCallback(async () => {
-    clearTimeout(saveTimer.current)
-    if (!boardId || !dirty.current || !api.current) return
-    if (savingNow.current) await savingNow.current
+  const saveDrawing = useCallback(async () => {
+    if (!boardId || !api.current) return
     dirty.current = false
     setSaving('saving')
     const elements = api.current.getSceneElementsIncludingDeleted()
-    const run = (async () => {
-      // null clears the stored cover (the board is now empty); undefined leaves it as is (the
-      // export failed, which says nothing about what the board actually holds).
-      let preview: null | string | undefined
-      try {
-        const { exportToSvg } = await loadExcalidraw()
-        const live = elements.filter((e) => !e.isDeleted)
-        if (!live.length) preview = null
-        else {
-          const svg = await exportToSvg({
-            appState: { exportBackground: false, exportWithDarkMode: false },
-            elements: live,
-            files: null,
-            skipInliningFonts: true,
-          })
-          preview = svg.outerHTML
-        }
-      } catch {
-        // Unknown: keep whatever cover was already stored.
+    // null clears the stored cover (the board is now empty); undefined leaves it as is (the
+    // export failed, which says nothing about what the board actually holds).
+    let preview: null | string | undefined
+    try {
+      const { exportToSvg } = await loadExcalidraw()
+      const live = elements.filter((e) => !e.isDeleted)
+      if (!live.length) preview = null
+      else {
+        const svg = await exportToSvg({
+          appState: { exportBackground: false, exportWithDarkMode: false },
+          elements: live,
+          files: null,
+          skipInliningFonts: true,
+        })
+        preview = svg.outerHTML
       }
-      const result = await saveScene(boardId, elements, preview).catch(() => ({ error: t('common.error') }))
-      if (result.error) {
-        dirty.current = true
-        setSaving('error')
-        if (!deniedOnce.current) {
-          deniedOnce.current = true
-          toast.error(result.error)
-        }
-      } else setSaving(dirty.current ? 'dirty' : 'saved')
-    })()
-    savingNow.current = run
-    await run
-    savingNow.current = null
-  }, [boardId, t])
+    } catch {
+      // Unknown: keep whatever cover was already stored.
+    }
+    const result = await saveScene(boardId, elements, preview).catch(() => ({ error: t('common.error') }))
+    failed.current = Boolean(result.error)
+    if (result.error) {
+      dirty.current = true
+      setSaving('error')
+      toastOnce(result.error)
+    } else {
+      if (!unsentFiles.current.size) deniedOnce.current = false
+      setSaving(dirty.current ? 'dirty' : 'saved')
+    }
+  }, [boardId, t, toastOnce])
+
+  const flush = useCallback(async () => {
+    clearTimeout(saveTimer.current)
+    if (!boardId || !api.current) return true
+    while (savingNow.current) await savingNow.current
+    if (dirty.current) {
+      savingNow.current = saveDrawing().finally(() => (savingNow.current = null))
+      await savingNow.current
+    }
+    await sendFiles()
+    return !failed.current && !imagesUnsent()
+  }, [boardId, imagesUnsent, saveDrawing, sendFiles])
+
+  const saveState: SaveState = filesFailed && saving !== 'saving' ? 'error' : saving
+
+  useEffect(() => {
+    if (saveState !== 'error') return
+    const retry = setInterval(() => void flush(), RETRY_EVERY)
+    return () => clearInterval(retry)
+  }, [flush, saveState])
 
   const scheduleSave = useCallback(() => {
     dirty.current = true
@@ -209,7 +254,7 @@ export const WhiteboardEditor: React.FC<{
   useEffect(() => {
     const hidden = () => document.visibilityState === 'hidden' && void flush()
     const leave = (e: BeforeUnloadEvent) => {
-      if (!dirty.current) return
+      if (!dirty.current && !savingNow.current && !imagesUnsent()) return
       void flush()
       e.preventDefault()
     }
@@ -220,9 +265,38 @@ export const WhiteboardEditor: React.FC<{
       window.removeEventListener('beforeunload', leave)
       void flush()
     }
-  }, [flush])
+  }, [flush, imagesUnsent])
 
   const [color, setColor] = useState(initialColor)
+
+  const exportBackup = useCallback(
+    async (name: string) => {
+      const editor = api.current
+      if (!editor) return
+      const { exportToBlob, serializeAsJSON } = await loadExcalidraw()
+      const elements = editor.getSceneElements()
+      const files = editor.getFiles()
+      const appState = { ...editor.getAppState(), viewBackgroundColor: NOTE_PALETTE[color]?.[0] || '#ffffff' }
+      let extension = 'excalidraw.png'
+      const blob = await exportToBlob({
+        appState: { ...appState, exportBackground: true, exportEmbedScene: true },
+        elements,
+        files,
+        mimeType: 'image/png',
+      }).catch(() => {
+        // Too large for a picture: the scene file alone.
+        extension = 'excalidraw'
+        return new Blob([serializeAsJSON(elements, appState, files, 'local')], { type: 'application/json' })
+      })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'whiteboard'}.${extension}`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    },
+    [color],
+  )
 
   /* ------------------------------ live room ------------------------------ */
 
@@ -323,8 +397,8 @@ export const WhiteboardEditor: React.FC<{
   }, [collaborators])
 
   useEffect(() => {
-    onPresence?.({ flush, members: live.members, saving, self: live.self, status: live.status })
-  }, [flush, live.members, live.self, live.status, onPresence, saving])
+    onPresence?.({ exportBackup, flush, members: live.members, saving: saveState, self: live.self, status: live.status })
+  }, [exportBackup, flush, live.members, live.self, live.status, onPresence, saveState])
 
   const pickColor = useCallback(
     async (next: string) => {
@@ -372,7 +446,7 @@ export const WhiteboardEditor: React.FC<{
       for (const e of changed) sent.current.set(e.id, e.version)
       live.send('scene:update', { elements: changed })
       scheduleSave()
-      if (changed.some((e) => e.type === 'image')) void uploadFiles(files)
+      if (changed.some((e) => e.type === 'image')) uploadFiles(files)
     },
     [canEdit, live, scheduleSave, uploadFiles],
   )

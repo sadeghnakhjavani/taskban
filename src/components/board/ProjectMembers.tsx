@@ -10,13 +10,24 @@ import { type ProjectMemberRole, setProjectMember } from '@/app/(app)/projectMem
 import { Avatar } from '@/components/shell/Avatar'
 import { InviteDialog } from '@/components/shell/InviteDialog'
 import { MultiFilter } from '@/components/board/MultiFilter'
-import { CREATE_DIALOG, CREATE_FORM, CreateFooter, CreateHeader } from '@/components/shell/CreateForm'
+import {
+  CREATE_DIALOG,
+  CREATE_FORM,
+  CreateFooter,
+  CreateHeader,
+} from '@/components/shell/CreateForm'
 import { DataTable } from '@/components/ui/data-table'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { FilterBar, filterPill, useFilterFold } from '@/components/ui/filter-bar'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { localizeDigits, toAsciiDigits } from '@/lib/i18n/digits'
 import { normalize } from '@/lib/search'
 import type { Teammate } from '@/lib/workspace'
@@ -195,7 +206,7 @@ export const ProjectMembers: React.FC<{
   )
 
   return (
-    <div className="tb-rise flex flex-col gap-4">
+    <div className="tb-rise flex flex-col gap-4 max-sm:pt-2">
       {/* The same header as the other lists: a primary button (here: add), then search and filters. */}
       <div className="max-sm:hidden">{addButton}</div>
       <InviteDialog
@@ -245,7 +256,9 @@ export const ProjectMembers: React.FC<{
                   <UserPlus aria-hidden className="size-4" />
                   {t('invite.title')}
                 </button>
-                <p className="text-xs leading-6 text-muted-foreground">{t('projectMembers.inviteHint')}</p>
+                <p className="text-xs leading-6 text-muted-foreground">
+                  {t('projectMembers.inviteHint')}
+                </p>
               </CreateHeader>
               <CreateFooter
                 disabled={!pick}

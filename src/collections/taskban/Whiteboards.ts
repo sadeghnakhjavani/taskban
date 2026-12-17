@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { ownerOnly, sharedRead, sharedUpdate, userCreate } from '@/access/taskban/shares'
 import { ownedShares } from '@/hooks/taskban/ownedShares'
 import { sharesField } from './Notes'
+import { MAX_FILE_BYTES } from '../../lib/whiteboard'
 
 /**
  * A personal Excalidraw whiteboard (outside any workspace, like notes and mind maps): the owner
@@ -38,7 +39,8 @@ export const Whiteboards: CollectionConfig = {
     /** `{ elements: ExcalidrawElement[] }`, deleted elements kept as tombstones for merging. */
     { name: 'scene', type: 'json' },
     /** A small SVG preview for the list, refreshed by editors on save. */
-    { name: 'preview', type: 'textarea', admin: { hidden: true } },
+    // Payload caps text at 40,000 characters unless a field says otherwise.
+    { name: 'preview', type: 'textarea', admin: { hidden: true }, maxLength: 400_000 },
     /** In the trash since (purged after `PERSONAL_TRASH_DAYS`); only the owner sets it. */
     { name: 'trashedAt', type: 'date', index: true },
     sharesField,
@@ -74,6 +76,6 @@ export const WhiteboardFiles: CollectionConfig = {
     { name: 'board', type: 'relationship', relationTo: 'whiteboards', required: true, index: true },
     { name: 'fileId', type: 'text', required: true, index: true },
     { name: 'mimeType', type: 'text', required: true },
-    { name: 'dataURL', type: 'textarea', required: true },
+    { name: 'dataURL', type: 'textarea', required: true, maxLength: Math.ceil(MAX_FILE_BYTES * 1.4) },
   ],
 }

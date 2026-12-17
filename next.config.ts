@@ -36,6 +36,9 @@ const nextConfig: NextConfig = {
   // Docker image (see Dockerfile): a self-contained server.
   ...(process.env.NEXT_OUTPUT === 'standalone' ? { output: 'standalone' as const } : {}),
   reactStrictMode: true,
+  // Whiteboard saves send the whole scene (up to `MAX_SCENE_BYTES`, 8 MB) or one image through a
+  // server action; the default limit is 1 MB.
+  experimental: { serverActions: { bodySizeLimit: '12mb' } },
   redirects,
   // OAuth discovery for MCP clients (RFC 9728, RFC 8414): served by `src/lib/mcp/endpoints.ts`.
   rewrites: async () => [

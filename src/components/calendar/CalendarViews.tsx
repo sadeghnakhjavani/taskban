@@ -43,6 +43,8 @@ export type CalItem = {
   done?: boolean
   end?: null | string
   href?: string
+  /** Instead of the kind's icon (e.g. a birthday). */
+  icon?: React.ElementType
   key: string
   kind: CalKind
   onOpen?: () => void
@@ -94,7 +96,7 @@ export const CalChip: React.FC<{ flat?: boolean; full?: boolean; item: CalItem }
 }) => {
   const { dir, locale } = useI18n()
   const style = KIND_STYLE[item.kind]
-  const Icon = style.icon
+  const Icon = item.icon ?? style.icon
   const d = new Date(item.start)
   // Flat (Google-like): a timed event is a plain line with a dot; the rest are bars.
   const line = Boolean(flat && !full && !item.allDay && item.kind !== 'task')
@@ -217,6 +219,11 @@ const CELL_ROWS = 3
 /** Coloured bullets on a week card before "+n". */
 const DOTS = 5
 
+const PlainCell: React.FC<{ children: React.ReactNode; className: string; day: Date }> = ({
+  children,
+  className,
+}) => <div className={className}>{children}</div>
+
 /**
  * A month of days with what happens on each. A day press calls `onDay` (desktop), and on phones
  * picks the day, listed under the grid. `toolbar` sits beside the month switcher.
@@ -236,15 +243,31 @@ export const MonthView: React.FC<{
   week?: boolean
   /** A column beside the grid, its top level with the grid's; a function gets the month state. */
   side?: React.ReactNode | ((ctx: MonthCtx) => React.ReactNode)
+  /** `side` hides itself on wide screens: the grid takes its column. */
+  sideHidden?: boolean
   /** At the far end of the header row (e.g. filters). */
   toolbar?: React.ReactNode
   /** The month shown, when its owner keeps it (shared with other views). */
   month?: { d: number; m: number; y: number }
   onMonth?: (month: { d: number; m: number; y: number }) => void
+  /** Sits under other page content (a project's tabs): the pinned header keeps below it. */
+  inset?: boolean
+  /** A row under the header (e.g. the phone's folded filters). */
+  below?: React.ReactNode
+  /** Holidays by day key: a red day number, the name beside it and in the phone's list. */
+  holidays?: Map<string, string[]>
+  /** Replaces a grid day's box (e.g. a drop target). */
+  Cell?: React.ComponentType<{ children: React.ReactNode; className: string; day: Date }>
+  /** Wraps a line in a grid day (e.g. to drag it). */
+  wrapItem?: (item: CalItem, chip: React.ReactNode) => React.ReactNode
 }> = ({
+  below,
+  Cell,
   controls,
   flat,
   hideToday,
+  holidays,
+  inset,
   items,
   lead,
   month: heldMonth,
@@ -252,8 +275,10 @@ export const MonthView: React.FC<{
   onDay,
   onMonth,
   side,
+  sideHidden,
   toolbar,
   week,
+  wrapItem,
 }) => {
   const { dir, locale, t } = useI18n()
   const today = startOfDay(now)
@@ -302,6 +327,65 @@ export const MonthView: React.FC<{
     observer.observe(el)
     return () => observer.disconnect()
   }, [flat])
+  // Phones, under a page's tabs: once the grid scrolls, the pinned header folds into one row,
+  // the month and year before the view and filter buttons.
+  const folds = Boolean(flat && inset && !week)
+  const [compact, setCompact] = React.useState(false)
+  const title = React.useRef<HTMLHeadingElement>(null)
+  const fullHeight = React.useRef(0)
+  /** Where each part of the header was, to slide it from there. */
+  const from = React.useRef(new Map<Element, DOMRect>())
+  const parts = () =>
+    [title.current, ...Array.from(bar.current?.children ?? [])].filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && !el.contains(title.current?.parentElement ?? null),
+    )
+  React.useEffect(() => {
+    if (!folds) return setCompact(false)
+    const onScroll = () => {
+      const el = bar.current
+      if (!el || !root.current) return
+      const stick = parseFloat(getComputedStyle(el).top) || 0
+      const passed = stick - root.current.getBoundingClientRect().top
+      const phone = window.matchMedia('(max-width: 639px)').matches
+      setCompact((was) => {
+        const next = phone && passed > (was ? 8 : 56)
+        if (next !== was) {
+          if (!was) fullHeight.current = el.offsetHeight
+          from.current = new Map(
+            [title.current, ...parts()].map((part) => [part!, part!.getBoundingClientRect()]),
+          )
+        }
+        return next
+      })
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [folds]) // eslint-disable-line react-hooks/exhaustive-deps
+  React.useLayoutEffect(() => {
+    const el = bar.current
+    if (!el) return
+    // The height the header gave up stays as space below it, so the page does not jump.
+    el.style.marginBottom = compact ? `${Math.max(0, fullHeight.current - el.offsetHeight)}px` : ''
+    const moved = from.current
+    from.current = new Map()
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    moved.forEach((was, part) => {
+      const now = part.getBoundingClientRect()
+      if (!now.width || !was.width) return
+      const dx = was.left + was.width / 2 - (now.left + now.width / 2)
+      const dy = was.top + was.height / 2 - (now.top + now.height / 2)
+      const scale = part === title.current ? (compact ? 1.25 : 0.8) : 1
+      part.animate(
+        [{ transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, { transform: 'none' }],
+        { duration: 240, easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+      )
+    })
+  }, [compact])
   // Phones: a sideways swipe on the grid turns the month (mirrored in RTL).
   const touch = React.useRef<null | { x: number; y: number }>(null)
   const onTouchStart = (e: React.TouchEvent) => {
@@ -320,19 +404,29 @@ export const MonthView: React.FC<{
   }
 
   return (
-    <div className={cn('flex flex-col gap-3', flat ? 'flex-1 lg:min-h-0' : 'max-sm:gap-6')} ref={root}>
+    <div
+      className={cn('flex flex-col gap-3', flat ? 'flex-1 lg:min-h-0' : 'max-sm:gap-6')}
+      ref={root}
+    >
       <div
         className={cn(
           'flex flex-wrap items-center gap-2',
           flat
-            ? 'sticky top-0 z-30 bg-background pb-3 max-lg:-mx-4 max-lg:px-4 max-sm:gap-y-3 sm:max-lg:-mx-6 sm:max-lg:px-6 -mt-6 pt-6'
+            ? 'sticky top-[var(--tabs-h,0px)] z-20 bg-background pb-3 max-lg:-mx-4 max-lg:px-4 max-sm:gap-y-3 sm:max-lg:-mx-6 sm:max-lg:px-6'
             : 'max-sm:gap-y-6',
+          flat && (inset ? 'pt-1' : '-mt-6 pt-6'),
+          compact && 'max-sm:py-2',
         )}
         ref={bar}
       >
         {lead}
-        <div className="flex items-center gap-2 max-sm:order-first max-sm:w-full">
-          {!week && (
+        <div
+          className={cn(
+            'flex items-center gap-2 max-sm:order-first',
+            !compact && 'max-sm:w-full',
+          )}
+        >
+          {!week && !compact && (
             <button
               aria-label={t('calendar.prev')}
               className={iconButton}
@@ -343,7 +437,13 @@ export const MonthView: React.FC<{
               <Prev aria-hidden className="size-4" />
             </button>
           )}
-          <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-44">
+          <h2
+            className={cn(
+              'text-base sm:min-w-44',
+              !compact && 'max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg',
+            )}
+            ref={title}
+          >
             {week ? (
               <span className="flex h-9 items-center justify-center px-2 font-medium whitespace-nowrap">
                 {titleOf(today, locale, 'week')}
@@ -358,7 +458,7 @@ export const MonthView: React.FC<{
               />
             )}
           </h2>
-          {!week && (
+          {!week && !compact && (
             <button
               aria-label={t('calendar.next')}
               className={iconButton}
@@ -385,11 +485,13 @@ export const MonthView: React.FC<{
         <span className="grow max-sm:hidden" />
         {toolbar}
       </div>
+      {below}
       <div
         className={cn(
           'grid gap-3',
           flat ? 'md:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]' : 'items-start',
           sideNode &&
+            !sideHidden &&
             (flat ? 'lg:grid-cols-[auto_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_auto]'),
         )}
       >
@@ -397,11 +499,12 @@ export const MonthView: React.FC<{
         <div className={cn('flex min-w-0 flex-col gap-3', flat && 'lg:min-h-0')}>
           <div
             className={cn(
-              'overflow-hidden rounded-2xl border bg-card',
+              'overflow-hidden rounded-2xl border bg-card max-md:overflow-clip',
               flat && 'max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 sm:max-lg:-mx-6',
               flat && 'max-md:border-0',
               flat && week && 'max-md:bg-transparent max-md:px-4',
-              flat && 'md:flex md:min-h-[28rem] md:flex-1 md:flex-col lg:min-h-0 lg:overflow-y-auto',
+              flat &&
+                'md:flex md:min-h-[28rem] md:flex-1 md:flex-col lg:min-h-0 lg:overflow-y-auto',
             )}
           >
             {/* Phones: the month's name over its days, as in the year view. */}
@@ -480,6 +583,8 @@ export const MonthView: React.FC<{
                 week && 'max-md:hidden',
                 'grid grid-cols-7 border-b text-center text-xs font-medium text-muted-foreground',
                 flat && 'max-md:border-b-0',
+                // Phones: the days' names stay under the toolbar while the month scrolls.
+                flat && 'max-md:sticky max-md:top-[calc(var(--tabs-h,0px)+var(--cal-top,0px))] max-md:z-10 max-md:bg-card',
                 // Desktop: the days' names stay while the box scrolls.
                 flat && 'lg:sticky lg:top-0 lg:z-10 lg:shrink-0 lg:bg-card',
               )}
@@ -511,13 +616,17 @@ export const MonthView: React.FC<{
                 const isToday = key === dayKey(today)
                 const isSelected = key === dayKey(selected)
                 const outside = !week && m !== month.m
+                const holiday = holidays?.get(key)
+                const off = weekend(day) || !!holiday
+                const Box = Cell ?? PlainCell
                 return (
-                  <div
+                  <Box
+                    day={day}
                     className={cn(
                       'relative flex min-h-14 min-w-0 flex-col gap-1 border-e border-b p-1 transition-colors md:min-h-28',
                       week && 'min-h-24 md:min-h-64',
                       flat && 'border-border/60',
-                      !flat && weekend(day) && 'bg-destructive/5',
+                      !flat && off && 'bg-destructive/5',
                       outside && 'bg-muted/40 text-muted-foreground',
                       // Phones: days of the neighbouring months stay blank, as in the year view.
                       outside && flat && 'max-md:bg-transparent max-md:*:invisible',
@@ -544,7 +653,7 @@ export const MonthView: React.FC<{
                       <span
                         className={cn(
                           'grid size-7 place-items-center rounded-full text-xs font-medium transition-colors max-md:size-8 max-md:text-sm',
-                          (!flat || !isToday) && weekend(day) && 'text-destructive-foreground',
+                          (!flat || !isToday) && off && 'text-destructive-foreground',
                           // Phones, as in the year view: days with something are bold and blue.
                           flat && !isToday && 'max-md:text-foreground',
                           flat &&
@@ -564,11 +673,24 @@ export const MonthView: React.FC<{
                           ({digits(ymd(day, other).d)})
                         </span>
                       )}
+                      {holiday && (
+                        <span
+                          className="min-w-0 truncate text-[0.65rem] text-destructive-foreground max-md:hidden"
+                          title={holiday.join('، ')}
+                        >
+                          {holiday[0]}
+                        </span>
+                      )}
                     </span>
                     <div className="relative hidden flex-col gap-1 md:flex">
-                      {entries.slice(0, CELL_ROWS).map((item) => (
-                        <CalChip flat={flat} item={item} key={item.key} />
-                      ))}
+                      {entries.slice(0, CELL_ROWS).map((item) => {
+                        const chip = <CalChip flat={flat} item={item} />
+                        return (
+                          <React.Fragment key={item.key}>
+                            {wrapItem ? wrapItem(item, chip) : chip}
+                          </React.Fragment>
+                        )
+                      })}
                       {entries.length > CELL_ROWS && (
                         <Popover>
                           <PopoverTrigger asChild>
@@ -617,14 +739,19 @@ export const MonthView: React.FC<{
                         )}
                       </span>
                     )}
-                  </div>
+                  </Box>
                 )
               })}
             </div>
           </div>
           {/* Phones list the picked day right under the grid. */}
-          <section className="flex flex-col gap-2 pb-24 md:hidden">
-            <div className="flex min-h-10 items-center gap-2 px-1">
+          <section className={cn('flex flex-col gap-2 md:hidden', !inset && 'pb-24')}>
+            <div
+              className={cn(
+                'flex min-h-10 items-center gap-2 px-1',
+                flat && 'max-md:sticky max-md:top-[calc(var(--tabs-h,0px)+var(--cal-top,0px))] max-md:z-10 max-md:bg-background',
+              )}
+            >
               <h3 className="text-base font-semibold">{formatLongDay(selected, locale)}</h3>
               {dayKey(selected) === dayKey(today) && (
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
@@ -650,6 +777,11 @@ export const MonthView: React.FC<{
               )}
             </div>
             <div className="tb-stagger flex flex-col gap-2" key={dayKey(selected)}>
+              {holidays?.get(dayKey(selected))?.map((title) => (
+                <p className="px-1 text-sm font-semibold text-destructive-foreground" key={title}>
+                  {title}
+                </p>
+              ))}
               {selectedItems.map((item) => (
                 <CalChip full item={item} key={item.key} />
               ))}

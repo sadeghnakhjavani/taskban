@@ -40,6 +40,7 @@ import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/shell/Page'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, SheetHandle } from '@/components/ui/dialog'
 import { FilterBar, filterPillOn, useFilterFold } from '@/components/ui/filter-bar'
+import { PhoneToolbar } from '@/components/ui/phone-toolbar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { MessageKey } from '@/lib/i18n/messages'
 import type { NoteDTO, NoteImage, NoteLabelDTO, NotePatch, NoteShare } from '@/lib/noteTypes'
@@ -728,24 +729,28 @@ export const KeepNotes: React.FC<{
         )}
         {/* Phones: the views, filter button, trash and more sit in one row under the search. */}
         {!selecting && (
-          <div className="-mt-4 flex items-center gap-2 sm:hidden">
-            <Button
-              className="h-9 rounded-xl px-4 shadow-sm"
-              disabled={!canCreate}
-              onClick={startNote}
-              type="button"
-            >
-              <Plus aria-hidden className="size-4" />
-              {t('keep.newNote')}
-            </Button>
-            <div className="ms-auto flex items-center gap-2">
-              {filterFold.toggle(filtersActive)}
-              {trashToggle}
-              {moreMenu}
-            </div>
-          </div>
+          <PhoneToolbar
+            below={filterFold.below(labelsMenu, filtersActive, () => setView({ kind: 'notes' }))}
+            className="max-sm:-mt-6"
+            rowClassName="sm:hidden"
+            search={{ label: t('keep.search'), onChange: setQuery, value: query }}
+            start={
+              <Button
+                className="h-9 rounded-xl px-4 shadow-sm"
+                disabled={!canCreate}
+                onClick={startNote}
+                type="button"
+              >
+                <Plus aria-hidden className="size-4" />
+                {t('keep.newNote')}
+              </Button>
+            }
+          >
+            {filterFold.toggle(filtersActive)}
+            {trashToggle}
+            {moreMenu}
+          </PhoneToolbar>
         )}
-        {!selecting && filterFold.below(labelsMenu, filtersActive, () => setView({ kind: 'notes' }))}
 
         {showComposer && (
           <Composer

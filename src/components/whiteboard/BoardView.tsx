@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, ArrowRight, Eye, Link2, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Download, Eye, Link2, TriangleAlert, Users } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -9,13 +9,21 @@ import type { ShareRow } from '@/app/(app)/shareActions'
 import { renameWhiteboard } from '@/app/(app)/whiteboardActions'
 import { Avatar } from '@/components/shell/Avatar'
 import { ShareButton } from '@/components/shell/ShareDialog'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { WhiteboardLinkDialog } from '@/components/whiteboard/WhiteboardLinkDialog'
 import type { Colleague } from '@/lib/workspace'
 import type { SceneElement } from '@/lib/whiteboard'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
+import { useHistoryLayer } from '@/utilities/useHistoryLayer'
 
 import { WhiteboardEditor, type BoardRef, type EditorPresence } from './WhiteboardEditor'
+
+/** The longest the back button waits for a save before warning. */
+const SAVE_WAIT = 20_000
+/** Longer than `useHistoryLayer` takes to drop a closed layer's entry. */
+const LAYER_WAIT = 500
 
 /** Who's on the board right now (one avatar per person, however many tabs). */
 export const Presence: React.FC<{ presence: EditorPresence | null }> = ({ presence }) => {
@@ -86,14 +94,38 @@ export const BoardView: React.FC<{
   const liveRole = presence?.self?.role ?? role
   const router = useRouter()
   const [leaving, setLeaving] = useState(false)
-  const back = async () => {
+  const [warn, setWarn] = useState(false)
+  const [closed, setClosed] = useState(false)
+  const leave = async () => {
+    setWarn(false)
     setLeaving(true)
-    await presence?.flush().catch(() => undefined)
     if (isOwner) await rename()
+    // The board's history entry comes off first; navigating before that lands would be undone.
+    setClosed(true)
+    await new Promise((done) => setTimeout(done, LAYER_WAIT))
     router.push('/whiteboards')
   }
+  /** Saves first; if the work could not be stored, stays and says so. */
+  const back = async () => {
+    setLeaving(true)
+    const stored = await Promise.race([
+      presence?.flush().catch(() => false) ?? true,
+      new Promise<false>((done) => setTimeout(() => done(false), SAVE_WAIT)),
+    ])
+    if (stored) return leave()
+    setLeaving(false)
+    setWarn(true)
+  }
 
-  const saving = liveRole === 'edit' ? (presence?.saving ?? 'saved') : 'saved'
+  const saving = presence?.saving ?? 'saved'
+  // Stays set through retries, until a save gets through.
+  const [unsaved, setUnsaved] = useState(false)
+  useEffect(() => {
+    if (saving === 'error') setUnsaved(true)
+    if (saving === 'saved') setUnsaved(false)
+  }, [saving])
+  // The browser's Back (and the phone's back gesture) saves like the back button, so it warns too.
+  useHistoryLayer('tbBoard', liveRole === 'edit' && !closed, () => void back())
   const btn = 'relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg transition hover:bg-muted'
 
   // Link and share: in the bar on wide screens, behind the ⋮ menu on phones.
@@ -150,6 +182,16 @@ export const BoardView: React.FC<{
         title={title}
         value={title}
       />
+      {unsaved && (
+        <button
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-destructive/10 px-2 py-1 text-xs font-semibold whitespace-nowrap text-destructive hover:bg-destructive/20"
+          onClick={() => setWarn(true)}
+          type="button"
+        >
+          <TriangleAlert aria-hidden className="size-3.5" />
+          <span className="max-sm:sr-only">{t('whiteboard.save.error')}</span>
+        </button>
+      )}
       {liveRole === 'view' && (
         <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
           <Eye aria-hidden className="size-3.5" />
@@ -172,6 +214,32 @@ export const BoardView: React.FC<{
       <div className="relative min-h-0 flex-1">
         <WhiteboardEditor bar={bar} board={board} initialColor={color} initialElements={initialElements} initialRole={role} more={more} onPresence={onPresence} />
       </div>
+      <Dialog onOpenChange={setWarn} open={warn}>
+        <DialogContent dir={dir}>
+          <DialogHeader>
+            <DialogTitle>{t('whiteboard.unsaved.title')}</DialogTitle>
+            <DialogDescription>{t('whiteboard.unsaved.body')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="sm:flex-wrap">
+            <Button onClick={() => void leave()} variant="ghost">
+              {t('whiteboard.unsaved.leave')}
+            </Button>
+            <Button
+              onClick={() => {
+                setWarn(false)
+                void back()
+              }}
+              variant="outline"
+            >
+              {t('whiteboard.unsaved.retry')}
+            </Button>
+            <Button onClick={() => void presence?.exportBackup(title).catch(() => toast.error(t('common.error')))}>
+              <Download aria-hidden className="size-4" />
+              {t('whiteboard.unsaved.export')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {isOwner && (
         <WhiteboardLinkDialog id={id} onOpenChange={setLinkOpen} onToken={setToken} open={linkOpen} title={title} token={token} />
       )}

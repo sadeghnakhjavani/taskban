@@ -2,13 +2,12 @@ import { Files } from 'lucide-react'
 import type { Metadata } from 'next'
 import React from 'react'
 
-import { FileBadge } from '@/components/board/fileKind'
 import { relId, sameId } from '@/access/taskban/roles'
-import { formatNumber } from '@/lib/i18n/messages'
+import { localizeDigits } from '@/lib/i18n/digits'
 import type { Media } from '@/payload-types'
 
 import { loadProject } from '../project'
-import { FileActions } from './FileActions'
+import { FilesView } from './FilesView'
 
 export const metadata: Metadata = { title: 'Project files' }
 
@@ -21,7 +20,7 @@ const sizeOf = (bytes: number, locale: 'en' | 'fa') => {
     n /= 1024
     i++
   }
-  return `${formatNumber(n < 10 && i ? n.toFixed(1) : Math.round(n), locale)} ${units[i]}`
+  return `${localizeDigits(String(n < 10 && i ? n.toFixed(1) : Math.round(n)), locale)} ${units[i]}`
 }
 
 /**
@@ -65,6 +64,9 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
 
   const date = new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en-US', { dateStyle: 'medium' })
 
+  // A middle dot beside Persian digits reads as a zero.
+  const sep = locale === 'fa' ? '، ' : ' · '
+
   if (!files.length)
     return (
       <section className="tb-rise flex flex-col items-center gap-3 rounded-3xl border border-dashed px-6 py-16 text-center">
@@ -79,73 +81,29 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
     )
 
   return (
-    <section aria-label={t('project.files.title')} className="tb-rise flex flex-col gap-3">
-      <h2 className="text-sm text-muted-foreground">
-        {t('project.files.title')} · {formatNumber(files.length, locale)}
-      </h2>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
-        {files.map(({ file, manage, name: given, task, taskId }) => {
-          const mime = file.mimeType ?? ''
-          const name = given || (file.filename ?? file.alt)
-          const preview = mime.startsWith('image/') ? (file.thumbnailURL ?? file.url) : null
-          return (
-            <li key={file.id} className="flex flex-col overflow-hidden rounded-2xl border bg-card">
-              <a
-                className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-muted/50"
-                href={file.url!}
-                rel="noreferrer"
-                target="_blank"
-                title={name}
-              >
-                {preview ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    alt={file.alt || name}
-                    className="absolute inset-0 size-full object-cover"
-                    loading="lazy"
-                    src={preview}
-                  />
-                ) : (
-                  <FileBadge file={file.filename ?? ''} mimeType={file.mimeType ?? null} />
-                )}
-              </a>
-              <div className="flex flex-1 flex-col gap-1 p-3">
-                {/* The title (up to two lines) with the card's actions at its end. */}
-                <div className="flex items-start gap-2">
-                  <p
-                    className="line-clamp-2 min-w-0 flex-1 text-sm leading-6 font-semibold [overflow-wrap:anywhere]"
-                    dir="auto"
-                    title={name}
-                  >
-                    {name}
-                  </p>
-                  <FileActions
-                    fileId={file.id}
-                    filename={file.filename ?? name}
-                    manage={manage}
-                    name={name}
-                    projectId={id}
-                    taskId={taskId}
-                    url={file.url!}
-                  />
-                </div>
-                <p
-                  className="text-xs leading-5 break-words text-muted-foreground [overflow-wrap:anywhere]"
-                  dir="auto"
-                >
-                  {t('project.files.task', { title: task })}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  <time dateTime={file.createdAt}>
-                    {t('project.files.uploaded', { date: date.format(new Date(file.createdAt)) })}
-                  </time>
-                  {file.filesize ? <> · {sizeOf(file.filesize, locale)}</> : null}
-                </p>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
+    <FilesView
+      files={files.map(({ file, manage, name: given, task, taskId }) => {
+        const name = given || (file.filename ?? file.alt)
+        const uploaded = t('project.files.uploaded', {
+          date: date.format(new Date(file.createdAt)),
+        })
+        return {
+          alt: file.alt || name,
+          createdAt: file.createdAt,
+          filename: file.filename ?? name,
+          id: file.id,
+          manage,
+          meta: file.filesize ? `${uploaded}${sep}${sizeOf(file.filesize, locale)}` : uploaded,
+          mimeType: file.mimeType ?? null,
+          name,
+          preview: file.mimeType?.startsWith('image/') ? (file.thumbnailURL ?? file.url!) : null,
+          size: file.filesize ?? 0,
+          task,
+          taskId,
+          url: file.url!,
+        }
+      })}
+      projectId={id}
+    />
   )
 }

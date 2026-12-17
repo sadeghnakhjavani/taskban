@@ -22,8 +22,9 @@ export default async function ProjectLayout({
   const canDelete = isWorkspaceOwner(workspaceRole)
 
   return (
-    <div className="relative flex flex-col gap-4">
-      <header className="tb-rise flex flex-col gap-2">
+    <div className="relative flex flex-col gap-4 max-sm:-mt-4 max-sm:gap-1 max-sm:[--tabs-h:2.5rem]">
+      {/* Phones: this row folds away while a board list is scrolled (`tb-compact`). */}
+      <header className="tb-project-head tb-rise flex flex-col gap-2">
         <Link
           className="flex min-h-8 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary max-sm:hidden"
           href="/projects"
@@ -47,6 +48,7 @@ export default async function ProjectLayout({
         canCopy={workspace.canCreateProject}
         canDelete={canDelete}
         canEdit={role === 'admin'}
+        projects={workspace.projects}
         project={{
           avatarUrl: workspace.projects.find((p) => p.id === project.id)?.avatarUrl ?? null,
             color: project.color ?? null,

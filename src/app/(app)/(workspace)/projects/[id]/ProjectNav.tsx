@@ -41,9 +41,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollTabs } from '@/components/ui/scroll-tabs'
 import { Textarea } from '@/components/ui/textarea'
+import type { WorkspaceProject } from '@/lib/workspace'
 import type { MessageKey } from '@/lib/i18n/messages'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
+
+import { ProjectSwitcher } from './ProjectSwitcher'
 
 export type NavProject = {
   avatarUrl: null | string
@@ -266,7 +269,8 @@ export const ProjectNav: React.FC<{
   canDelete: boolean
   canEdit: boolean
   project: NavProject
-}> = ({ canCopy, canDelete, canEdit, project }) => {
+  projects: WorkspaceProject[]
+}> = ({ canCopy, canDelete, canEdit, project, projects }) => {
   const { dir, t } = useI18n()
   const pathname = usePathname()
   const router = useRouter()
@@ -276,6 +280,38 @@ export const ProjectNav: React.FC<{
   const [settings, setSettings] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [copying, startCopy] = useTransition()
+  // Phones: the project's mark takes the first place in the tab row once the title row is out
+  // of the way: scrolled off with the page, or folded (`tb-compact`) by a box that scrolls
+  // inside the page, such as a board list or the Gantt chart.
+  const [titleGone, setTitleGone] = useState(false)
+
+  useEffect(() => {
+    const head = document.querySelector('.tb-project-head')
+    if (!head) return
+    const io = new IntersectionObserver(([entry]) => setTitleGone(entry!.intersectionRatio < 0.6), {
+      threshold: [0, 0.6],
+    })
+    io.observe(head)
+    return () => io.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const root = document.documentElement
+    const onScroll = ({ target }: Event) => {
+      if (!(target instanceof Element) || !target.closest('main')) return
+      const range = target.scrollHeight - target.clientHeight
+      // Sideways scrollers (tabs, board columns) have nothing to say.
+      if (range <= 8) return
+      // A box that only just overflows would fit once the row is gone, and bounce it back.
+      if (target.scrollTop > 8 && range > 64) root.classList.add('tb-compact')
+      else if (target.scrollTop <= 0) root.classList.remove('tb-compact')
+    }
+    document.addEventListener('scroll', onScroll, true)
+    return () => {
+      document.removeEventListener('scroll', onScroll, true)
+      root.classList.remove('tb-compact')
+    }
+  }, [pathname])
 
   const tabs: { href: string; icon: LucideIcon; label: MessageKey }[] = [
     { href: base, icon: SquareKanban, label: 'project.tab.board' },
@@ -313,32 +349,37 @@ export const ProjectNav: React.FC<{
   return (
     <nav
       aria-label={project.name}
-      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b max-sm:sticky max-sm:top-0 max-sm:z-30 max-sm:-mx-4 max-sm:bg-background max-sm:px-4"
     >
-      <ScrollTabs className="-mb-px flex max-w-full min-w-0 items-end gap-1">
-        {tabs.map(({ href, icon: Icon, label }) => {
-          const active = pathname === href
-          return (
-            <Link
-              key={href}
-              aria-current={active ? 'page' : undefined}
-              data-shortcut="tab"
-              className={cn(
-                'flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors',
-                active
-                  ? 'border-foreground text-foreground'
-                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
-              )}
-              href={href}
-            >
-              <Icon aria-hidden className="size-4" />
-              {t(label)}
-            </Link>
-          )
-        })}
-      </ScrollTabs>
+      <div className="flex max-w-full min-w-0 items-end">
+        <div className="tb-nav-project self-center sm:hidden" data-shown={titleGone || undefined}>
+          <ProjectSwitcher compact current={project} projects={projects} />
+        </div>
+        <ScrollTabs className="-mb-px flex max-w-full min-w-0 items-end gap-1 max-sm:snap-x max-sm:snap-mandatory">
+          {tabs.map(({ href, icon: Icon, label }) => {
+            const active = pathname === href
+            return (
+              <Link
+                key={href}
+                aria-current={active ? 'page' : undefined}
+                data-shortcut="tab"
+                className={cn(
+                  'flex min-h-11 shrink-0 snap-start items-center gap-2 border-b-2 px-3 text-sm max-sm:min-h-10 max-sm:gap-1.5 max-sm:px-2.5 font-medium transition-colors',
+                  active
+                    ? 'border-foreground text-foreground'
+                    : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
+                )}
+                href={href}
+              >
+                <Icon aria-hidden className="size-4" />
+                {t(label)}
+              </Link>
+            )
+          })}
+        </ScrollTabs>
+      </div>
 
-      <div className="flex items-center gap-0.5 pb-1.5 max-sm:absolute max-sm:end-0 max-sm:top-2 max-sm:pb-0">
+      <div className="tb-nav-tools flex items-center gap-0.5 pb-1.5 max-sm:absolute max-sm:end-0 max-sm:-top-[2.625rem] max-sm:pb-0">
         {onBoard && (
           <button
             aria-label={t(showProgress ? 'board.progress.hide' : 'board.progress.show')}

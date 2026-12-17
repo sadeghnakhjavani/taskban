@@ -369,7 +369,9 @@ export const MeetingsView: React.FC<{
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <InfoBadge icon={<CalendarDays aria-hidden />}>{date.format(new Date(l.start))}</InfoBadge>
+          <InfoBadge icon={<CalendarDays aria-hidden />}>
+            {date.format(new Date(l.start))}
+          </InfoBadge>
           {m && (
             <InfoBadge icon={<Clock aria-hidden />}>
               <span dir="ltr">{range(m)}</span>
@@ -478,11 +480,7 @@ export const MeetingsView: React.FC<{
   )
 
   const mobileNew = (
-    <Button
-      className="h-9 rounded-xl px-4 shadow-sm"
-      onClick={() => setCreating({})}
-      type="button"
-    >
+    <Button className="h-9 rounded-xl px-4 shadow-sm" onClick={() => setCreating({})} type="button">
       <Plus aria-hidden className="size-4" />
       {t('meetings.new')}
     </Button>
@@ -504,13 +502,11 @@ export const MeetingsView: React.FC<{
 
   const pills = (
     <>
-      {trash ? (
-        meetings.length > 0 && (
-          <EmptyTrashButton kind="meetings" workspaceId={props.workspaceId} />
-        )
-      ) : (
-        viewSwitch
-      )}
+      {trash
+        ? meetings.length > 0 && (
+            <EmptyTrashButton kind="meetings" workspaceId={props.workspaceId} />
+          )
+        : viewSwitch}
       <MultiFilter
         allIcon={<FolderKanban aria-hidden className="size-4" />}
         allLabel={t('meetings.filter.projects')}
@@ -626,6 +622,11 @@ export const MeetingsView: React.FC<{
                   {trashLink}
                 </>
               }
+              search={{
+                label: t('meetings.search'),
+                onChange: (value) => write('q', value ? [value] : []),
+                value: q,
+              }}
               toolbarStart={mobileNew}
               toolbarBelow={filterFold.below(pills, active, () => {
                 const next = new URLSearchParams(window.location.search)

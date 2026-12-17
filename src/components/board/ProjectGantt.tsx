@@ -90,6 +90,8 @@ const ROW_PX = 44
 const GROUP_PX = 40
 
 const ROW = 'h-11'
+/** No card around the chart: it sits on the tab's page, edge to edge over the gutters. */
+const BLEED = '-mx-4 [--card:var(--background)] sm:-mx-6'
 const GROUP_ROW = 'h-10'
 /** A status group's band: a tint of its colour, so groups stand apart from the cards in them. */
 const groupBand = (c: string) => {
@@ -106,7 +108,7 @@ export const ProjectGantt: React.FC<GanttProps> = (props) => {
   // zone, which the server cannot know.
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => setNow(new Date()), [])
-  if (!now) return <div aria-busy className="mt-14 h-96 animate-pulse rounded-2xl border bg-card" />
+  if (!now) return <div aria-busy className={cn('mt-14 h-96 animate-pulse border-t bg-card', BLEED)} />
   return <GanttChart {...props} now={now} />
 }
 
@@ -134,6 +136,24 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
     observer.observe(box)
     return () => observer.disconnect()
   }, [])
+
+  // The chart fills the rest of the screen (under the floating tab bar on phones, as the calendar's
+  // day view does) and scrolls both ways inside it, so the page itself stays still.
+  const empty = tasks.length === 0
+  useLayoutEffect(() => {
+    const box = scroller.current
+    if (!box) return
+    const measure = () => box.style.setProperty('--gantt-top', `${box.getBoundingClientRect().top + window.scrollY}px`)
+    measure()
+    window.addEventListener('resize', measure)
+    // Whatever above it changes height (a wrapped toolbar, a banner) moves its top.
+    const observer = new ResizeObserver(measure)
+    observer.observe(box.closest('main') ?? document.body)
+    return () => {
+      window.removeEventListener('resize', measure)
+      observer.disconnect()
+    }
+  }, [empty])
 
   const today = startOfDay(now)
   const scale = SCALE[zoom]
@@ -223,7 +243,9 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
     const line = todayLine.current
     if (!box || !line) return
     const area = box.getBoundingClientRect()
-    const names = nameColumn.current?.offsetWidth ?? 0
+    // The names cover part of the timeline only while the column is stuck (not on phones).
+    const column = nameColumn.current
+    const names = column && getComputedStyle(column).position === 'sticky' ? column.offsetWidth : 0
     const mid = dir === 'rtl' ? area.left + (area.width - names) / 2 : area.left + names + (area.width - names) / 2
     box.scrollBy({ behavior, left: line.getBoundingClientRect().left - mid })
   }
@@ -298,8 +320,23 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
     const shown = dated(task)
     const base: Drag = { delta: 0, due: shown.dueDate, id: task.id, mode, start: shown.startDate }
     let current = base
-    setDrag(base)
+    // A finger must hold a moment first, so a swipe still scrolls the chart.
+    const touch = event.pointerType === 'touch'
+    const startY = event.clientY
+    let active = !touch
+    if (active) setDrag(base)
+    const timer = touch
+      ? setTimeout(() => {
+          active = true
+          setDrag(base)
+        }, 350)
+      : undefined
+    const hold = (e: TouchEvent) => active && e.cancelable && e.preventDefault()
     const move = (e: PointerEvent) => {
+      if (!active) {
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8) stop()
+        return
+      }
       if (Math.abs(e.clientX - startX) > 3) dragged.current = true
       const delta = clampDelta(base, Math.round(dayAt(e.clientX) - origin))
       if (delta !== current.delta) {
@@ -307,10 +344,21 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
         setDrag(current)
       }
     }
-    const up = () => {
+    const stop = () => {
+      clearTimeout(timer)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('touchmove', hold)
+    }
+    // The system took the pointer over (a gesture, a call): nothing is saved.
+    const cancel = () => {
+      stop()
+      setDrag(null)
+      setTimeout(() => (dragged.current = false), 0)
+    }
+    const up = () => {
+      stop()
       setDrag(null)
       if (current.delta) void save(task, current)
       // The click that ends a drag must not also open the card.
@@ -318,7 +366,8 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('touchmove', hold, { passive: false })
   }
 
   const save = async (task: ProjectTask, d: Drag) => {
@@ -355,7 +404,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
   const handle = (task: ProjectTask, mode: 'end' | 'start') => (
     <span
       className={cn(
-        'absolute inset-y-0 z-10 w-2 cursor-ew-resize touch-none opacity-0 transition-opacity group-hover/bar:opacity-100',
+        'absolute inset-y-0 z-10 w-2 cursor-ew-resize touch-pan-x touch-pan-y opacity-0 transition-opacity group-hover/bar:opacity-100',
         mode === 'start' ? 'start-0 rounded-s-md' : 'end-0 rounded-e-md',
         'bg-black/25',
       )}
@@ -380,7 +429,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
           aria-hidden
           className={cn(
             'tb-fade absolute top-1/2 size-3 -translate-y-1/2',
-            canEdit && 'cursor-grab touch-none',
+            canEdit && 'cursor-grab touch-pan-x touch-pan-y select-none',
             moving && 'cursor-grabbing ring-2 ring-foreground/30',
             'rotate-45 rounded-[3px]',
             late && 'tb-overdue',
@@ -406,7 +455,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
         aria-hidden
         className={cn(
           'tb-grow-x group/bar absolute top-1/2 flex h-6 -translate-y-1/2 items-center overflow-hidden rounded-md text-[0.7rem] font-semibold text-white shadow-sm',
-          canEdit && 'cursor-grab touch-none',
+          canEdit && 'cursor-grab touch-pan-x touch-pan-y select-none',
           moving && 'cursor-grabbing shadow-md ring-2 ring-foreground/25',
           from < 0 && 'rounded-s-none',
           to >= days.length && 'rounded-e-none',
@@ -487,7 +536,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
   })()
 
   const legend = (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground max-sm:hidden">
       {STATUSES.map((s: TaskStatus) => (
         <span key={s} className="flex items-center gap-1.5">
           <span aria-hidden className="size-2 rotate-45 rounded-[2px]" style={{ backgroundColor: STATUS_COLOR[s] }} />
@@ -544,12 +593,16 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
       ) : (
         <div
           ref={scroller}
-          className="relative max-h-[calc(100dvh-15rem)] min-h-64 overflow-auto rounded-2xl border bg-card"
+          className={cn(
+            'relative -mb-32 h-[calc(100dvh-var(--gantt-top,15rem))] min-h-64 overflow-auto border-t bg-card',
+            BLEED,
+          )}
           dir={dir}
         >
-          <div className="flex w-max min-w-full">
-            {/* Card titles: stay put while the timeline scrolls sideways. */}
-            <div ref={nameColumn} className="sticky start-0 z-20 w-40 shrink-0 border-e bg-card sm:w-64">
+          {/* The space below keeps the last rows clear of the tab bar and the + button. */}
+          <div className="flex w-max min-w-full pb-32 lg:pb-24">
+            {/* Card titles: stay put while the timeline scrolls sideways; on phones they scroll with it. */}
+            <div ref={nameColumn} className="relative z-20 w-40 shrink-0 border-e bg-card sm:sticky sm:start-0 sm:w-64">
               <div className="sticky top-0 z-10 flex h-16 items-end border-b bg-card px-3 pb-2 text-xs font-semibold text-muted-foreground">
                 {t('gantt.cards')}
               </div>

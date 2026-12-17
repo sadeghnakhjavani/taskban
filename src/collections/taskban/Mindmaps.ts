@@ -32,7 +32,7 @@ export const Mindmaps: CollectionConfig = {
     { name: 'title', type: 'text', required: true },
     { name: 'data', type: 'json' },
     /** A small SVG preview for the list, refreshed by editors on save. */
-    { name: 'preview', type: 'textarea', admin: { hidden: true } },
+    { name: 'preview', type: 'textarea', admin: { hidden: true }, maxLength: 400_000 },
     /** In the trash since (purged after `PERSONAL_TRASH_DAYS`); only the owner sets it. */
     { name: 'trashedAt', type: 'date', index: true },
     sharesField,

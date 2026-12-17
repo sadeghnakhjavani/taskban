@@ -284,6 +284,67 @@ html.tb-board-lock {
   }
 }
 
+/* Phones: once the project's title row is out of the way (folded by a scrolled board list, or
+   scrolled off the other tabs) its mark takes the first place in the tab row. */
+@media (width < 40rem) {
+  .tb-project-head {
+    max-height: 5rem;
+    transition:
+      max-height 220ms ease,
+      margin 220ms ease,
+      visibility 220ms;
+  }
+  .tb-nav-project {
+    flex-shrink: 0;
+    width: 0;
+    overflow: hidden;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-0.75rem) scale(0.6);
+    transition: all 220ms ease;
+  }
+  html.tb-compact .tb-project-head {
+    max-height: 0;
+    margin-bottom: -0.25rem;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  /* `data-shown`: set by `ProjectNav` when the row has scrolled off the page. */
+  html.tb-compact .tb-nav-project,
+  .tb-nav-project[data-shown] {
+    /* The 28px mark sits 16px from the screen edge and 16px from the rule before the tabs: the
+       36px button adds 4px on each side, the nav's own padding is 16px. */
+    width: calc(3rem + 1px);
+    margin-inline-start: -0.25rem;
+    padding-inline-end: 0.75rem;
+    border-inline-end: 1px solid var(--border);
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+  /* Tabs sliding under the mark fade out instead of being cut off; at rest only padding fades. */
+  html.tb-compact .tb-nav-project + *,
+  .tb-nav-project[data-shown] + * {
+    mask-image: linear-gradient(to right, transparent, #000 0.625rem);
+  }
+  html.tb-compact[dir='rtl'] .tb-nav-project + *,
+  html.tb-compact [dir='rtl'] .tb-nav-project + *,
+  [dir='rtl'] .tb-nav-project[data-shown] + * {
+    mask-image: linear-gradient(to left, transparent, #000 0.625rem);
+  }
+  /* The menu lives in the title row, so it leaves with it. */
+  html.tb-compact .tb-nav-tools {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-project-head,
+  .tb-nav-project {
+    transition: none;
+  }
+}
+
 /* Workspace page entrance: a short rise, skipped when motion is reduced. */
 @keyframes tb-rise {
   from {

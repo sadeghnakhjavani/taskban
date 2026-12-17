@@ -12,40 +12,27 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core'
 import {
-  AtSign,
-  BellRing,
   Cake,
-  ChevronLeft,
-  ChevronRight,
+  CalendarCheck,
   CircleDot,
-  SquareCheckBig,
+  PanelLeft,
+  Plus,
+  SlidersHorizontal,
   Tag,
   Users,
-  Repeat,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
+import { useBoolPref } from '@/components/board/boardPrefs'
 import { CardDialog } from '@/components/board/CardDialog'
 import { CardLauncher } from '@/components/board/CardLauncher'
-import {
-  EN_DAYS,
-  FA_DAYS,
-  formatLongDay,
-  formatTime,
-  startOfDay,
-  ymd,
-} from '@/components/board/DuePicker'
-import { ScheduleList } from './CalendarRange'
-import { type CalItem, ViewSwitch } from './CalendarViews'
-import { DateJump, dateOf } from './DateJump'
+import { startOfDay, ymd } from '@/components/board/DuePicker'
 import { MultiFilter } from '@/components/board/MultiFilter'
-import { useFilterFold } from '@/components/ui/filter-bar'
 import type { ProjectTask, ProjectTaskData } from '@/components/board/ProjectTasks'
 import { STATUS_COLOR, STATUS_LABEL, STATUSES } from '@/components/board/status'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useFilterFold } from '@/components/ui/filter-bar'
 import {
   type Birthday,
   dayKey,
@@ -56,13 +43,15 @@ import {
   shiftDays,
 } from '@/lib/calendar'
 import { localizeDigits } from '@/lib/i18n/digits'
+import type { PlannedRow } from '@/lib/series'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import type { PlannedRow } from '@/lib/series'
-
-import { ReminderDialog, type ReminderItem } from './ReminderDialog'
-import { SidePanel } from './SidePanel'
+import { ScheduleList } from './CalendarRange'
+import { type CalItem, CalChip, MonthView, ViewSwitch } from './CalendarViews'
+import { dateOf } from './DateJump'
+import { MiniMonth } from './MiniMonth'
+import type { ReminderItem } from './ReminderDialog'
 
 export type CalendarProps = ProjectTaskData & {
   birthdays: Birthday[]
@@ -72,18 +61,13 @@ export type CalendarProps = ProjectTaskData & {
   /** Repeating tasks' next occurrences, not created yet. */
   planned?: PlannedRow[]
   projectId: number
+  projectName: string
+  /** The project's colour, worn by its cards as on «My calendar». */
+  color: null | string
 }
 
-/** Rows a day cell shows before "+n". */
-const CELL_ROWS = 3
 /** How far ahead the "upcoming" list looks. */
 const AHEAD_DAYS = 30
-
-type Entry =
-  | { key: string; kind: 'birthday'; name: string }
-  | { key: string; kind: 'planned'; planned: PlannedRow }
-  | { key: string; kind: 'reminder'; reminder: ReminderItem }
-  | { key: string; kind: 'task'; task: ProjectTask }
 
 /**
  * What happens on each day of the project: cards on their due day, events, holidays and
@@ -100,6 +84,7 @@ export const ProjectCalendar: React.FC<CalendarProps> = (props) => {
 const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   birthdays,
   canEdit,
+  color,
   isAdmin,
   labels,
   meId,
@@ -107,6 +92,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   now,
   planned,
   projectId,
+  projectName,
   reminders,
   tasks,
 }) => {
@@ -117,16 +103,14 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   const [month, setMonth] = useState(() => ymd(now, locale))
   // The picked day is the month's own `d`, so the title and the grid never disagree.
   const selected = dateOf(month.y, month.m, month.d, locale)
-  const setSelected = (day: Date) => setMonth(ymd(day, locale))
   const [assignee, setAssignee] = useState<string[]>([])
   const [label, setLabel] = useState<string[]>([])
   const [stage, setStage] = useState<string[]>([])
   const [openTask, setOpenTask] = useState<null | number>(null)
-  const [openReminder, setOpenReminder] = useState<null | ReminderItem>(null)
-  /** The day whose full list is open, and the day something new is being added to. */
-  const [dayOpen, setDayOpen] = useState<Date | null>(null)
-  const [adding, setAdding] = useState<null | { day: Date; what: 'task' }>(null)
+  /** The day a new task is being added to. */
+  const [adding, setAdding] = useState<Date | null>(null)
   const [dragging, setDragging] = useState<null | ProjectTask>(null)
+  const [collapsed, setCollapsed] = useBoolPref('taskban:calendar-panel:unscheduled', false)
   // Due dates dropped here, shown until the server's data arrives.
   const [moved, setMoved] = useState<Record<number, string>>({})
   useEffect(() => setMoved({}), [tasks])
@@ -148,49 +132,57 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
     !!task.dueDate && !done(task) && new Date(task.dueDate) < now
   const unscheduled = shown.filter((task) => !task.dueDate && !done(task))
 
-  // Reminders and cards by day; holidays apart, because they also tint the day.
-  const { byDay, holidays } = useMemo(() => {
-    const byDay = new Map<string, Entry[]>()
-    const holidays = new Map<string, string[]>()
-    for (const reminder of [...reminders].sort((a, b) => a.start.localeCompare(b.start)))
-      for (const day of eventDays(reminder.start, reminder.end)) {
-        const key = dayKey(day)
-        if (reminder.holiday) holidays.set(key, [...(holidays.get(key) ?? []), reminder.title])
-        else
-          byDay.set(key, [
-            ...(byDay.get(key) ?? []),
-            { key: `r${reminder.id}@${reminder.start}`, kind: 'reminder', reminder },
-          ])
-      }
-    for (const task of [...shown].sort((a, b) =>
-      (a.dueDate ?? '').localeCompare(b.dueDate ?? ''),
-    )) {
-      if (!task.dueDate) continue
-      const key = dayKey(new Date(task.dueDate))
-      byDay.set(key, [...(byDay.get(key) ?? []), { key: `t${task.id}`, kind: 'task', task }])
-    }
-    for (const p of planned ?? []) {
-      // Filtered like cards: by who it will be assigned to.
-      if (assignee.length && !p.assignees.some((id) => assignee.includes(String(id)))) continue
-      if (stage.length && !stage.includes('todo')) continue
-      const key = dayKey(new Date(p.at))
-      byDay.set(key, [
-        ...(byDay.get(key) ?? []),
-        { key: `p${p.seriesId}@${p.at}`, kind: 'planned', planned: p },
-      ])
-    }
-    return { byDay, holidays }
-  }, [reminders, shown, planned, assignee, stage])
+  /** A card as «My calendar» draws it: the project's colour, red once overdue. */
+  const itemOf = (task: ProjectTask): CalItem => ({
+    color: overdue(task) ? '#ef4444' : color,
+    done: done(task),
+    key: `t${task.id}`,
+    kind: 'task',
+    onOpen: () => setOpenTask(task.id),
+    start: task.dueDate ?? '',
+    sub: projectName,
+    title: task.title,
+  })
 
-  const entriesOf = (day: Date): Entry[] => [
-    ...birthdays
-      .filter((b) => isBirthday(day, b, locale))
-      .map((b) => ({ key: `b${b.id}`, kind: 'birthday' as const, name: b.name })),
-    ...(byDay.get(dayKey(day)) ?? []),
+  // Cards and coming occurrences; holidays apart, because they tint the day.
+  const items: CalItem[] = [
+    ...shown.filter((task) => task.dueDate).map(itemOf),
+    ...(planned ?? [])
+      // Filtered like cards: by who it will be assigned to.
+      .filter(
+        (p) =>
+          (!assignee.length || p.assignees.some((id) => assignee.includes(String(id)))) &&
+          (!stage.length || stage.includes('todo')),
+      )
+      .map((p): CalItem => ({
+        color,
+        key: `p${p.seriesId}@${p.at}`,
+        kind: 'task',
+        planned: true,
+        start: p.at,
+        sub: projectName,
+        title: p.title,
+      })),
   ]
-  /** Friday in Iran; Saturday and Sunday elsewhere. */
-  const weekend = (day: Date) =>
-    locale === 'fa' ? day.getDay() === 5 : day.getDay() === 0 || day.getDay() === 6
+  const holidays = new Map<string, string[]>()
+  for (const reminder of reminders)
+    for (const day of eventDays(reminder.start, reminder.end)) {
+      const key = dayKey(day)
+      holidays.set(key, [...(holidays.get(key) ?? []), reminder.title])
+    }
+  // Birthdays repeat every year, so only the drawn month's are made.
+  const birthdayItems = monthGrid(month.y, month.m, locale).flatMap((day) =>
+    birthdays
+      .filter((b) => isBirthday(day, b, locale))
+      .map((b): CalItem => ({
+        allDay: true,
+        icon: Cake,
+        key: `b${b.id}@${dayKey(day)}`,
+        kind: 'reminder',
+        start: day.toISOString(),
+        title: t('calendar.birthday', { name: b.name }),
+      })),
+  )
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -223,276 +215,6 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
       toast.error(err instanceof Error ? err.message : t('common.error'))
     }
   }
-
-  const digits = (n: number) => localizeDigits(String(n), locale)
-  const time = (iso: string) => {
-    const d = new Date(iso)
-    return formatTime(d.getHours() * 60 + d.getMinutes(), locale)
-  }
-  const step = (delta: number) =>
-    setMonth((v) => {
-      const m = v.m + delta
-      return m < 1 ? { ...v, m: 12, y: v.y - 1 } : m > 12 ? { ...v, m: 1, y: v.y + 1 } : { ...v, m }
-    })
-  const goToday = () => setSelected(today)
-
-  /** One line of a day: a card, a reminder or a birthday. */
-  const chip = (entry: Entry, full = false) => {
-    const base = cn(
-      'flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start text-xs font-medium',
-      full ? 'min-h-11 bg-muted/60 px-3 text-sm' : 'h-6',
-    )
-    if (entry.kind === 'birthday')
-      return (
-        <span
-          className={cn(base, 'bg-muted text-muted-foreground')}
-          key={entry.key}
-        >
-          <Cake aria-hidden className="size-3.5 shrink-0" />
-          <span className="truncate">{t('calendar.birthday', { name: entry.name })}</span>
-        </span>
-      )
-    if (entry.kind === 'planned')
-      return (
-        <span
-          className={cn(
-            base,
-            'bg-primary/5 text-primary opacity-70 outline-1 -outline-offset-1 outline-dashed outline-primary/40',
-          )}
-          key={entry.key}
-          title={t('repeat.series.planned')}
-        >
-          <Repeat aria-hidden className="size-3.5 shrink-0" />
-          <span className="truncate" dir={dir}>
-            {entry.planned.title}
-          </span>
-        </span>
-      )
-    if (entry.kind === 'reminder') {
-      const { reminder } = entry
-      return (
-        <button
-          className={cn(
-            base,
-            'cursor-pointer border border-foreground/20 text-foreground hover:bg-muted',
-          )}
-          key={entry.key}
-          onClick={() => setOpenReminder(reminder)}
-          title={reminder.title}
-          type="button"
-        >
-          <BellRing aria-hidden className="size-3.5 shrink-0" />
-          {!reminder.allDay && (
-            <span className="shrink-0 tabular-nums">{time(reminder.start)}</span>
-          )}
-          <span className="truncate" dir={dir}>
-            {reminder.title}
-          </span>
-          {reminder.mentions.length > 0 && (
-            <AtSign
-              aria-label={t('calendar.reminder.mentions')}
-              className="ms-auto size-3 shrink-0 opacity-70"
-            />
-          )}
-        </button>
-      )
-    }
-    const { task } = entry
-    return (
-      <TaskChip
-        className={cn(
-          base,
-          'border-s-[3px] bg-card shadow-xs hover:bg-muted',
-          full && 'bg-muted/60',
-          done(task) && 'text-muted-foreground line-through opacity-70',
-          overdue(task) && 'bg-destructive/10 text-destructive-foreground hover:bg-destructive/15',
-        )}
-        color={overdue(task) ? '#ef4444' : STATUS_COLOR[task.status]}
-        draggable={canEdit}
-        key={entry.key}
-        onOpen={() => setOpenTask(task.id)}
-        task={task}
-      />
-    )
-  }
-
-  /** A day's one choice: a new task (reminders are personal and live on «My calendar»). */
-  const addButtons = (day: Date) =>
-    canEdit && (
-      <div className="grid grid-cols-1 gap-2">
-        {(
-          [['task', SquareCheckBig, 'calendar.task.new', 'bg-primary/10 text-primary']] as const
-        ).map(([what, Icon, label, tone]) => (
-          <button
-            className="tb-lift flex cursor-pointer flex-col items-center gap-2 rounded-2xl border bg-card p-4 text-sm font-semibold hover:border-primary/40"
-            key={what}
-            onClick={() => {
-              setDayOpen(null)
-              setAdding({ day, what })
-            }}
-            type="button"
-          >
-            <span className={cn('grid size-11 place-items-center rounded-xl', tone)}>
-              <Icon aria-hidden className="size-5" />
-            </span>
-            {t(label)}
-          </button>
-        ))}
-      </div>
-    )
-
-  const dayList = (day: Date) => {
-    const entries = entriesOf(day)
-    return (
-      <div className="tb-stagger flex flex-col gap-2">
-        {addButtons(day)}
-        {holidays.get(dayKey(day))?.map((title) => (
-          <p className="text-sm font-semibold text-destructive-foreground" key={title}>
-            {title}
-          </p>
-        ))}
-        {entries.map((entry) => chip(entry, true))}
-        {!entries.length && !canEdit && (
-          <p className="text-sm text-muted-foreground">{t('calendar.day.empty')}</p>
-        )}
-      </div>
-    )
-  }
-
-  const cell = (day: Date) => {
-    const entries = entriesOf(day)
-    const key = dayKey(day)
-    const { d, m } = ymd(day, locale)
-    const isToday = key === dayKey(today)
-    const holiday = holidays.get(key)
-    const off = weekend(day) || !!holiday
-    return (
-      <DayCell
-        className={cn(
-          'relative flex min-h-14 min-w-0 flex-col gap-1 border-e border-b p-1 md:min-h-32',
-          off && 'bg-destructive/5',
-          m !== month.m && 'bg-muted/40 text-muted-foreground',
-          dayKey(selected) === key && 'ring-2 ring-primary ring-inset',
-        )}
-        day={day}
-        key={key}
-      >
-        {/* The whole cell: picks the day (phone) or opens it. */}
-        <button
-          aria-label={formatLongDay(day, locale)}
-          className="absolute inset-0 cursor-pointer"
-          onClick={() => {
-            setSelected(day)
-            if (window.matchMedia('(min-width: 768px)').matches) setDayOpen(day)
-          }}
-          type="button"
-        />
-        <span className="pointer-events-none flex items-center justify-between gap-1">
-          <span
-            className={cn(
-              'grid size-7 place-items-center rounded-full text-xs font-medium',
-              off && 'text-destructive-foreground',
-              isToday && 'bg-primary text-primary-foreground',
-            )}
-          >
-            {digits(d)}
-          </span>
-          {holiday && (
-            <span
-              className="hidden truncate text-[0.65rem] text-destructive-foreground md:block"
-              title={holiday.join('، ')}
-            >
-              {holiday[0]}
-            </span>
-          )}
-        </span>
-        <div className="relative hidden flex-col gap-1 md:flex">
-          {entries.slice(0, CELL_ROWS).map((entry) => chip(entry))}
-          {entries.length > CELL_ROWS && (
-            <button
-              className="h-6 cursor-pointer rounded-md text-xs font-semibold text-muted-foreground hover:bg-muted"
-              onClick={() => setDayOpen(day)}
-              type="button"
-            >
-              {t('calendar.more', { n: digits(entries.length - CELL_ROWS) })}
-            </button>
-          )}
-        </div>
-        {entries.length > 0 && (
-          <span aria-hidden className="pointer-events-none flex justify-center gap-0.5 md:hidden">
-            {entries.slice(0, 3).map((entry) => (
-              <span className="size-1.5 rounded-full bg-primary" key={entry.key} />
-            ))}
-          </span>
-        )}
-      </DayCell>
-    )
-  }
-
-  // The same schedule list as «My calendar»: a row per day, each card as a dot, its time and title.
-  const upcoming = () => {
-    const toItem = (entry: Entry): CalItem | null => {
-      if (entry.kind === 'task')
-        return {
-          color: overdue(entry.task) ? '#ef4444' : STATUS_COLOR[entry.task.status],
-          done: done(entry.task),
-          key: entry.key,
-          kind: 'task',
-          onOpen: () => setOpenTask(entry.task.id),
-          start: entry.task.dueDate!,
-          title: entry.task.title,
-        }
-      if (entry.kind === 'planned')
-        return {
-          key: entry.key,
-          kind: 'task',
-          planned: true,
-          start: entry.planned.at,
-          title: entry.planned.title,
-        }
-      if (entry.kind === 'reminder')
-        return {
-          allDay: entry.reminder.allDay,
-          end: entry.reminder.end,
-          key: entry.key,
-          kind: 'reminder',
-          onOpen: () => setOpenReminder(entry.reminder),
-          start: entry.reminder.start,
-          title: entry.reminder.title,
-        }
-      return null
-    }
-    const seen = new Set<string>()
-    const items: CalItem[] = []
-    const add = (entry: Entry) => {
-      const item = seen.has(entry.key) ? null : toItem(entry)
-      if (!item) return
-      seen.add(entry.key)
-      items.push(item)
-    }
-    for (const task of shown.filter(overdue)) add({ key: `t${task.id}`, kind: 'task', task })
-    for (let i = 0; i < AHEAD_DAYS; i++) entriesOf(shiftDays(today, i)).forEach(add)
-    const lateKeys = new Set(shown.filter(overdue).map((task) => `t${task.id}`))
-    return (
-      <ScheduleList
-        empty={
-          <p className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-            {t('calendar.upcoming.empty')}
-          </p>
-        }
-        from={today}
-        items={items}
-        keep={(item) => lateKeys.has(item.key)}
-        now={now}
-      />
-    )
-  }
-
-  const Prev = dir === 'rtl' ? ChevronRight : ChevronLeft
-  const Next = dir === 'rtl' ? ChevronLeft : ChevronRight
-  const iconButton =
-    'grid size-9 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted'
-  const weekdays = locale === 'fa' ? FA_DAYS : EN_DAYS
 
   const fold = useFilterFold()
   const filtered = Boolean(assignee.length || label.length || stage.length)
@@ -532,6 +254,71 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
       />
     </>
   )
+
+  /** Cards in the grid and the side box can be dragged onto a day. */
+  const wrapItem = (item: CalItem, chip: React.ReactNode) => {
+    const task = item.planned ? undefined : shown.find((c) => `t${c.id}` === item.key)
+    return task && canEdit ? <Drag task={task}>{chip}</Drag> : chip
+  }
+
+  // The same schedule list as «My calendar»: overdue cards, then what comes next.
+  const upcoming = () => {
+    const until = shiftDays(today, AHEAD_DAYS)
+    const late = new Set(shown.filter(overdue).map((task) => `t${task.id}`))
+    return (
+      <ScheduleList
+        empty={
+          <p className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+            {t('calendar.upcoming.empty')}
+          </p>
+        }
+        from={today}
+        items={items.filter((item) => late.has(item.key) || new Date(item.start) < until)}
+        keep={(item) => late.has(item.key)}
+        now={now}
+      />
+    )
+  }
+
+  const square =
+    'grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border bg-card hover:bg-muted'
+  const viewSwitch = <ViewSwitch onChange={setView} value={view} />
+  // The toolbar is «My calendar»'s: panel, month and arrows, today, the views, the filters.
+  const lead = (
+    <button
+      aria-expanded={!collapsed}
+      aria-label={t(collapsed ? 'calendar.panel.show' : 'calendar.panel.hide')}
+      className={cn(square, 'max-lg:hidden')}
+      data-shortcut="panel"
+      onClick={() => setCollapsed(!collapsed)}
+      title={t('gantt.noDue')}
+      type="button"
+    >
+      <PanelLeft aria-hidden className="size-4 rtl:-scale-x-100" />
+    </button>
+  )
+  const filterButton = (
+    <button
+      aria-expanded={fold.bar.open}
+      aria-label={t('ptasks.filters')}
+      className={cn(
+        square,
+        'sm:hidden',
+        (fold.bar.open || filtered) && 'bg-primary/10 text-primary',
+      )}
+      onClick={() => fold.bar.onOpenChange(!fold.bar.open)}
+      type="button"
+    >
+      <SlidersHorizontal aria-hidden className="size-4" />
+    </button>
+  )
+  const toolbar = <div className="contents max-sm:hidden">{pills}</div>
+  const folded = fold.below(pills, filtered, () => {
+    setAssignee([])
+    setLabel([])
+    setStage([])
+  })
+
   return (
     <DndContext
       id="project-calendar"
@@ -541,103 +328,115 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
       sensors={sensors}
     >
       <section aria-label={t('project.tab.calendar')} className="tb-rise flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2 max-sm:gap-y-6">
-          {view === 'month' && (
-            <>
-              {/* Phones: the month and its arrows on their own full-width row, first (as on My calendar). */}
-              <div className="flex items-center gap-2 max-sm:order-first max-sm:w-full">
-                <button
-                  aria-label={t('calendar.prev')}
-                  className={iconButton}
-                  data-shortcut="prev"
-                  onClick={() => step(-1)}
-                  type="button"
-                >
-                  <Prev aria-hidden className="size-4" />
-                </button>
-                <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-44">
-                  <DateJump className="w-full" day={selected} now={now} onPick={setSelected} />
-                </h2>
-                <button
-                  aria-label={t('calendar.next')}
-                  className={iconButton}
-                  data-shortcut="next"
-                  onClick={() => step(1)}
-                  type="button"
-                >
-                  <Next aria-hidden className="size-4" />
-                </button>
-              </div>
-              <Button
-                className="h-9 rounded-xl max-sm:w-[calc((100%-3.8rem)/3)] max-sm:min-w-0 max-sm:flex-none"
-                data-shortcut="today"
-                onClick={goToday}
-                type="button"
-                variant="outline"
-              >
-                {t('gantt.today')}
-              </Button>
-            </>
-          )}
-          <ViewSwitch onChange={setView} value={view} />
-          {/* The keyboard's way to add to the picked day (see `Shortcuts`). */}
-          {canEdit && (
-            <button
-              aria-hidden
-              className="sr-only"
-              data-shortcut="new"
-              onClick={() => setDayOpen(selected)}
-              tabIndex={-1}
-              type="button"
-            />
-          )}
-          <span className="grow max-sm:hidden" />
-          {/* Phones fold the filters behind one button, under the row. */}
-          <span className="sm:hidden">{fold.toggle(filtered)}</span>
-          <div className="contents max-sm:hidden">{pills}</div>
-        </div>
-        {fold.below(pills, filtered, () => {
-          setAssignee([])
-          setLabel([])
-          setStage([])
-        })}
-
         {view === 'upcoming' ? (
-          upcoming()
-        ) : (
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
-            <div className="min-w-0 flex-1 overflow-hidden rounded-2xl border bg-card">
-              <div className="grid grid-cols-7 border-b text-center text-xs font-medium text-muted-foreground">
-                {weekdays.map((name) => (
-                  <span className="py-2" key={name}>
-                    {name}
-                  </span>
-                ))}
+          <>
+            {/* Phones: the switch and filters stay under the project's tabs while the list scrolls. */}
+            <div className="flex flex-col gap-3 max-sm:sticky max-sm:top-[var(--tabs-h,0px)] max-sm:z-20 max-sm:-mx-4 max-sm:bg-background max-sm:px-4 max-sm:py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {viewSwitch}
+                {filterButton}
+                <span className="grow" />
+                {toolbar}
               </div>
-              {/* The outer border draws the last column's and row's lines. */}
-              <div
-                className="tb-cells -me-px -mb-px grid grid-cols-7"
-                key={`${month.y}-${month.m}`}
-              >
-                {monthGrid(month.y, month.m, locale).map(cell)}
-              </div>
+              {folded}
             </div>
-            {/* Phones list the picked day right under the grid. */}
-            <section className="rounded-2xl border bg-card p-3 md:hidden">
-              <h3 className="mb-2 text-sm font-semibold">{formatLongDay(selected, locale)}</h3>
-              {dayList(selected)}
-            </section>
-            {unscheduled.length > 0 && (
-              <SidePanel at="xl" id="unscheduled" title={t('gantt.noDue')}>
-                {canEdit && (
-                  <p className="text-xs text-muted-foreground">{t('calendar.unscheduled.hint')}</p>
+            {upcoming()}
+          </>
+        ) : (
+          <MonthView
+            below={folded}
+            Cell={DayCell}
+            controls={
+              <>
+                <button
+                  aria-label={t('gantt.today')}
+                  className={square}
+                  data-shortcut="today"
+                  onClick={() => setMonth(ymd(today, locale))}
+                  title={t('gantt.today')}
+                  type="button"
+                >
+                  <CalendarCheck aria-hidden className="size-4" />
+                </button>
+                {viewSwitch}
+                {filterButton}
+              </>
+            }
+            flat
+            hideToday
+            holidays={holidays}
+            inset
+            items={[...birthdayItems, ...items]}
+            lead={lead}
+            month={month}
+            now={now}
+            onDay={canEdit ? setAdding : undefined}
+            onMonth={setMonth}
+            side={(ctx) => (
+              // Beside the grid on wide screens, under the day's list on phones.
+              <aside
+                className={cn(
+                  'flex w-full shrink-0 flex-col gap-4 max-lg:order-last lg:w-64',
+                  collapsed && 'lg:hidden',
                 )}
-                <div className="flex max-h-[34rem] flex-col gap-1.5 overflow-y-auto">
-                  {unscheduled.map((task) => chip({ key: `t${task.id}`, kind: 'task', task }))}
+              >
+                {canEdit && (
+                  <button
+                    className="flex h-14 w-fit cursor-pointer items-center gap-3 rounded-2xl bg-primary/10 ps-4 pe-6 text-sm font-semibold text-primary shadow-sm transition-shadow hover:shadow-md max-lg:hidden"
+                    onClick={() => setAdding(today)}
+                    type="button"
+                  >
+                    <Plus aria-hidden className="size-6" />
+                    {t('mycal.create')}
+                  </button>
+                )}
+                <div className="max-lg:hidden">
+                  <MiniMonth ctx={ctx} />
                 </div>
-              </SidePanel>
+                {unscheduled.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <h3 className="flex min-h-10 items-center gap-2 px-1 text-base font-semibold lg:text-sm">
+                      {t('gantt.noDue')}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {t('calendar.day.count', {
+                          n: localizeDigits(String(unscheduled.length), locale),
+                        })}
+                      </span>
+                    </h3>
+                    {canEdit && (
+                      <p className="px-1 text-xs text-muted-foreground max-lg:hidden">
+                        {t('calendar.unscheduled.hint')}
+                      </p>
+                    )}
+                    <div className="flex max-h-[34rem] flex-col gap-2 overflow-y-auto">
+                      {unscheduled.map((task) => {
+                        const item = itemOf(task)
+                        return (
+                          <React.Fragment key={item.key}>
+                            {wrapItem(item, <CalChip full item={item} />)}
+                          </React.Fragment>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </aside>
             )}
-          </div>
+            sideHidden={collapsed}
+            toolbar={toolbar}
+            wrapItem={wrapItem}
+          />
+        )}
+        {/* The keyboard's way to add to the picked day (see `Shortcuts`). */}
+        {canEdit && (
+          <button
+            aria-hidden
+            className="sr-only"
+            data-shortcut="new"
+            onClick={() => setAdding(selected)}
+            tabIndex={-1}
+            type="button"
+          />
         )}
       </section>
 
@@ -649,21 +448,11 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
         )}
       </DragOverlay>
 
-      {dayOpen && (
-        <Dialog onOpenChange={(open) => !open && setDayOpen(null)} open>
-          <DialogContent aria-describedby={undefined} className="rounded-3xl sm:max-w-md" dir={dir}>
-            <DialogHeader>
-              <DialogTitle className="text-start">{formatLongDay(dayOpen, locale)}</DialogTitle>
-            </DialogHeader>
-            {dayList(dayOpen)}
-          </DialogContent>
-        </Dialog>
-      )}
       {openTask !== null && <CardLauncher onClose={() => setOpenTask(null)} taskId={openTask} />}
-      {adding?.what === 'task' && (
+      {adding && (
         <CardDialog
           canEdit={canEdit}
-          initialDue={dueOn(adding.day, null)}
+          initialDue={dueOn(adding, null)}
           isAdmin={isAdmin}
           labels={labels}
           meId={meId}
@@ -671,17 +460,6 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
           onOpenChange={(open) => !open && setAdding(null)}
           projectId={projectId}
           status="todo"
-        />
-      )}
-      {openReminder && (
-        // Only app-wide entries (holidays) are drawn here, and they are read-only.
-        <ReminderDialog
-          canDelete={false}
-          canEdit={false}
-          initialStart={openReminder.start}
-          key={openReminder.id}
-          onClose={() => setOpenReminder(null)}
-          reminder={openReminder}
         />
       )}
     </DndContext>
@@ -701,40 +479,17 @@ const DayCell: React.FC<{ children: React.ReactNode; className: string; day: Dat
   )
 }
 
-const TaskChip: React.FC<{
-  className: string
-  color: string
-  draggable: boolean
-  onOpen: () => void
-  task: ProjectTask
-}> = ({ className, color, draggable, onOpen, task }) => {
-  const { dir } = useI18n()
-  // A card shows in several lists at once (month, day dialog), so each chip has its own id.
+const Drag: React.FC<{ children: React.ReactNode; task: ProjectTask }> = ({ children, task }) => {
+  // A card shows in several lists at once (grid, side box), so each has its own id.
   const id = React.useId()
-  const { attributes, isDragging, listeners, setNodeRef } = useDraggable({
-    data: { task },
-    disabled: !draggable,
-    id,
-  })
+  const { isDragging, listeners, setNodeRef } = useDraggable({ data: { task }, id })
   return (
-    <button
-      {...attributes}
+    <div
       {...listeners}
-      aria-disabled={undefined}
-      className={cn(
-        className,
-        draggable ? 'cursor-grab' : 'cursor-pointer',
-        isDragging && 'opacity-40',
-      )}
-      onClick={onOpen}
+      className={cn('min-w-0 shrink-0 *:cursor-grab', isDragging && 'opacity-40')}
       ref={setNodeRef}
-      style={{ borderInlineStartColor: color }}
-      title={task.title}
-      type="button"
     >
-      <span className="truncate" dir={dir}>
-        {task.title}
-      </span>
-    </button>
+      {children}
+    </div>
   )
 }

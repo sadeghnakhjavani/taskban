@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './dropdown-menu'
+import { PhoneToolbar } from './phone-toolbar'
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table'
 
@@ -45,6 +46,11 @@ type Props<T> = {
   toolbarBelow?: React.ReactNode
   /** Phones: leads the toolbar row (the sort/filter buttons sit at the other end). */
   toolbarStart?: React.ReactNode
+  /** Phones: once the toolbar sticks (and `header`'s search box has scrolled away), a search button
+      grows in at the head of its buttons; pressed, its box takes the whole row. */
+  search?: { label: string; onChange: (value: string) => void; value: string }
+  /** Sits above the toolbar, which on phones sticks to the top of the screen without it. */
+  header?: React.ReactNode
   /** Phones: show these cards in place of the table (the table is still used from md up). */
   card?: (row: T) => React.ReactNode // eslint-disable-line no-unused-vars
   /** Phones: draws the whole list of cards itself (e.g. to let some be dragged), given the rows in order. */
@@ -70,6 +76,8 @@ export function DataTable<T>({
   toolbar,
   toolbarBelow,
   toolbarStart,
+  header,
+  search,
   card,
   cardList,
   columns,
@@ -124,10 +132,15 @@ export function DataTable<T>({
 
   return (
     <div className="flex flex-col gap-2">
-      {(sortable.length > 0 || toolbar) && (
-        <div className="flex items-center gap-2 md:hidden">
-          {toolbarStart}
-          <div className={cn('flex items-center gap-2', toolbarStart && 'ms-auto')}>
+      {header}
+      <PhoneToolbar
+        below={toolbarBelow}
+        rowClassName="md:hidden"
+        search={search}
+        start={toolbarStart}
+      >
+        {(sortable.length > 0 || toolbar) && (
+          <>
             {sortable.length > 0 && (
               <DropdownMenu dir={dir}>
                 <DropdownMenuTrigger
@@ -160,10 +173,9 @@ export function DataTable<T>({
               </DropdownMenu>
             )}
             {toolbar}
-          </div>
-        </div>
-      )}
-      {toolbarBelow && <div className="sm:hidden">{toolbarBelow}</div>}
+          </>
+        )}
+      </PhoneToolbar>
       {cardList && (
         <div className="md:hidden">
           {rows.length ? (
@@ -261,7 +273,9 @@ export function DataTable<T>({
                       <TableCell
                         className={cell.column.columnDef.meta?.className}
                         data-label={
-                          role === 'field' && typeof header === 'string' && !cell.column.columnDef.meta?.noCaption
+                          role === 'field' &&
+                          typeof header === 'string' &&
+                          !cell.column.columnDef.meta?.noCaption
                             ? header
                             : undefined
                         }

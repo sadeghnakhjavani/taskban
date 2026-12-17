@@ -472,10 +472,9 @@ export const ProjectTasks: React.FC<
                     {taskLabels.map((l) => (
                       <span
                         key={l.id}
-                        className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-bold text-white"
-                        style={{ background: l.color }}
+                        className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-[0.7rem] font-medium text-foreground/80"
                       >
-                        <Tag aria-hidden className="size-3 shrink-0" />
+                        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: l.color }} />
                         {l.name}
                       </span>
                     ))}

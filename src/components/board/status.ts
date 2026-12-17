@@ -5,10 +5,11 @@ export type { TaskStatus }
 /** The fixed board columns, in order. */
 export const STATUSES: readonly TaskStatus[] = ['todo', 'doing', 'done']
 
+/** Greys, told apart by shade and label; mid-range so both themes and white text on them work. */
 export const STATUS_COLOR: Record<TaskStatus, string> = {
-  doing: '#3b82f6',
-  done: '#10b981',
-  todo: '#64748b',
+  doing: '#525252',
+  done: '#6b6b6b',
+  todo: '#858585',
 }
 
 export const STATUS_LABEL = {

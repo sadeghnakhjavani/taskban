@@ -119,7 +119,7 @@ export const ProjectCard: React.FC<{
       {stats.total ? (
         <div className="flex items-center gap-4">
           <Ring
-            color={complete ? 'var(--success)' : color}
+            color={complete ? 'var(--primary)' : color}
             label={t('card.progress')}
             text={`${formatNumber(progress, locale)}${locale === 'fa' ? '٪' : '%'}`}
             value={progress}
@@ -143,9 +143,9 @@ export const ProjectCard: React.FC<{
           className={cn(
             'flex items-center gap-2 rounded-[10px] px-3 py-2.5 text-xs font-medium',
             myOpen > 0
-              ? 'bg-primary/10 text-foreground'
+              ? 'bg-muted text-foreground'
               : stats.mine.total
-                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                ? 'bg-primary/10 text-primary'
                 : 'bg-muted/60 text-muted-foreground',
           )}
         >

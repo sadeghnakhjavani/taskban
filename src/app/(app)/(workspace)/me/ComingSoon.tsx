@@ -13,7 +13,7 @@ export const ComingSoon: React.FC<{
       <Icon aria-hidden className="size-4" />
     </span>
     <div className="min-w-0 flex-1">
-      <h3 className="text-sm font-bold text-muted-foreground">{title}</h3>
+      <h3 className="text-sm font-semibold text-muted-foreground">{title}</h3>
       <p className="mt-0.5 text-sm leading-6 text-muted-foreground">{hint}</p>
     </div>
     <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">

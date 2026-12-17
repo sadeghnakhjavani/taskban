@@ -124,7 +124,7 @@ export const DateJump: React.FC<{
     'grid size-9 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground'
   const headButton = (on: boolean) =>
     cn(
-      'flex h-9 cursor-pointer items-center gap-1 rounded-xl px-2 text-base font-bold tabular-nums hover:bg-muted',
+      'flex h-9 cursor-pointer items-center gap-1 rounded-xl px-2 text-base font-semibold tabular-nums hover:bg-muted',
       on && 'bg-primary/10 text-primary hover:bg-primary/10',
     )
   const option = (isPicked: boolean, isNow: boolean) =>
@@ -154,7 +154,7 @@ export const DateJump: React.FC<{
         <button
           aria-label={`${titleOf(day, locale, format)}، ${t('calendar.jump')}`}
           className={cn(
-            'flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-2 font-bold whitespace-nowrap transition-colors hover:bg-muted',
+            'flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl px-2 font-medium whitespace-nowrap transition-colors hover:bg-muted',
             className,
           )}
           type="button"

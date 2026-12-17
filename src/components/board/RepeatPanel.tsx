@@ -30,7 +30,7 @@ const EN_SHORT = ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr']
 const chip = (active: boolean) =>
   cn(
     'min-h-9 cursor-pointer rounded-full px-3 text-xs font-semibold transition-colors',
-    active ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25' : 'bg-muted/60 hover:bg-primary/10 hover:text-primary',
+    active ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-muted/60 hover:bg-primary/10 hover:text-primary',
   )
 
 /** An option row: a check when chosen, the caption, and a hint. */
@@ -44,7 +44,7 @@ const Row: React.FC<{ active: boolean; hint?: string; label: string; onClick: ()
     aria-pressed={active}
     className={cn(
       'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-start text-sm transition-colors',
-      active ? 'bg-primary/10 font-bold text-primary' : 'hover:bg-muted',
+      active ? 'bg-primary/10 font-medium text-primary' : 'hover:bg-muted',
     )}
     onClick={onClick}
     type="button"
@@ -132,7 +132,7 @@ export const RepeatPanel: React.FC<{
       >
         <Minus aria-hidden className="size-3.5" />
       </button>
-      <span className="min-w-6 text-center text-sm font-bold tabular-nums">
+      <span className="min-w-6 text-center text-sm font-medium tabular-nums">
         {localizeDigits(String(draft.interval), locale)}
       </span>
       <button
@@ -173,9 +173,9 @@ export const RepeatPanel: React.FC<{
                     key={w}
                     aria-pressed={on}
                     className={cn(
-                      'grid size-9 cursor-pointer place-items-center rounded-full text-[0.7rem] font-bold transition-colors',
+                      'grid size-9 cursor-pointer place-items-center rounded-full text-[0.7rem] font-medium transition-colors',
                       on
-                        ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25'
+                        ? 'bg-primary text-primary-foreground shadow-sm'
                         : cn('bg-muted/60 hover:bg-primary/10 hover:text-primary', w === 6 && 'text-rose-500/90'),
                     )}
                     onClick={() => toggleDay(w)}

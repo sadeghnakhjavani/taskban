@@ -191,7 +191,7 @@ const WheelColumn: React.FC<{
           className={cn(
             'grid h-9 w-full cursor-pointer snap-center place-items-center text-base tabular-nums transition-colors',
             i === centered
-              ? 'font-bold text-primary-foreground'
+              ? 'font-medium text-primary-foreground'
               : 'text-muted-foreground hover:text-foreground',
           )}
           onClick={() => onPick(v)}
@@ -220,7 +220,7 @@ const TimeWheel: React.FC<{
         {/* The selection band: one strip behind both columns, exactly one row high and centred. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-1/2 h-9 -translate-y-1/2 rounded-xl bg-primary shadow-md shadow-primary/25"
+          className="pointer-events-none absolute inset-x-0 top-1/2 h-9 -translate-y-1/2 rounded-xl bg-primary shadow-sm"
         />
         {/* Fade rows towards the edges, like a wheel. */}
         <span
@@ -237,7 +237,7 @@ const TimeWheel: React.FC<{
           value={hour}
           values={HOURS}
         />
-        <span className="relative text-lg font-bold text-primary-foreground">:</span>
+        <span className="relative text-lg font-semibold text-primary-foreground">:</span>
         <WheelColumn
           label={t('card.due.minute')}
           onPick={(m) => onChange(hour * 60 + m)}
@@ -265,7 +265,7 @@ const TimeButton: React.FC<{
     <Popover onOpenChange={setOpen} open={open}>
       <PopoverTrigger
         aria-label={t('card.due.pickTime')}
-        className="flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-background px-3 text-xs font-bold tabular-nums shadow-sm transition-colors hover:text-primary"
+        className="flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-background px-3 text-xs font-medium tabular-nums shadow-sm transition-colors hover:text-primary"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >
@@ -282,7 +282,7 @@ const TimeButton: React.FC<{
         onFocusOutside={(e) => e.preventDefault()}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <p className="mb-2 text-center text-sm font-bold">{t('card.due.pickTime')}</p>
+        <p className="mb-2 text-center text-sm font-medium">{t('card.due.pickTime')}</p>
         <TimeWheel onChange={setDraft} value={draft} />
         <div className="mt-3 flex gap-2">
           <button
@@ -413,7 +413,7 @@ export const DuePicker: React.FC<{
         <Repeat aria-hidden className="size-4" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm font-bold">{t('repeat.title')}</span>
+        <span className="text-sm font-medium">{t('repeat.title')}</span>
         <span
           className={cn('truncate text-xs', draftRepeat ? 'text-primary' : 'text-muted-foreground')}
         >
@@ -467,7 +467,7 @@ export const DuePicker: React.FC<{
               <ArrowRight aria-hidden className="size-4 ltr:rotate-180" />
             </button>
           )}
-          <h3 className="flex-1 text-sm font-bold">
+          <h3 className="flex-1 text-sm font-semibold">
             {view === 'repeat'
               ? t('repeat.title')
               : view === 'custom'
@@ -540,7 +540,7 @@ export const DuePicker: React.FC<{
                     <Icon aria-hidden className="size-4" />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-sm font-bold">{label}</span>
+                    <span className="text-sm font-medium">{label}</span>
                     <span className="truncate text-xs text-muted-foreground">
                       {formatLongDay(day, locale)}
                     </span>
@@ -559,7 +559,7 @@ export const DuePicker: React.FC<{
                 <CalendarDays aria-hidden className="size-4" />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-bold">{t('card.due.custom')}</span>
+                <span className="text-sm font-medium">{t('card.due.custom')}</span>
                 <span className="text-xs text-muted-foreground">{t('card.due.customHint')}</span>
               </span>
               <ChevronLeft aria-hidden className="size-4 text-muted-foreground ltr:rotate-180" />
@@ -617,7 +617,7 @@ export const DuePicker: React.FC<{
                   <Clock3 aria-hidden className="size-3.5" />
                   {t('card.due.time')}
                 </span>
-                <span className="text-2xl font-extrabold tabular-nums">
+                <span className="text-2xl font-semibold tabular-nums">
                   {formatTime(draftTime, locale)}
                 </span>
               </span>

@@ -69,7 +69,7 @@ export const ConsentForm: React.FC<{
       }}
     >
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-bold">{t('mcp.consent.pick')}</legend>
+        <legend className="mb-2 text-sm font-medium">{t('mcp.consent.pick')}</legend>
         {connections.map((c) => option(c.id, c.name))}
         {canCreate && option('new', t('mcp.consent.new'))}
       </fieldset>

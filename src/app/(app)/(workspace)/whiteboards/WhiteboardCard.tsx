@@ -67,7 +67,7 @@ export const WhiteboardCard: React.FC<{
         'motion-reduce:transition-colors motion-reduce:hover:translate-y-0 dark:hover:shadow-black/30',
       )}
     >
-      <span className="grid aspect-video place-items-center overflow-hidden border-b bg-muted/30 p-4 text-teal-500">
+      <span className="grid aspect-video place-items-center overflow-hidden border-b bg-muted/30 p-4 text-muted-foreground">
         {b.preview ? (
           // The SVG comes from Excalidraw's exporter, saved by an editor of this board;
           // shown as an image, so no script inside it can run.
@@ -85,12 +85,12 @@ export const WhiteboardCard: React.FC<{
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start gap-2">
           {trash ? (
-            <span className="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]" dir={dir}>
+            <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]" dir={dir}>
               {b.title}
             </span>
           ) : (
             <Link
-              className="min-w-0 flex-1 font-bold outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary"
+              className="min-w-0 flex-1 font-medium outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary"
               dir="auto"
               href={`/whiteboards/${b.id}`}
             >

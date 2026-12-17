@@ -20,7 +20,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useId, useState } from 'react'
 import { toast } from 'sonner'
 
 import { reorderPinnedProjects } from '@/app/(app)/actions'
@@ -75,6 +75,8 @@ export const SortablePins: React.FC<{ className?: string; items: PinItem[] }> = 
 }) => {
   const { t } = useI18n()
   const router = useRouter()
+  // A stable id: dnd-kit's own counter differs between server and browser.
+  const dndId = useId()
   const incoming = items.map((i) => i.id).join(',')
   const [order, setOrder] = useState(() => items.map((i) => i.id))
   useEffect(() => setOrder(incoming ? incoming.split(',').map(Number) : []), [incoming])
@@ -99,7 +101,7 @@ export const SortablePins: React.FC<{ className?: string; items: PinItem[] }> = 
   }
 
   return (
-    <DndContext collisionDetection={closestCenter} onDragEnd={onDragEnd} sensors={sensors}>
+    <DndContext collisionDetection={closestCenter} id={dndId} onDragEnd={onDragEnd} sensors={sensors}>
       <SortableContext items={order} strategy={rectSortingStrategy}>
         <div className={className}>
           {order.flatMap((id) => {

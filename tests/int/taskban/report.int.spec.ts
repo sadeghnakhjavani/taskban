@@ -32,8 +32,11 @@ describe('radar report', () => {
     expect(report).toMatchObject({ awaiting: 1, created: 3, done: 1, donePrevious: 1, open: 1, overdue: 1 })
     expect(report.cycle).toBe(86_400_000)
     expect(report.bins).toHaveLength(7)
-    expect(report.bins.at(-1)).toMatchObject({ created: 0, done: 1 })
-    expect(report.bins.at(-2)).toMatchObject({ created: 3 })
+    // now is a Thursday: the week runs from Saturday, with Friday still to come.
+    expect(new Date(report.bins[0]!.from).toISOString()).toBe('2026-12-04T20:30:00.000Z')
+    expect(report.bins[5]).toMatchObject({ created: 0, done: 1 })
+    expect(report.bins[4]).toMatchObject({ created: 3 })
+    expect(report.bins[6]).toMatchObject({ created: 0, done: 0 })
     expect(report.loads[0]).toMatchObject({ done: 1, id: 5, open: 1, overdue: 1 })
     expect(report.priority.urgent).toBe(1)
   })

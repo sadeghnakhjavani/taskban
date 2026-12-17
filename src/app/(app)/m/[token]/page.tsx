@@ -77,8 +77,8 @@ export default async function PublicMeetingPage({ params }: { params: Promise<{ 
 
   const card = 'flex flex-col gap-3 rounded-2xl border bg-card p-4 sm:p-5'
   const heading = (Icon: React.ElementType, title: string, extra?: React.ReactNode) => (
-    <h2 className="flex items-center gap-2 text-base font-bold">
-      <span className="grid size-8 place-items-center rounded-lg bg-orange-500/12 text-orange-600 dark:text-orange-300">
+    <h2 className="flex items-center gap-2 text-base font-semibold">
+      <span className="grid size-8 place-items-center rounded-lg bg-muted text-foreground">
         <Icon aria-hidden className="size-4" />
       </span>
       {title}
@@ -98,7 +98,7 @@ export default async function PublicMeetingPage({ params }: { params: Promise<{ 
     <div className="tb-page min-h-dvh bg-background">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-10">
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2 font-extrabold">
+          <span className="flex items-center gap-2 font-semibold">
             <BrandMark className="size-8" />
             {t('appName')}
           </span>
@@ -108,26 +108,22 @@ export default async function PublicMeetingPage({ params }: { params: Promise<{ 
           </span>
         </div>
 
-        <header className="tb-rise relative overflow-hidden rounded-3xl bg-indigo-950 px-5 py-6 text-white sm:px-7">
-          <div
-            aria-hidden
-            className="absolute inset-0 bg-[radial-gradient(50%_120%_at_0%_0%,oklch(60%_0.19_50/.55),transparent),radial-gradient(40%_120%_at_100%_100%,oklch(55%_0.2_285/.6),transparent)]"
-          />
+        <header className="tb-rise relative overflow-hidden rounded-2xl border bg-card px-5 py-6 sm:px-6">
           <div className="relative flex flex-col gap-3">
-            <span className="w-fit rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/15">
+            <span className="w-fit rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
               {t(held ? 'meetings.status.done' : 'meetings.status.upcoming')}
             </span>
-            <h1 className="text-2xl font-extrabold sm:text-3xl" dir="auto">
+            <h1 className="text-2xl font-semibold sm:text-3xl" dir="auto">
               {meeting.title}
             </h1>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-indigo-100/90">
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <CalendarClock aria-hidden className="size-4" />
                 {day.format(start)}، <span className="tabular-nums">{clock.format(start)}{end ? ` – ${clock.format(end)}` : ''}</span>
               </span>
               {meeting.location &&
                 (isUrl ? (
-                  <a className="flex items-center gap-1.5 font-semibold text-white underline-offset-4 hover:underline" href={meeting.location} rel="noreferrer noopener" target="_blank">
+                  <a className="flex items-center gap-1.5 font-medium text-foreground underline-offset-4 hover:underline" href={meeting.location} rel="noreferrer noopener" target="_blank">
                     <ExternalLink aria-hidden className="size-4" />
                     {t('meetings.join')}
                   </a>
@@ -147,7 +143,7 @@ export default async function PublicMeetingPage({ params }: { params: Promise<{ 
 
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
           <div className="tb-stagger flex min-w-0 flex-col gap-4">
-            {held && <section className={cn(card, 'border-emerald-500/30')}>{heading(FileText, t('meetings.minutes'))}{text(meeting.minutes)}</section>}
+            {held && <section className={card}>{heading(FileText, t('meetings.minutes'))}{text(meeting.minutes)}</section>}
             <section className={card}>{heading(ListTodo, t('meetings.agenda'))}{text(meeting.agenda)}</section>
             {meeting.actionItems.length > 0 && (
               <section className={card}>
@@ -180,7 +176,7 @@ export default async function PublicMeetingPage({ params }: { params: Promise<{ 
 
           <aside className="tb-stagger flex flex-col gap-4">
             <section className={card}>
-              <h2 className="flex items-center justify-between text-base font-bold">
+              <h2 className="flex items-center justify-between text-base font-semibold">
                 {t('meetings.attendees')}
                 <span className="text-sm font-medium text-muted-foreground">{num(meeting.attendees.length)}</span>
               </h2>
@@ -202,7 +198,7 @@ export default async function PublicMeetingPage({ params }: { params: Promise<{ 
             </section>
             {meeting.guests.length > 0 && (
               <section className={card}>
-                <h2 className="text-base font-bold">{t('meetings.guests')}</h2>
+                <h2 className="text-base font-semibold">{t('meetings.guests')}</h2>
                 <ul className="flex flex-wrap gap-1.5">
                   {meeting.guests.map((name, i) => (
                     <li className="rounded-full bg-muted px-3 py-1 text-sm" dir="auto" key={`${name}${i}`}>

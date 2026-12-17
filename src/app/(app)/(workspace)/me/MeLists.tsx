@@ -80,7 +80,7 @@ export const Workspaces: React.FC<{ activeId: number; workspaces: WorkspaceSumma
           <li className="flex flex-wrap items-center gap-3 p-5 sm:px-6" key={ws.id}>
             <WorkspaceMark className="size-11 rounded-xl" workspace={ws} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold">{ws.name}</p>
+              <p className="truncate text-sm font-medium">{ws.name}</p>
               <p className="text-sm text-muted-foreground">{t(`role.${ws.role}`)}</p>
             </div>
             {ws.id === activeId ? (
@@ -196,10 +196,10 @@ export const Sessions: React.FC<{ sessions: SessionRow[] }> = ({ sessions }) => 
                 <Icon aria-hidden className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                   {t(s.app ? 'me.session.app' : 'me.session.web')}
                   {s.current && (
-                    <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                       {t('me.session.current')}
                     </span>
                   )}
@@ -263,7 +263,7 @@ export const Devices: React.FC<{ devices: { id: number; label: string; seen: str
         <li className="flex items-center gap-3 p-5 sm:px-6" key={d.id}>
           <Smartphone aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold">{d.label}</p>
+            <p className="text-sm font-medium">{d.label}</p>
             <p className="text-sm text-muted-foreground">{d.seen}</p>
           </div>
           <Button

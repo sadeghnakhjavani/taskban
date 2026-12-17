@@ -617,9 +617,9 @@ export const KeepNotes: React.FC<{
       {/* Phones: no title; the same buttons sit in the toolbar row under the search. */}
       <PageHeader
         actions={
-          <div className="flex items-start gap-2">
+          <div className="grid auto-cols-fr grid-flow-col items-start gap-2">
             <Button
-              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
+              className="h-11 rounded-xl px-4 shadow-sm"
               disabled={!canCreate}
               onClick={startNote}
               type="button"
@@ -730,7 +730,7 @@ export const KeepNotes: React.FC<{
         {!selecting && (
           <div className="-mt-4 flex items-center gap-2 sm:hidden">
             <Button
-              className="h-9 rounded-xl px-4 shadow-md shadow-primary/20"
+              className="h-9 rounded-xl px-4 shadow-sm"
               disabled={!canCreate}
               onClick={startNote}
               type="button"
@@ -767,7 +767,7 @@ export const KeepNotes: React.FC<{
             <span>{t('keep.trashNote', { n: digits(String(TRASH_DAYS)) })}</span>
             {visible.some((n) => n.mine) && (
               <button
-                className="cursor-pointer rounded-md px-4 py-2 font-medium text-sky-600 not-italic hover:bg-sky-500/10 dark:text-sky-400"
+                className="cursor-pointer rounded-md px-4 py-2 font-medium text-foreground underline not-italic hover:bg-muted"
                 onClick={() => removeForever(visible.filter((n) => n.mine).map((n) => n.id))}
                 type="button"
               >
@@ -871,7 +871,7 @@ export const KeepNotes: React.FC<{
               {t('common.cancel')}
             </button>
             <button
-              className="cursor-pointer rounded-md px-4 py-2 text-sm font-medium text-sky-600 hover:bg-sky-500/10 dark:text-sky-400"
+              className="cursor-pointer rounded-md px-4 py-2 text-sm font-medium text-foreground underline"
               onClick={() => {
                 confirm?.action()
                 setConfirm(null)

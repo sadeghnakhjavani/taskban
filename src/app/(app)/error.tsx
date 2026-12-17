@@ -16,7 +16,7 @@ export default function Error({ error, reset }: { error: Error; reset: () => voi
   return (
     <div className="grid min-h-[60dvh] place-items-center p-6 text-center">
       <div className="flex max-w-md flex-col items-center gap-3">
-        <h2 className="text-xl font-extrabold">{fa ? 'مشکلی پیش آمد' : 'Something went wrong'}</h2>
+        <h2 className="text-xl font-semibold">{fa ? 'مشکلی پیش آمد' : 'Something went wrong'}</h2>
         <p className="text-sm leading-7 text-muted-foreground">
           {fa
             ? 'این صفحه بارگذاری نشد. ممکن است موقتی باشد؛ دوباره امتحان کنید.'

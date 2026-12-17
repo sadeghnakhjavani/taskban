@@ -23,13 +23,13 @@ export const PublicMindmap: React.FC<{ doc: MindMapDoc; title: string }> = ({ do
         bar={
           <>
             <BrandMark className="size-8 shrink-0" />
-            <h1 className="min-w-0 truncate font-bold" dir="auto">
+            <h1 className="min-w-0 truncate font-semibold" dir="auto">
               {title}
             </h1>
           </>
         }
         barEnd={
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-300">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
             <Globe aria-hidden className="size-3.5" />
             {t('mindmaps.public.badge')}
           </span>

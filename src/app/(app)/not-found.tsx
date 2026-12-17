@@ -9,11 +9,11 @@ export default async function NotFound() {
   return (
     <div className="grid min-h-dvh place-items-center p-6 text-center">
       <div className="flex flex-col items-center gap-4">
-        <p className="bg-gradient-to-b from-primary to-primary/40 bg-clip-text text-7xl font-black text-transparent">
+        <p className="text-7xl font-semibold tabular-nums">
           {locale === 'fa' ? '۴۰۴' : '404'}
         </p>
         <p className="text-muted-foreground">
-          {locale === 'fa' ? 'این صفحه پیدا نشد.' : 'This page could not be found.'}
+          {locale === 'fa' ? 'این صفحه پیدا نشد' : 'This page could not be found'}
         </p>
         <Button asChild className="rounded-xl">
           <Link href="/">{locale === 'fa' ? 'بازگشت به داشبورد' : 'Back to dashboard'}</Link>

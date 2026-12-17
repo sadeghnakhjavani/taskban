@@ -19,7 +19,7 @@ export const AvatarStack: React.FC<{ people: Array<{ avatarUrl: null | string; i
       ))}
       {rest.length > 0 && (
         <span
-          className="grid size-7 place-items-center rounded-full bg-muted text-[0.7rem] font-bold ring-2 ring-card"
+          className="grid size-7 place-items-center rounded-full bg-muted text-[0.7rem] font-medium ring-2 ring-card"
           dir="ltr"
           title={rest.map((p) => p.name).filter(Boolean).join('، ')}
         >

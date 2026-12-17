@@ -43,7 +43,7 @@ export const ShortcutList: React.FC<{ className?: string }> = ({ className }) =>
           className="mb-4 break-inside-avoid rounded-2xl border bg-card p-4"
           key={group.title}
         >
-          <h3 className="mb-2 text-sm font-bold">{t(group.title)}</h3>
+          <h3 className="mb-2 text-sm font-semibold">{t(group.title)}</h3>
           <ul className="flex flex-col divide-y">
             {group.items.map((line) => (
               <li

@@ -158,7 +158,7 @@ export const ShareButton: React.FC<{
               cn(
                 'grid size-9 min-h-0 place-items-center px-0',
                 count
-                  ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 hover:text-emerald-600 dark:text-emerald-300'
+                  ? 'bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary'
                   : '',
               ),
             'inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',

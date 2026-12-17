@@ -20,9 +20,9 @@ export const TasksActions: React.FC<{
   const { digits, t } = useI18n()
   const [creating, setCreating] = useState(false)
   return (
-    <div className="flex items-start gap-2 max-sm:hidden">
+    <div className="grid auto-cols-fr grid-flow-col items-start gap-2 max-sm:hidden">
       <Button
-        className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
+        className="h-11 rounded-xl px-4 shadow-sm"
         data-shortcut="new"
         onClick={() => setCreating(true)}
         type="button"
@@ -69,7 +69,7 @@ export const TasksPhoneNew: React.FC<{ meId: number; projects: ReminderProject[]
   return (
     <span className="contents sm:hidden">
       <Button
-        className="h-9 rounded-xl px-4 shadow-md shadow-primary/20"
+        className="h-9 rounded-xl px-4 shadow-sm"
         onClick={() => setCreating(true)}
         type="button"
       >

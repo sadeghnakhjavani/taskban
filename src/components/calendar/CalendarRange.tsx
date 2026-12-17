@@ -597,7 +597,7 @@ export const YearGrid: React.FC<{
             key={name}
             ref={nowMonth.y === year && nowMonth.m === m ? current : undefined}
           >
-            <h3 className="px-1 text-sm font-bold">{name}</h3>
+            <h3 className="px-1 text-sm font-semibold">{name}</h3>
             <div className="grid grid-cols-7 text-center text-[0.6875rem] text-muted-foreground">
               {(locale === 'fa' ? FA_DAYS : EN_DAYS).map((d) => (
                 <span className="py-1" key={d}>
@@ -615,9 +615,9 @@ export const YearGrid: React.FC<{
                   <button
                     className={cn(
                       'relative grid size-8 cursor-pointer place-items-center rounded-full text-xs transition-colors hover:bg-muted',
-                      busy && 'font-bold text-primary',
+                      busy && 'font-semibold text-primary',
                       key === todayKey &&
-                        'bg-primary font-bold text-primary-foreground hover:bg-primary',
+                        'bg-primary font-medium text-primary-foreground hover:bg-primary',
                     )}
                     key={key}
                     onClick={() => onDay(day)}
@@ -919,7 +919,7 @@ export const RangeView: React.FC<{
           </button>
           <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-44">
             {range === 'year' ? (
-              <span className="flex h-9 items-center justify-center px-2 font-bold tabular-nums">
+              <span className="flex h-9 items-center justify-center px-2 font-medium tabular-nums">
                 {localizeDigits(String(at.y), locale)}
               </span>
             ) : (

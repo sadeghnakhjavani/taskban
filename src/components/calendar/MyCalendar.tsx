@@ -483,7 +483,7 @@ export const MyCalendar: React.FC<{
               </div>
             ) : (
               <>
-                <h2 className="flex items-center gap-1.5 px-1 pb-1 text-xs font-bold text-muted-foreground">
+                <h2 className="flex items-center gap-1.5 px-1 pb-1 text-xs font-semibold text-muted-foreground">
                   <GoogleIcon className="size-3.5" />
                   {t('mycal.googleCalendars')}
                 </h2>

@@ -144,9 +144,9 @@ export const WhiteboardsTable: React.FC<{
       {/* Phones: no title; sort, filters and the trash sit in the toolbar row under the search. */}
       <PageHeader
         actions={
-          <div className="flex items-start gap-2">
+          <div className="grid auto-cols-fr grid-flow-col items-start gap-2">
             <Button
-              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
+              className="h-11 rounded-xl px-4 shadow-sm"
               onClick={() => document.querySelector<HTMLElement>('[data-shortcut="new"]')?.click()}
               type="button"
             >
@@ -193,7 +193,7 @@ rows.length > 0 && <EmptyTrashButton kind="whiteboards" />
         {/* Phones: no title or count; sort, filters and the trash sit in one row under the search. */}
         <div className="flex items-center justify-end gap-2 sm:hidden">
           <Button
-            className="me-auto h-9 rounded-xl px-4 shadow-md shadow-primary/20"
+            className="me-auto h-9 rounded-xl px-4 shadow-sm"
             onClick={() => document.querySelector<HTMLElement>('[data-shortcut="new"]')?.click()}
             type="button"
           >

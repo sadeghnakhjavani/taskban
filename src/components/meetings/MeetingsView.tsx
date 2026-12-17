@@ -59,7 +59,7 @@ export const PhaseBadge: React.FC<{ meeting: MeetingRow; now: number }> = ({ mee
       className={cn(
         'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-semibold',
         phase === 'live' && 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
-        phase === 'upcoming' && 'bg-orange-500/12 text-orange-700 dark:text-orange-300',
+        phase === 'upcoming' && 'bg-muted text-foreground',
         phase === 'done' && 'bg-muted text-muted-foreground',
       )}
     >
@@ -145,7 +145,7 @@ export const MeetingsView: React.FC<{
         cell: ({ row: { original: l } }) =>
           l.meeting ? (
             <Link
-              className="flex min-w-48 items-center gap-2 font-bold hover:text-primary"
+              className="flex min-w-48 items-center gap-2 font-medium hover:text-primary"
               data-shortcut="item"
               href={`/meetings/${l.meeting.id}`}
             >
@@ -155,7 +155,7 @@ export const MeetingsView: React.FC<{
             </Link>
           ) : (
             <button
-              className="flex min-w-48 cursor-pointer items-center gap-2 text-start font-bold opacity-70 hover:text-primary"
+              className="flex min-w-48 cursor-pointer items-center gap-2 text-start font-medium opacity-70 hover:text-primary"
               data-shortcut="item"
               onClick={() => void prepare(l.planned!)}
               type="button"
@@ -334,7 +334,7 @@ export const MeetingsView: React.FC<{
         <div className="flex items-start gap-2">
           {m ? (
             <Link
-              className="min-w-0 flex-1 font-bold outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary"
+              className="min-w-0 flex-1 font-medium outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary"
               dir="auto"
               href={`/meetings/${m.id}`}
             >
@@ -342,7 +342,7 @@ export const MeetingsView: React.FC<{
             </Link>
           ) : (
             <button
-              className="min-w-0 flex-1 cursor-pointer text-start font-bold opacity-70 outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary"
+              className="min-w-0 flex-1 cursor-pointer text-start font-medium opacity-70 outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary"
               dir="auto"
               onClick={() => void prepare(l.planned!)}
               type="button"
@@ -480,7 +480,7 @@ export const MeetingsView: React.FC<{
 
   const mobileNew = (
     <Button
-      className="h-9 rounded-xl px-4 shadow-md shadow-primary/20"
+      className="h-9 rounded-xl px-4 shadow-sm"
       onClick={() => setCreating({})}
       type="button"
     >
@@ -544,9 +544,9 @@ export const MeetingsView: React.FC<{
       {/* Phones: no title; the new button, sort, filters and the trash sit in the toolbar row (as on whiteboards). */}
       <PageHeader
         actions={
-          <div className="flex items-start gap-2">
+          <div className="grid auto-cols-fr grid-flow-col items-start gap-2">
             <Button
-              className="h-11 rounded-xl px-4 shadow-md shadow-primary/20"
+              className="h-11 rounded-xl px-4 shadow-sm"
               data-shortcut="new"
               onClick={() => setCreating({})}
               type="button"

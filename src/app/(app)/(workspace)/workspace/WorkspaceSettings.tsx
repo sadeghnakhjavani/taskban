@@ -41,7 +41,7 @@ const Row: React.FC<{ action: React.ReactNode; hint: string; icon: React.ReactNo
 }) => (
   <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6">
     <div className="min-w-0">
-      <h3 className="flex items-center gap-2 text-sm font-bold">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
         {icon}
         {title}
       </h3>
@@ -146,16 +146,16 @@ export const WorkspaceSettings: React.FC<{
           <Card className="overflow-hidden">
             <div
               className="flex items-center gap-4 border-b p-5 sm:px-6"
-              style={{ background: `color-mix(in oklch, ${color} 14%, transparent)` }}
+              style={{ background: 'var(--muted)' }}
             >
               <WorkspaceMark className="size-14 rounded-2xl text-lg" workspace={{ color, logoUrl: logo.url, name }} />
               <div className="min-w-0">
-                <h2 className="truncate text-lg font-bold">{name || t('workspace.name')}</h2>
+                <h2 className="truncate text-lg font-semibold">{name || t('workspace.name')}</h2>
                 <p className="text-sm text-muted-foreground">{t(`role.${workspace.role}`)}</p>
               </div>
             </div>
             <form className="flex flex-col gap-6 p-5 sm:p-6" onSubmit={save}>
-              <h2 className="font-bold">{t('workspace.general')}</h2>
+              <h2 className="font-semibold">{t('workspace.general')}</h2>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="ws-name">{t('workspace.name')}</Label>
                 <Input
@@ -191,7 +191,7 @@ export const WorkspaceSettings: React.FC<{
           </Card>
 
           <section className="flex flex-col gap-2">
-            <h2 className="px-1 text-sm font-bold text-muted-foreground">{t('workspace.danger')}</h2>
+            <h2 className="px-1 text-sm font-semibold text-muted-foreground">{t('workspace.danger')}</h2>
             <Card className="divide-y">
               <Row
                 action={
@@ -237,7 +237,7 @@ export const WorkspaceSettings: React.FC<{
           <div className="flex items-center gap-4 border-b p-5 sm:px-6">
             <WorkspaceMark className="size-14 rounded-2xl text-lg" workspace={workspace} />
             <div className="min-w-0">
-              <h2 className="truncate text-lg font-bold">{workspace.name}</h2>
+              <h2 className="truncate text-lg font-semibold">{workspace.name}</h2>
               <p className="text-sm text-muted-foreground">{t(`role.${workspace.role}`)}</p>
             </div>
           </div>

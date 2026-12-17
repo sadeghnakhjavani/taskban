@@ -35,7 +35,7 @@ export const CopyField: React.FC<{ label: string; value: string }> = ({ label, v
   const [copied, setCopied] = useState(false)
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-bold">{label}</span>
+      <span className="text-sm font-medium">{label}</span>
       <div className="flex items-center gap-2">
         <code className="min-w-0 flex-1 truncate rounded-xl bg-muted px-3 py-2 text-sm" dir="ltr">
           {value}
@@ -102,7 +102,7 @@ export const McpConnections: React.FC<{
   return (
     <section aria-labelledby="mcp-connections" className="flex flex-col gap-2">
       <div className="flex items-end justify-between gap-3 px-1">
-        <h2 className="font-bold" id="mcp-connections">
+        <h2 className="font-semibold" id="mcp-connections">
           {t('mcp.connections')}
         </h2>
         <Button
@@ -124,11 +124,11 @@ export const McpConnections: React.FC<{
           return (
             <article className="flex flex-col gap-3 p-5 sm:px-6" key={c.id}>
               <div className="flex flex-wrap items-center gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-500">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
                   <Bot aria-hidden className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate font-bold">{c.input.name}</h3>
+                  <h3 className="truncate font-semibold">{c.input.name}</h3>
                   <p className="text-xs leading-5 text-muted-foreground">
                     {c.lastUsed ? t('mcp.lastUsed', { date: c.lastUsed }) : t('mcp.neverUsed')}
                     {c.expiresAt && ` · ${c.expired ? t('mcp.expired') : t('mcp.expiresAt', { date: c.expiresAt })}`}

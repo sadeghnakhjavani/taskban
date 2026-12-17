@@ -12,7 +12,7 @@ const monogram = (name: string) =>
     .join('‌')
 
 export const projectColor = (color: null | string) =>
-  color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : 'var(--primary)'
+  color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : '#737373'
 
 /** A project's picture, or its initials on its colour. Size and rounding come from `className`. */
 export const ProjectAvatar: React.FC<{

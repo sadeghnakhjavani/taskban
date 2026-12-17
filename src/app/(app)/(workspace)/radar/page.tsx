@@ -46,9 +46,9 @@ const ENTITY_ICON: Record<string, LucideIcon> = {
 }
 
 const ACTION_ICON: Record<string, { icon: LucideIcon; tone: string }> = {
-  create: { icon: Plus, tone: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' },
+  create: { icon: Plus, tone: 'bg-muted text-muted-foreground' },
   delete: { icon: Trash2, tone: 'bg-rose-500/15 text-rose-600 dark:text-rose-400' },
-  update: { icon: Pencil, tone: 'bg-sky-500/15 text-sky-600 dark:text-sky-400' },
+  update: { icon: Pencil, tone: 'bg-muted text-muted-foreground' },
 }
 
 const Widget: React.FC<{ children: React.ReactNode; className?: string; hint?: string; title: string }> = ({
@@ -59,7 +59,7 @@ const Widget: React.FC<{ children: React.ReactNode; className?: string; hint?: s
 }) => (
   <Card className={cn('tb-rise flex min-w-0 flex-col p-5 sm:p-6', className)}>
     <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3">
-      <h2 className="font-bold">{title}</h2>
+      <h2 className="font-semibold">{title}</h2>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
     {children}
@@ -180,18 +180,16 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
     tasksHref({ ...(mine ? { assignee: ['mine'] } : {}), done: days, status: ['done'], ...filters })
 
   const stats = [
-    { hint: t('radar.kpi.openHint', { n: num(report.created) }), icon: CircleDot, href: open(), label: own('kpi.open'), tone: 'text-sky-600 dark:text-sky-400 bg-sky-500/10', value: num(report.open) },
-    { hint: t('radar.kpi.overdueHint', { n: num(percent(report.overdue, report.open)) }), icon: AlertTriangle, href: open({ due: 'overdue' }), label: own('kpi.overdue'), tone: 'text-destructive-foreground bg-destructive/10', value: num(report.overdue) },
+    { hint: t('radar.kpi.openHint', { n: num(report.created) }), href: open(), label: own('kpi.open'), value: num(report.open) },
+    { hint: t('radar.kpi.overdueHint', { n: num(percent(report.overdue, report.open)) }), href: open({ due: 'overdue' }), label: own('kpi.overdue'), value: num(report.overdue) },
     {
       hint: change === 0 ? t('radar.kpi.same') : t(change > 0 ? 'radar.kpi.more' : 'radar.kpi.less', { n: num(Math.abs(change)) }),
-      icon: CheckCircle2,
       href: finished(),
       label: own('kpi.done'),
-      tone: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
       value: num(report.done),
     },
-    { hint: t(mine ? 'radar.kpi.approvalHint' : 'radar.kpi.pendingHint'), href: tasksHref({ approval: mine ? 'mine' : 'pending', status: ['done'] }), icon: Stamp, label: own('kpi.approval'), tone: 'text-amber-600 dark:text-amber-400 bg-amber-500/10', value: num(report.awaiting) },
-    { hint: t('radar.kpi.cycleHint'), href: undefined, icon: Timer, label: own('kpi.cycle'), tone: 'text-primary bg-primary/10', value: cycle(report.cycle) },
+    { hint: t(mine ? 'radar.kpi.approvalHint' : 'radar.kpi.pendingHint'), href: tasksHref({ approval: mine ? 'mine' : 'pending', status: ['done'] }), label: own('kpi.approval'), value: num(report.awaiting) },
+    { hint: t('radar.kpi.cycleHint'), href: undefined, label: own('kpi.cycle'), value: cycle(report.cycle) },
   ]
 
   const statusTotal = STATUSES.reduce((sum, s) => sum + report.status[s], 0)
@@ -277,16 +275,13 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-6">
           <ul className="col-span-full grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            {stats.map(({ hint, href, icon: Icon, label, tone, value }, i) => {
+            {stats.map(({ hint, href, label, value }, i) => {
               const card = (
                 <>
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-sm text-muted-foreground">{label}</span>
-                    <span className={cn('grid size-8 shrink-0 place-items-center rounded-xl', tone)}>
-                      <Icon aria-hidden className="size-4" />
-                    </span>
                   </span>
-                  <span className="text-3xl font-black">{value}</span>
+                  <span className="text-3xl font-semibold">{value}</span>
                   <span className="text-xs text-muted-foreground">{hint}</span>
                 </>
               )
@@ -305,7 +300,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
             })}
           </ul>
 
-          <Widget className="lg:col-span-4" hint={rangeHint} title={own('throughput')}>
+          <Widget className="lg:col-span-4" hint={days === 7 ? t('radar.thisWeek') : rangeHint} title={own('throughput')}>
             <Throughput
               separator={locale === 'fa' ? '، ' : ', '}
               columns={report.bins.map((b) => ({
@@ -342,7 +337,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                     </li>
                   ))}
                 </ul>
-                <h3 className="mt-5 mb-2 border-t pt-4 text-sm font-bold">{own('priority')}</h3>
+                <h3 className="mt-5 mb-2 border-t pt-4 text-sm font-semibold">{own('priority')}</h3>
                 <ul className="flex flex-col gap-2 text-sm">
                   {PRIORITIES.map((p) => (
                     <li key={p} title={`${t(PRIORITY_LABEL[p])}: ${num(report.priority[p])}`}>
@@ -423,11 +418,11 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
               <dl className="mt-4 grid grid-cols-2 gap-3 border-t pt-4 text-sm">
                 <div>
                   <dt className="text-xs text-muted-foreground">{t('radar.year.last12')}</dt>
-                  <dd className="text-xl font-black">{num(year)}</dd>
+                  <dd className="text-xl font-semibold">{num(year)}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">{t('radar.year.all')}</dt>
-                  <dd className="text-xl font-black">{num(total)}</dd>
+                  <dd className="text-xl font-semibold">{num(total)}</dd>
                 </div>
               </dl>
               {last && (

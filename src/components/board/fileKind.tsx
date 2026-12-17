@@ -24,20 +24,20 @@ export const fileKind = (mime: null | string, filename: string): FileKind => {
   const ext = /\.([^./\\]{1,8})$/.exec(filename)?.[1]?.toLowerCase() ?? ''
   const label = ext ? ext.toUpperCase() : null
   const is = (re: RegExp, exts: string[]) => re.test(m) || exts.includes(ext)
-  if (is(/pdf/, ['pdf'])) return { color: 'text-red-500', icon: FileText, label: 'PDF' }
+  if (is(/pdf/, ['pdf'])) return { color: 'text-muted-foreground', icon: FileText, label: 'PDF' }
   if (is(/msword|wordprocessingml|opendocument\.text|rtf/, ['doc', 'docx', 'odt', 'rtf']))
-    return { color: 'text-blue-500', icon: FileText, label: label ?? 'DOC' }
+    return { color: 'text-muted-foreground', icon: FileText, label: label ?? 'DOC' }
   if (is(/ms-excel|spreadsheetml|opendocument\.spreadsheet|csv/, ['xls', 'xlsx', 'ods', 'csv']))
-    return { color: 'text-emerald-500', icon: FileSpreadsheet, label: label ?? 'XLS' }
+    return { color: 'text-muted-foreground', icon: FileSpreadsheet, label: label ?? 'XLS' }
   if (is(/ms-powerpoint|presentationml|opendocument\.presentation/, ['ppt', 'pptx', 'odp']))
-    return { color: 'text-orange-500', icon: Presentation, label: label ?? 'PPT' }
+    return { color: 'text-muted-foreground', icon: Presentation, label: label ?? 'PPT' }
   if (is(/zip|rar|7z|tar|gzip|compressed/, ['zip', 'rar', '7z', 'tar', 'gz', 'tgz']))
-    return { color: 'text-amber-500', icon: FileArchive, label }
-  if (is(/^audio\//, ['mp3', 'wav', 'ogg', 'm4a', 'flac'])) return { color: 'text-pink-500', icon: FileAudio, label }
-  if (is(/^video\//, ['mp4', 'mov', 'mkv', 'webm', 'avi'])) return { color: 'text-violet-500', icon: FileVideo, label }
+    return { color: 'text-muted-foreground', icon: FileArchive, label }
+  if (is(/^audio\//, ['mp3', 'wav', 'ogg', 'm4a', 'flac'])) return { color: 'text-muted-foreground', icon: FileAudio, label }
+  if (is(/^video\//, ['mp4', 'mov', 'mkv', 'webm', 'avi'])) return { color: 'text-muted-foreground', icon: FileVideo, label }
   if (is(/json|xml|javascript|typescript|html|css/, ['json', 'xml', 'js', 'ts', 'html', 'css', 'py', 'sql']))
-    return { color: 'text-cyan-500', icon: FileCode, label }
-  if (is(/^text\//, ['txt', 'md'])) return { color: 'text-slate-500', icon: FileText, label }
+    return { color: 'text-muted-foreground', icon: FileCode, label }
+  if (is(/^text\//, ['txt', 'md'])) return { color: 'text-muted-foreground', icon: FileText, label }
   return { color: 'text-muted-foreground/70', icon: Paperclip, label: null }
 }
 
@@ -47,7 +47,7 @@ export const FileBadge: React.FC<{ className?: string; file: string; mimeType: n
   return (
     <div className="flex flex-col items-center gap-1.5">
       <Icon aria-hidden className={cn('size-10', color, className)} strokeWidth={1.5} />
-      {label && <span className={cn('text-[10px] font-bold tracking-wider', color)}>{label}</span>}
+      {label && <span className={cn('text-[10px] font-medium tracking-wider', color)}>{label}</span>}
     </div>
   )
 }

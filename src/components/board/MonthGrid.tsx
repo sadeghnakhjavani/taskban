@@ -44,7 +44,7 @@ export const MonthGrid: React.FC<{
         >
           <Prev aria-hidden className="size-4" />
         </button>
-        <span className="text-sm font-bold">{monthTitle(month.y, month.m, locale)}</span>
+        <span className="text-sm font-medium">{monthTitle(month.y, month.m, locale)}</span>
         <button
           aria-label={t('card.due.nextMonth')}
           className="grid size-8 cursor-pointer place-items-center rounded-lg hover:bg-background"
@@ -80,11 +80,11 @@ export const MonthGrid: React.FC<{
               className={cn(
                 'relative grid h-9 cursor-pointer place-items-center rounded-xl text-sm tabular-nums transition-colors',
                 selected
-                  ? 'bg-primary font-bold text-primary-foreground shadow-md shadow-primary/25'
+                  ? 'bg-primary font-medium text-primary-foreground shadow-sm'
                   : cn(
                       'hover:bg-primary/10 hover:text-primary',
                       past && 'text-muted-foreground/50',
-                      isToday && 'font-bold text-primary',
+                      isToday && 'font-semibold text-primary',
                     ),
                 !selected && locale === 'fa' && day.getDay() === 5 && !past && 'text-rose-500/90',
               )}

@@ -22,20 +22,20 @@ const loadForm = () => import('./QuickCreateForm').then((m) => m.QuickCreateForm
 const QuickCreateForm = dynamic(loadForm, { ssr: false })
 
 const ITEMS: Item[] = [
-  { kind: 'mindmap', icon: Network, label: 'quick.mindmap', tone: 'bg-fuchsia-500 text-white' },
-  { kind: 'whiteboard', icon: PenTool, label: 'quick.whiteboard', tone: 'bg-teal-500 text-white' },
-  { kind: null, icon: NotebookPen, label: 'quick.note', tone: 'bg-amber-500 text-white' },
-  { kind: 'reminder', icon: BellRing, label: 'quick.reminder', tone: 'bg-rose-500 text-white' },
-  { kind: 'meeting', icon: Users, label: 'quick.meeting', tone: 'bg-orange-500 text-white' },
+  { kind: 'mindmap', icon: Network, label: 'quick.mindmap', tone: 'bg-primary text-primary-foreground' },
+  { kind: 'whiteboard', icon: PenTool, label: 'quick.whiteboard', tone: 'bg-primary text-primary-foreground' },
+  { kind: null, icon: NotebookPen, label: 'quick.note', tone: 'bg-primary text-primary-foreground' },
+  { kind: 'reminder', icon: BellRing, label: 'quick.reminder', tone: 'bg-primary text-primary-foreground' },
+  { kind: 'meeting', icon: Users, label: 'quick.meeting', tone: 'bg-primary text-primary-foreground' },
   { kind: 'task', icon: SquareCheckBig, label: 'quick.task', tone: 'bg-primary text-primary-foreground' },
 ]
 
 /** The note item above drills into these instead of opening a form straight away, since notes come in several types. */
 const NOTE_TYPES: Item[] = [
-  { kind: 'text', icon: Pencil, label: 'keep.newText', tone: 'bg-amber-500 text-white' },
-  { kind: 'list', icon: CheckSquare, label: 'keep.newList', tone: 'bg-amber-500 text-white' },
-  { kind: 'draw', icon: Signature, label: 'keep.newDrawing', tone: 'bg-amber-500 text-white' },
-  { kind: 'image', icon: ImagePlus, label: 'keep.newWithImage', tone: 'bg-amber-500 text-white' },
+  { kind: 'text', icon: Pencil, label: 'keep.newText', tone: 'bg-primary text-primary-foreground' },
+  { kind: 'list', icon: CheckSquare, label: 'keep.newList', tone: 'bg-primary text-primary-foreground' },
+  { kind: 'draw', icon: Signature, label: 'keep.newDrawing', tone: 'bg-primary text-primary-foreground' },
+  { kind: 'image', icon: ImagePlus, label: 'keep.newWithImage', tone: 'bg-primary text-primary-foreground' },
 ]
 
 /** Opens the menu from the mobile tab bar's centre button (its own trigger is desktop-only). */

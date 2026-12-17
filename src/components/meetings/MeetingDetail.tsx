@@ -233,8 +233,8 @@ export const MeetingDetail: React.FC<{
 
   const card = 'flex flex-col gap-3 rounded-2xl border bg-card p-4 sm:p-5'
   const heading = (Icon: React.ElementType, title: string, extra?: React.ReactNode) => (
-    <h2 className="flex items-center gap-2 text-base font-bold">
-      <span className="grid size-8 place-items-center rounded-lg bg-orange-500/12 text-orange-600 dark:text-orange-300">
+    <h2 className="flex items-center gap-2 text-base font-semibold">
+      <span className="grid size-8 place-items-center rounded-lg bg-muted text-foreground">
         <Icon aria-hidden className="size-4" />
       </span>
       {title}
@@ -451,7 +451,7 @@ export const MeetingDetail: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-extrabold tracking-tight sm:text-[1.75rem]" dir={dir}>
+              <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]" dir={dir}>
                 {meeting.title}
               </h1>
               {now !== null && <PhaseBadge meeting={meeting} now={now} />}
@@ -541,7 +541,7 @@ export const MeetingDetail: React.FC<{
 
         <aside className="tb-stagger flex flex-col gap-4 lg:sticky lg:top-4">
           <section className={card}>
-            <h2 className="flex items-center justify-between gap-2 text-base font-bold">
+            <h2 className="flex items-center justify-between gap-2 text-base font-semibold">
               {t('meetings.attendees')}
               <span className="text-sm font-medium text-muted-foreground tabular-nums">
                 {phase === 'upcoming'
@@ -594,7 +594,7 @@ export const MeetingDetail: React.FC<{
           </section>
 
           <section className={card}>
-            <h2 className="text-base font-bold">{t('meetings.guests')}</h2>
+            <h2 className="text-base font-semibold">{t('meetings.guests')}</h2>
             {guests.length > 0 && (
               <ul className="flex flex-wrap gap-1.5">
                 {guests.map((name, i) => (

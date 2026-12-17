@@ -185,7 +185,7 @@ export const LoginForm: React.FC = () => {
           </div>
           <p className="text-sm text-muted-foreground">{t('login.mobileHint')}</p>
           <Button
-            className="mt-1 h-13 rounded-2xl text-base font-semibold shadow-lg shadow-primary/25"
+            className="mt-1 h-13 rounded-2xl text-base font-semibold shadow-sm"
             disabled={!mobileValid || pending}
             size="lg"
             type="submit"

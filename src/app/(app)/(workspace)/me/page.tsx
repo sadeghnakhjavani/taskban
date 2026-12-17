@@ -72,7 +72,7 @@ const Section: React.FC<{
 }> = ({ children, hint, id, title }) => (
   <section aria-labelledby={`${id}-title`} className="flex scroll-mt-20 flex-col gap-2" id={id}>
     <div className="px-1">
-      <h2 className="font-bold" id={`${id}-title`}>
+      <h2 className="font-semibold" id={`${id}-title`}>
         {title}
       </h2>
       {hint && <p className="text-sm leading-6 text-muted-foreground">{hint}</p>}
@@ -175,7 +175,7 @@ export default async function MePage({
       {/* The header, tabs and content take 60% of the width from the start side (the right in Farsi) on wide screens. */}
       <div className="flex w-full flex-col gap-6 lg:w-3/5">
         <div className="tb-stagger flex min-w-0 flex-col gap-6">
-          <Card className="flex flex-wrap items-center gap-4 bg-gradient-to-br from-primary/10 to-transparent p-5 sm:p-6">
+          <Card className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
             <Avatar
               className="size-16 text-lg"
               id={account.id}
@@ -183,7 +183,7 @@ export default async function MePage({
               src={avatarUrl}
             />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-lg font-bold">{name || t('team.noName')}</p>
+              <p className="truncate text-lg font-semibold">{name || t('team.noName')}</p>
               <p className="text-sm leading-6 text-muted-foreground tabular-nums" dir="ltr">
                 {mobile}
               </p>
@@ -194,7 +194,7 @@ export default async function MePage({
               </p>
             </div>
             <a
-              className="rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-700 dark:text-amber-300"
+              className="rounded-md bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground"
               href="/me?tab=plan"
             >
               {t(free ? 'plan.free' : 'plan.pro')}
@@ -248,7 +248,7 @@ export default async function MePage({
           {tab === 'plan' && (
             <Section id="plan" title={t('me.nav.plan')}>
               <div className="flex flex-col gap-4 p-5 sm:p-6">
-                <p className="font-bold">{t(free ? 'plan.free' : 'plan.pro')}</p>
+                <p className="font-medium">{t(free ? 'plan.free' : 'plan.pro')}</p>
                 {meter(t('me.plan.workspaces'), owned.length, FREE_PLAN.workspaces)}
                 {owned.length > 0 && meter(t('nav.projects'), usage.projects, FREE_PLAN.projects)}
                 {meter(t('nav.notes'), usage.notes, FREE_PLAN.notes)}
@@ -273,11 +273,11 @@ export default async function MePage({
           {tab === 'preferences' && (
             <Section id="preferences" title={t('me.nav.preferences')}>
               <div className="flex items-center justify-between gap-3 p-5 sm:px-6">
-                <span className="text-sm font-bold">{t('user.language')}</span>
+                <span className="text-sm font-medium">{t('user.language')}</span>
                 <LanguageSwitch />
               </div>
               <div className="flex items-center justify-between gap-3 p-5 sm:px-6">
-                <span className="text-sm font-bold">{t('user.theme')}</span>
+                <span className="text-sm font-medium">{t('user.theme')}</span>
                 <ThemeSwitch />
               </div>
               <ComingSoon
@@ -323,11 +323,11 @@ export default async function MePage({
                 className="group flex items-center gap-3 p-5 hover:bg-muted/50 sm:px-6"
                 href="/calendar"
               >
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sky-500/10 text-sky-500">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
                   <CalendarRange aria-hidden className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold">{t('me.google')}</span>
+                  <span className="block text-sm font-medium">{t('me.google')}</span>
                   <span className="block text-sm leading-6 text-muted-foreground">
                     {t('me.google.hint')}
                   </span>
@@ -341,11 +341,11 @@ export default async function MePage({
                 className="group flex items-center gap-3 p-5 hover:bg-muted/50 sm:px-6"
                 href="/me/mcp"
               >
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-500">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
                   <Bot aria-hidden className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold">{t('me.mcp')}</span>
+                  <span className="block text-sm font-medium">{t('me.mcp')}</span>
                   <span className="block text-sm leading-6 text-muted-foreground">
                     {t('me.mcp.hint')}
                   </span>

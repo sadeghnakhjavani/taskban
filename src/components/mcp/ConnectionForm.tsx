@@ -37,7 +37,7 @@ export const blankConnection = (activeWorkspace: null | number, limits: McpLimit
 
 const Field: React.FC<{ children: React.ReactNode; hint?: string; label: string }> = ({ children, hint, label }) => (
   <fieldset className="flex flex-col gap-2">
-    <legend className="mb-1 text-sm font-bold">{label}</legend>
+    <legend className="mb-1 text-sm font-medium">{label}</legend>
     {hint && <p className="-mt-1 text-xs leading-5 text-muted-foreground">{hint}</p>}
     {children}
   </fieldset>
@@ -91,7 +91,7 @@ export const ConnectionForm: React.FC<{
 
   return (
     <div className="flex flex-col gap-6">
-      <label className="flex flex-col gap-1.5 text-sm font-bold">
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t('mcp.name')}
         <Input
           maxLength={60}

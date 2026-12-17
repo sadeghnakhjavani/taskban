@@ -14,8 +14,9 @@ import {
   Eye,
   EyeOff,
   Plus,
-  Tag,
   Repeat,
+  CircleDashed,
+  CircleDot,
 } from 'lucide-react'
 import {
   closestCorners,
@@ -67,7 +68,7 @@ import { type BoardLabel, type BoardMember, CardDialog } from './CardDialog'
 import { dueLabel } from './DuePicker'
 import { type Priority, PRIORITY_LABEL } from './priority'
 import { PriorityFlag } from './PriorityBadge'
-import { STATUS_COLOR, STATUS_LABEL, STATUSES, type TaskStatus } from './status'
+import { STATUS_LABEL, STATUSES, type TaskStatus } from './status'
 
 export type BoardTask = {
   /** Approvers who already ticked approval. */
@@ -277,7 +278,7 @@ export const CardFace: React.FC<{
         >
           {task.title}
           {lookup.drafts.has(task.id) && (
-            <span className="ms-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 align-[0.1em] text-[0.65rem] font-bold text-amber-700 dark:text-amber-300">
+            <span className="ms-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 align-[0.1em] text-[0.65rem] font-medium text-amber-700 dark:text-amber-300">
               <PencilLine aria-hidden className="size-3" />
               {t('draft.badge')}
             </span>
@@ -375,10 +376,9 @@ export const CardFace: React.FC<{
           {labels.map((l) => (
             <span
               key={l.id}
-              className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-bold text-white"
-              style={{ background: l.color }}
+              className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-[0.7rem] font-medium text-foreground/80"
             >
-              <Tag aria-hidden className="size-3 shrink-0" />
+              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: l.color }} />
               {l.name}
             </span>
           ))}
@@ -442,6 +442,8 @@ const progressOf = (tasks: BoardTask[]) =>
     { done: 0, total: 0 },
   )
 
+const STATUS_ICON = { doing: CircleDot, done: CircleCheck, todo: CircleDashed }
+
 const StatusColumn: React.FC<{
   canAddCards: boolean
   lookup: Lookup
@@ -479,7 +481,7 @@ const StatusColumn: React.FC<{
     () => sortTasks(all, sort).filter((task) => showArchived || !task.archived),
     [all, showArchived, sort],
   )
-  const color = STATUS_COLOR[status]
+  const StatusIcon = STATUS_ICON[status]
   const title = t(STATUS_LABEL[status])
   const { done, total } = progressOf(live)
   const pct = percentOf(done, total)
@@ -491,15 +493,14 @@ const StatusColumn: React.FC<{
       aria-label={title}
       className="flex max-h-[calc(var(--board-h,calc(100dvh_-_12rem))_-_1rem)] w-[min(20.5rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-2"
     >
-      <header
-        className="flex min-h-11 items-center gap-1 rounded-xl ps-3 pe-1 text-white shadow-sm"
-        style={{
-          background: `linear-gradient(135deg, color-mix(in oklch, ${color} 88%, white), ${color})`,
-        }}
-      >
-        <h2 className="min-w-0 flex-1 truncate text-sm font-bold leading-6" title={title}>
+      <header className="flex min-h-11 items-center gap-2 border-b ps-1">
+        <StatusIcon
+          aria-hidden
+          className={cn('size-4 shrink-0', status === 'done' ? 'text-success' : 'text-muted-foreground')}
+        />
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold leading-6" title={title}>
           {title}
-          <span className="ms-1 font-semibold opacity-85 tabular-nums">({num(live.length)})</span>
+          <span className="ms-2 font-normal text-muted-foreground tabular-nums">{num(live.length)}</span>
         </h2>
         {showProgress && total > 0 && (
           <span
@@ -508,18 +509,12 @@ const StatusColumn: React.FC<{
             aria-valuemin={0}
             aria-valuenow={pct}
             aria-valuetext={t('board.column.progressValue', { done, total })}
-            className="flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-black/15 ps-1 pe-2 text-xs font-bold tabular-nums"
+            className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums"
             role="progressbar"
             title={`${t('board.column.progress')}: ${t('board.column.progressValue', { done, total })}`}
           >
-            <span
-              aria-hidden
-              className="grid size-5 place-items-center rounded-full"
-              style={{
-                background: `conic-gradient(white ${pct * 3.6}deg, rgb(255 255 255 / 0.3) 0)`,
-              }}
-            >
-              <span className="size-3 rounded-full" style={{ background: color }} />
+            <span aria-hidden className="h-1 w-12 overflow-hidden rounded-full bg-foreground/10">
+              <span className="block h-full rounded-full bg-foreground/60" style={{ width: `${pct}%` }} />
             </span>
             {num(pct)}
             {locale === 'fa' ? '٪' : '%'}
@@ -528,7 +523,7 @@ const StatusColumn: React.FC<{
         <DropdownMenu dir={dir} modal={false}>
           <DropdownMenuTrigger
             aria-label={t('board.column.menu')}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-white/90 transition-colors hover:bg-white/15 focus-visible:bg-white/20 focus-visible:outline-none"
+            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none"
             title={t('board.column.menu')}
           >
             <EllipsisVertical aria-hidden className="size-4" />
@@ -562,14 +557,14 @@ const StatusColumn: React.FC<{
       {canAddCards && (
         <button
           data-shortcut="new"
-          className="flex min-h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border bg-muted/40 px-2 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+          className="flex min-h-10 w-full shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           onClick={onAddCard}
           type="button"
         >
           <Plus aria-hidden className="size-4" />
           {t('board.card.add')}
           {hasNewDraft && (
-            <span className="rounded-full bg-amber-500/15 px-1.5 text-[0.65rem] font-bold text-amber-700 dark:text-amber-300">
+            <span className="rounded-full bg-amber-500/15 px-1.5 text-[0.65rem] font-medium text-amber-700 dark:text-amber-300">
               {t('draft.badge')}
             </span>
           )}

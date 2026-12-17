@@ -45,7 +45,7 @@ export const ShareMeeting: React.FC<{
           className={cn(
             'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg transition-colors',
             token && !copyPrefix
-              ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-300'
+              ? 'bg-primary/10 text-primary hover:bg-primary/20'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground',
           )}
           onClick={() => setOpen(true)}
@@ -66,7 +66,7 @@ export const ShareMeeting: React.FC<{
           {token && (
             <span
               aria-hidden
-              className="tb-online absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-background"
+              className="tb-online absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-primary ring-2 ring-background"
             />
           )}
         </Button>

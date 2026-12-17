@@ -38,7 +38,7 @@ export const MindmapLinkButton: React.FC<{
           className={cn(
             'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg transition-colors',
             token && !copyPrefix
-              ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-300'
+              ? 'bg-primary/10 text-primary hover:bg-primary/20'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             className,
           )}

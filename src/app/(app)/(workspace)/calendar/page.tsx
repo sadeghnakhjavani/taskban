@@ -131,7 +131,7 @@ export default async function MyCalendarPage() {
   // meetings without a project.
   const used = new Set(items.map((i) => i.calendar))
   const listed: MyCalendarSource[] = [
-    { color: '#f59e0b', key: PERSONAL, name: t('mycal.personal') },
+    { color: '#737373', key: PERSONAL, name: t('mycal.personal') },
     ...projects
       .filter((p) => !p.archived || used.has(`p${p.id}`))
       .sort((a, b) => a.name.localeCompare(b.name, 'fa'))

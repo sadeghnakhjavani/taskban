@@ -88,7 +88,7 @@ export const TeamManager: React.FC<{
 
   const inviteButton = manage ? (
     <Button
-      className="h-9 rounded-xl px-4 shadow-md shadow-primary/20 sm:h-11"
+      className="h-9 rounded-xl px-4 shadow-sm sm:h-11"
       data-shortcut="new"
       onClick={() => setInviting(true)}
       type="button"
@@ -105,7 +105,7 @@ export const TeamManager: React.FC<{
       <div className="flex flex-col gap-4">
       {manage && invitations.length > 0 && (
         <Card className="tb-rise flex flex-col gap-1 rounded-2xl px-4 py-3">
-          <h2 className="text-sm font-bold">{t('invitation.open')}</h2>
+          <h2 className="text-sm font-semibold">{t('invitation.open')}</h2>
           <ul className="flex flex-col divide-y">
             {invitations.map((inv) => (
               <li key={inv.id} className="flex items-center gap-2 py-2">
@@ -181,12 +181,12 @@ export const TeamManager: React.FC<{
             <form className={CREATE_FORM} noValidate onSubmit={invite}>
               <DialogTitle className="sr-only">{t('team.addTitle')}</DialogTitle>
               <CreateHeader>
-                <p className="text-sm font-bold">{t('team.addTitle')}</p>
+                <p className="text-sm font-medium">{t('team.addTitle')}</p>
                 <input
                   aria-label={t('team.addTitle')}
                   autoComplete="off"
                   autoFocus
-                  className="h-12 w-full rounded-xl border bg-card px-4 text-lg font-bold tracking-wide outline-none placeholder:font-normal placeholder:text-muted-foreground/45 focus:border-primary"
+                  className="h-12 w-full rounded-xl border bg-card px-4 text-lg font-semibold tracking-wide outline-none placeholder:font-normal placeholder:text-muted-foreground/45 focus:border-primary"
                   dir="ltr"
                   inputMode="tel"
                   onChange={(e) => setMobile(toAsciiDigits(e.target.value).replace(/[^\d+]/g, ''))}

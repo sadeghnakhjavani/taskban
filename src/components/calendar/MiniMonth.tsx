@@ -32,7 +32,7 @@ export const MiniMonth: React.FC<{ ctx: MonthCtx }> = ({ ctx }) => {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-1">
-        <h3 className="px-1 text-sm font-bold">{monthTitle(month.y, month.m, locale)}</h3>
+        <h3 className="px-1 text-sm font-semibold">{monthTitle(month.y, month.m, locale)}</h3>
         <span className="flex">
           <button
             aria-label={t('calendar.prev')}
@@ -67,8 +67,8 @@ export const MiniMonth: React.FC<{ ctx: MonthCtx }> = ({ ctx }) => {
               className={cn(
                 'mx-auto grid size-7 cursor-pointer place-items-center rounded-full text-xs tabular-nums transition-colors hover:bg-muted',
                 m !== month.m ? 'text-muted-foreground/50' : 'text-foreground',
-                isSelected && !isToday && 'bg-primary/15 font-bold',
-                isToday && 'bg-primary font-bold text-primary-foreground hover:bg-primary',
+                isSelected && !isToday && 'bg-primary/15 font-medium',
+                isToday && 'bg-primary font-medium text-primary-foreground hover:bg-primary',
               )}
               key={dayKey(day)}
               onClick={() => {

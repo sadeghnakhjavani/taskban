@@ -70,7 +70,7 @@ export const ColorMenu: React.FC<{ className?: string; onColor: (c: string) => v
               aria-label={t(COLOR_NAMES[key]!)}
               className={cn(
                 'relative grid size-8 cursor-pointer place-items-center rounded-full border-2 transition hover:border-foreground/70',
-                value === key ? 'border-purple-500' : key === 'default' ? 'border-border' : 'border-transparent',
+                value === key ? 'border-foreground' : key === 'default' ? 'border-border' : 'border-transparent',
               )}
               key={key}
               onClick={() => onColor(key)}
@@ -81,7 +81,7 @@ export const ColorMenu: React.FC<{ className?: string; onColor: (c: string) => v
               <span className={cn('absolute inset-0.5 rounded-full', key !== 'default' && 'keep-swatch')} />
               {key === 'default' && <Droplet aria-hidden className="relative size-4 opacity-70" />}
               {value === key && (
-                <Check aria-hidden className="absolute -end-1 -top-1 size-3.5 rounded-full bg-purple-500 p-0.5 text-white" />
+                <Check aria-hidden className="absolute -end-1 -top-1 size-3.5 rounded-full bg-foreground p-0.5 text-background" />
               )}
             </button>
           ))}

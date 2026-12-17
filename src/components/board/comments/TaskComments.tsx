@@ -456,7 +456,7 @@ export const TaskComments: React.FC<{
       aria-label={t('comments.title')}
       className="flex flex-col gap-3 max-lg:rounded-2xl max-lg:border max-lg:bg-muted/20 max-lg:p-3.5"
     >
-      <h3 className="order-1 flex items-center gap-2 px-1 text-xs font-bold text-muted-foreground">
+      <h3 className="order-1 flex items-center gap-2 px-1 text-xs font-semibold text-muted-foreground">
         <MessagesSquare aria-hidden className="size-4" />
         <span className="flex-1">{t('comments.title')}</span>
         {comments && comments.length > 0 && (
@@ -518,7 +518,7 @@ export const TaskComments: React.FC<{
                       )}
                     >
                       <span className="flex items-baseline gap-2">
-                        <span className="truncate text-xs font-bold" dir="auto">
+                        <span className="truncate text-xs font-medium" dir="auto">
                           {nameOf(c.authorId)}
                         </span>
                         <time

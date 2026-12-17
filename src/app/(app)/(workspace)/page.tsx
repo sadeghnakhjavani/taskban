@@ -21,6 +21,7 @@ import { localizeDigits } from '@/lib/i18n/digits'
 import { timeAgo } from '@/lib/i18n/relative'
 
 import { ActivityMap, type ActivityWeek } from './ActivityMap'
+import { CalendarLink } from './CalendarLink'
 import { NameForm } from './NameForm'
 import { tasksHref } from '@/lib/taskFilters'
 import { getProjectStats } from '@/lib/workspace'
@@ -309,8 +310,8 @@ export default async function Dashboard() {
     },
     { href: tasksHref({ approval: 'mine', status: ['done'] }), label: t('dash.stat.approval'), value: report.awaiting },
     { href: tasksHref({ assignee: ['me'], due: 'today' }), label: t('dash.stat.today'), value: dueToday },
-    { href: '/calendar?view=d', label: t('dash.stat.meetings'), value: meetingsToday },
-    { href: '/calendar?view=d', label: t('dash.stat.reminders'), value: remindersToday },
+    { calendar: 'meeting' as const, label: t('dash.stat.meetings'), value: meetingsToday },
+    { calendar: 'reminder' as const, label: t('dash.stat.reminders'), value: remindersToday },
   ]
   // The box lines up with the figure cards under it: one card wide, two where a card is too narrow.
   const meetingBox =
@@ -444,12 +445,11 @@ export default async function Dashboard() {
 
       <section aria-label={t('nav.dashboard')} className="tb-rise" style={{ animationDelay: '40ms' }}>
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
-          {figures.map(({ href, label, late, value }) => (
-            <li className="last:max-lg:col-span-2" key={label}>
-              <Link
-                className="flex h-full flex-col justify-between gap-2 rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/20"
-                href={href}
-              >
+          {figures.map(({ calendar, href, label, late, value }) => {
+            const className =
+              'flex h-full flex-col justify-between gap-2 rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/20'
+            const body = (
+              <>
                 <span className="text-sm text-muted-foreground">{label}</span>
                 <span
                   className={cn(
@@ -459,9 +459,22 @@ export default async function Dashboard() {
                 >
                   {num(value)}
                 </span>
-              </Link>
-            </li>
-          ))}
+              </>
+            )
+            return (
+              <li className="last:max-lg:col-span-2" key={label}>
+                {calendar ? (
+                  <CalendarLink className={className} kind={calendar}>
+                    {body}
+                  </CalendarLink>
+                ) : (
+                  <Link className={className} href={href}>
+                    {body}
+                  </Link>
+                )}
+              </li>
+            )
+          })}
         </ul>
       </section>
 
@@ -484,7 +497,7 @@ export default async function Dashboard() {
             <span
               className={cn(
                 'text-sm',
-                change > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground',
+                change > 0 ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
               {change === 0

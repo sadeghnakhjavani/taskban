@@ -29,7 +29,7 @@ const SCALE: Record<Zoom, { cap: number; day: number; pad: number }> = {
 const DAY_MS = 86_400_000
 const OVERDUE_COLOR = '#ef4444'
 /** Cards with no due day: their group and markers, apart from every status colour. */
-const NO_DUE_COLOR = '#a855f7'
+const NO_DUE_COLOR = '#a3a3a3'
 const addDays = (date: Date, n: number) => {
   const d = new Date(date)
   d.setDate(d.getDate() + n)
@@ -560,7 +560,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
                     className={cn(
                       GROUP_ROW,
                       // 1px over the column's edge, so no line splits the row in two.
-                      'relative -me-px flex w-[calc(100%+1px)] cursor-pointer items-center gap-2 border-y border-s-4 px-2.5 text-start text-sm font-extrabold transition-[filter]',
+                      'relative -me-px flex w-[calc(100%+1px)] cursor-pointer items-center gap-2 border-y border-s-4 px-2.5 text-start text-sm font-semibold transition-[filter]',
                       hoverGroup === g.key && 'brightness-95 dark:brightness-125',
                     )}
                     onClick={() => toggle(g.key)}
@@ -575,7 +575,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
                     />
                     <span aria-hidden className="size-2 shrink-0 rotate-45 rounded-[2px]" style={{ backgroundColor: g.color }} />
                     <span className="truncate">{g.label}</span>
-                    <span className="ms-auto grid h-5 min-w-5 place-items-center rounded-full bg-background/80 px-1.5 text-[0.7rem] font-bold text-muted-foreground">
+                    <span className="ms-auto grid h-5 min-w-5 place-items-center rounded-full bg-background/80 px-1.5 text-[0.7rem] font-medium text-muted-foreground">
                       {digits(g.tasks.length)}
                     </span>
                   </button>
@@ -615,7 +615,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
                   {top.map((s) => (
                     <div
                       key={s.key}
-                      className="absolute inset-y-0 flex items-center overflow-hidden border-s px-2 text-xs font-bold whitespace-nowrap"
+                      className="absolute inset-y-0 flex items-center overflow-hidden border-s px-2 text-xs font-medium whitespace-nowrap"
                       style={{ insetInlineStart: s.start * scale.day, width: s.len * scale.day }}
                     >
                       {topLabel(s)}
@@ -637,7 +637,7 @@ const GanttChart: React.FC<GanttProps & { now: Date }> = ({ canEdit, now, tasks 
                         title={formatTitle(s.first, locale)}
                       >
                         {zoom === 'day' && <span className="text-[0.6rem] opacity-70">{weekdayLetter(s.first)}</span>}
-                        <span className={cn(isToday && 'rounded-full bg-primary px-1 font-bold text-primary-foreground')}>
+                        <span className={cn(isToday && 'rounded-full bg-primary px-1 font-medium text-primary-foreground')}>
                           {bottomLabel(s)}
                         </span>
                       </div>

@@ -346,8 +346,8 @@ const Change: React.FC<{ change: HistoryChange }> = ({ change }) => {
                 <span key={`${kind}${i}`} className="flex items-start gap-1.5">
                   <span
                     className={cn(
-                      'shrink-0 rounded px-1 text-[0.7rem] font-bold',
-                      kind === 'added' && 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
+                      'shrink-0 rounded px-1 text-[0.7rem] font-medium',
+                      kind === 'added' && 'bg-muted text-foreground',
                       kind === 'done' && 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
                       kind === 'undone' && 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
                       kind === 'removed' && 'bg-destructive/10 text-destructive',
@@ -420,7 +420,7 @@ export const TaskHistoryDialog: React.FC<{
         )}
         dir={dir}
       >
-        <header className="flex items-start gap-3 border-b bg-gradient-to-b from-primary/10 to-transparent px-6 pt-5 pb-4">
+        <header className="flex items-start gap-3 border-b px-6 pt-5 pb-4">
           <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
             <History aria-hidden className="size-5" />
           </span>
@@ -463,7 +463,7 @@ export const TaskHistoryDialog: React.FC<{
                     </span>
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-2xl bg-muted/60 px-3.5 py-2">
-                        <span className="text-sm font-bold" dir="auto">
+                        <span className="text-sm font-medium" dir="auto">
                           {name}
                         </span>
                         <time

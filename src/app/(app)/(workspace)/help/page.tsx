@@ -41,7 +41,7 @@ const ICONS: Record<HelpIcon, LucideIcon> = {
 /** What the app does, section by section, then every keyboard shortcut. */
 export default async function HelpPage() {
   const { locale, t } = await pageContext()
-  const heading = 'mb-4 flex items-center gap-2 text-lg font-extrabold'
+  const heading = 'mb-4 flex items-center gap-2 text-lg font-semibold'
 
   return (
     <>
@@ -82,7 +82,7 @@ export default async function HelpPage() {
             )
             return (
               <Card className="mb-4 break-inside-avoid p-5" key={title.en}>
-                <h3 className="mb-3 font-bold">
+                <h3 className="mb-3 font-semibold">
                   {href ? (
                     <Link className="flex w-fit items-center gap-3 hover:text-primary" href={href}>
                       {name}

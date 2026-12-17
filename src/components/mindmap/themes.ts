@@ -13,24 +13,26 @@ function taskbanTheme(mode: 'dark' | 'light', fontFamily: string): ThemeConfig {
   const dark = mode === 'dark'
   const c = dark
     ? {
-        bg: '#14151f',
-        line: '#6c70d9',
-        root: '#6366f1',
-        second: '#232540',
-        secondText: '#e4e5f7',
-        secondBorder: '#3a3d68',
-        text: '#c9cbe0',
-        hover: '#818cf8',
+        bg: '#141414',
+        line: '#737373',
+        root: '#ededed',
+        rootText: '#171717',
+        second: '#262626',
+        secondText: '#ededed',
+        secondBorder: '#404040',
+        text: '#d4d4d4',
+        hover: '#a3a3a3',
       }
     : {
-        bg: '#f9f9fc',
-        line: '#9497e0',
-        root: '#4f46e5',
-        second: '#eef0ff',
-        secondText: '#312e81',
-        secondBorder: '#c7c9f5',
-        text: '#3f3f5a',
-        hover: '#4f46e5',
+        bg: '#fafafa',
+        line: '#a3a3a3',
+        root: '#171717',
+        rootText: '#ffffff',
+        second: '#f0f0f0',
+        secondText: '#171717',
+        secondBorder: '#d4d4d4',
+        text: '#404040',
+        hover: '#525252',
       }
   const base = { fontFamily, hoverRectColor: c.hover, hoverRectRadius: 10 }
   return {
@@ -50,7 +52,7 @@ function taskbanTheme(mode: 'dark' | 'light', fontFamily: string): ThemeConfig {
     root: {
       ...base,
       fillColor: c.root,
-      color: '#ffffff',
+      color: c.rootText,
       fontSize: 20,
       fontWeight: 'bold',
       borderRadius: 12,

@@ -74,17 +74,17 @@ export default async function McpPage() {
         <Card className="flex flex-col gap-4 p-5 sm:p-6">
           <CopyField label={t('mcp.serverUrl')} value={url} />
           <div className="flex flex-col gap-2 text-sm leading-6">
-            <h2 className="font-bold">{t('mcp.howto.title')}</h2>
+            <h2 className="font-semibold">{t('mcp.howto.title')}</h2>
             <p className="text-muted-foreground">{t('mcp.howto.web')}</p>
             <p className="text-muted-foreground">{t('mcp.howto.local')}</p>
             <pre className="overflow-x-auto rounded-xl bg-muted p-3 text-xs leading-5" dir="ltr">
               {`claude mcp add --transport http taskban ${url} \\\n  --header "Authorization: Bearer tbmcp_…"`}
             </pre>
           </div>
-          <div className="flex gap-3 rounded-2xl bg-emerald-500/10 p-4 text-sm leading-6">
-            <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <div className="flex gap-3 rounded-2xl bg-primary/10 p-4 text-sm leading-6">
+            <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
             <div>
-              <p className="font-bold">{t('mcp.safety.title')}</p>
+              <p className="font-medium">{t('mcp.safety.title')}</p>
               <ul className="list-disc ps-4 text-muted-foreground">
                 <li>{t('mcp.safety.1')}</li>
                 <li>{t(caps.perDay === null ? 'mcp.safety.2.unlimited' : 'mcp.safety.2')}</li>
@@ -110,7 +110,7 @@ export default async function McpPage() {
 
         <section aria-labelledby="mcp-activity" className="flex flex-col gap-2">
           <div className="px-1">
-            <h2 className="font-bold" id="mcp-activity">
+            <h2 className="font-semibold" id="mcp-activity">
               {t('mcp.activity')}
             </h2>
             <p className="text-sm leading-6 text-muted-foreground">{t('mcp.activity.hint')}</p>

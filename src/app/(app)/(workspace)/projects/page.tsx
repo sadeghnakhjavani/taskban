@@ -43,7 +43,7 @@ export default async function ProjectsPage() {
   ) : null
   const create = <CreateProject allowed={workspace.canCreateProject} />
   const actions = (
-    <div className="flex items-start gap-2">
+    <div className="grid auto-cols-fr grid-flow-col items-start gap-2">
       {create}
       {trash}
     </div>
@@ -60,8 +60,17 @@ export default async function ProjectsPage() {
       {rows.length ? (
         <ProjectsTable
           canDelete={isWorkspaceOwner(workspace.active.role)}
-          mobileEnd={trash}
-          mobileStart={create}
+          mobileEnd={<div className="sm:hidden">{trash}</div>}
+          mobileNote={
+            workspace.canCreateProject ? null : (
+              <p className="text-xs text-muted-foreground">{t('plan.limitProject')}</p>
+            )
+          }
+          mobileStart={
+            <div className="sm:hidden">
+              <CreateProject allowed={workspace.canCreateProject} note={false} />
+            </div>
+          }
           people={workspace.teammates}
           projects={rows}
         />

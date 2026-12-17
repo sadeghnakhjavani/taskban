@@ -79,26 +79,28 @@ const Trigger: React.FC<{
   allowed: boolean
   label: MessageKey
   limitText: MessageKey
+  /** Show why it is disabled under the button. */
+  note?: boolean
   onClick: () => void
-}> = ({ allowed, label, limitText, onClick }) => {
+}> = ({ allowed, label, limitText, note = true, onClick }) => {
   const { t } = useI18n()
   return (
     <div className="flex flex-col items-end gap-1.5">
       <Button
         data-shortcut="new"
-        className="h-11 rounded-xl px-4 shadow-md shadow-primary/20 max-sm:h-9"
+        className="h-11 rounded-xl px-4 shadow-sm max-sm:h-9"
         disabled={!allowed}
         onClick={onClick}
       >
         <Plus aria-hidden className="size-4" />
         {t(label)}
       </Button>
-      {!allowed && <p className="text-xs text-muted-foreground">{t(limitText)}</p>}
+      {!allowed && note && <p className="text-xs text-muted-foreground">{t(limitText)}</p>}
     </div>
   )
 }
 
-export const CreateProject: React.FC<{ allowed: boolean }> = ({ allowed }) => {
+export const CreateProject: React.FC<{ allowed: boolean; note?: boolean }> = ({ allowed, note }) => {
   const { dir, t } = useI18n()
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -144,6 +146,7 @@ export const CreateProject: React.FC<{ allowed: boolean }> = ({ allowed }) => {
       <Trigger
         allowed={allowed}
         label="project.new"
+        note={note}
         limitText="plan.limitProject"
         onClick={() => setOpen(true)}
       />

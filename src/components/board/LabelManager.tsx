@@ -173,7 +173,7 @@ export const LabelManager: React.FC<{ labels: ManagedLabel[]; projectId: number 
                       aria-hidden
                       className="grid size-10 shrink-0 place-items-center rounded-xl text-white transition-colors"
                       style={{
-                        background: `linear-gradient(135deg, color-mix(in oklch, ${color} 75%, white), ${color})`,
+                        background: color,
                       }}
                     >
                       <Tag className="size-5" />
@@ -195,7 +195,7 @@ export const LabelManager: React.FC<{ labels: ManagedLabel[]; projectId: number 
                       <>
                         <div className="min-w-0 flex-1">
                           <p
-                            className="line-clamp-2 text-sm leading-6 font-bold [overflow-wrap:anywhere]"
+                            className="line-clamp-2 text-sm leading-6 font-medium [overflow-wrap:anywhere]"
                             dir="auto"
                             title={l.name}
                           >

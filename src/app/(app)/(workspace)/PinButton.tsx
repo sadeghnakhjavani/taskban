@@ -13,9 +13,11 @@ import { cn } from '@/utilities/cn'
 export const PinButton: React.FC<{
   /** Told of the change at once (and of its undoing), so a list can re-order before the server answers. */
   onChange?: (pinned: boolean) => void // eslint-disable-line no-unused-vars
+  /** Extra classes, applied while pinned (e.g. a quieter colour). */
+  className?: string
   pinned: boolean
   projectId: number
-}> = ({ onChange, pinned, projectId }) => {
+}> = ({ className, onChange, pinned, projectId }) => {
   const { t } = useI18n()
   const router = useRouter()
   const [, startTransition] = useTransition()
@@ -29,7 +31,7 @@ export const PinButton: React.FC<{
       className={cn(
         'group/pin relative z-10 grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] transition-colors duration-200',
         optimistic
-          ? 'text-primary hover:bg-muted'
+          ? cn('text-primary hover:bg-muted', className)
           : 'text-muted-foreground/70 hover:bg-muted hover:text-foreground',
       )}
       onClick={() => {

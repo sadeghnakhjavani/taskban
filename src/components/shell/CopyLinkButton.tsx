@@ -16,7 +16,7 @@ export const CopyLinkButton: React.FC<{ path: null | string }> = ({ path }) => {
       className={cn(
         'grid size-9 shrink-0 place-items-center rounded-lg transition-colors',
         path
-          ? 'cursor-pointer bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-300'
+          ? 'cursor-pointer bg-primary/10 text-primary hover:bg-primary/20'
           : 'cursor-default text-muted-foreground/40',
       )}
       disabled={!path}

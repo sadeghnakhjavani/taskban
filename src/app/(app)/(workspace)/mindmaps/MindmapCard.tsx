@@ -74,7 +74,7 @@ export const MindmapCard: React.FC<{
       )}
     >
       <span
-        className="grid aspect-video place-items-center overflow-hidden border-b bg-fuchsia-500/10 text-fuchsia-500"
+        className="grid aspect-video place-items-center overflow-hidden border-b bg-muted text-muted-foreground"
         // The map's own background fills the box around the whole (never cropped) map.
         style={{ backgroundColor: previewBackground(m.preview) }}
       >
@@ -96,12 +96,12 @@ export const MindmapCard: React.FC<{
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start gap-2">
           {trash ? (
-            <span className="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]" dir={dir}>
+            <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]" dir={dir}>
               {m.title}
             </span>
           ) : (
             <Link
-              className="min-w-0 flex-1 font-bold outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary"
+              className="min-w-0 flex-1 font-medium outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:text-primary"
               dir="auto"
               href={`/mindmaps/${m.id}`}
             >

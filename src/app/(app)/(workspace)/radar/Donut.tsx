@@ -3,13 +3,13 @@ import React from 'react'
 
 /** Categorical slots in fixed order (light/dark); everything past them folds into «other». */
 export const SLICE_COLORS = [
-  'light-dark(#257de0, #338ced)',
-  'light-dark(#f47230, #e76624)',
-  'light-dark(#00b894, #00a888)',
-  'light-dark(#f2a600, #d28e05)',
-  'light-dark(#ee7fac, #e24d8b)',
+  'var(--foreground)',
+  'color-mix(in oklab, var(--foreground) 74%, var(--card))',
+  'color-mix(in oklab, var(--foreground) 56%, var(--card))',
+  'color-mix(in oklab, var(--foreground) 40%, var(--card))',
+  'color-mix(in oklab, var(--foreground) 26%, var(--card))',
 ]
-export const OTHER_COLOR = 'var(--muted-foreground)'
+export const OTHER_COLOR = 'color-mix(in oklab, var(--foreground) 14%, var(--card))'
 
 export type Slice = { color: string; count: number; href?: string; label: string; percent: string; shown: string }
 
@@ -45,7 +45,7 @@ export const Donut: React.FC<{ slices: Slice[]; total: string; unit: string }> =
           })}
         </svg>
         <p className="absolute inset-0 grid place-content-center text-center">
-          <span className="block text-3xl font-black">{total}</span>
+          <span className="block text-3xl font-semibold">{total}</span>
           <span className="block text-xs text-muted-foreground">{unit}</span>
         </p>
       </div>

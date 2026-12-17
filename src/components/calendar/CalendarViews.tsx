@@ -58,21 +58,21 @@ export type CalItem = {
 
 export const KIND_STYLE: Record<CalKind, { chip: string; dot: string; icon: React.ElementType }> = {
   google: {
-    chip: 'bg-sky-500/12 text-sky-800 dark:text-sky-300',
-    dot: 'bg-sky-500',
+    chip: 'border border-dashed border-foreground/25 text-foreground',
+    dot: 'bg-foreground/35',
     icon: GoogleIcon,
   },
   meeting: {
-    chip: 'bg-orange-500/12 text-orange-800 dark:text-orange-300',
-    dot: 'bg-orange-500',
+    chip: 'bg-foreground/12 text-foreground',
+    dot: 'bg-foreground/70',
     icon: Users,
   },
   reminder: {
-    chip: 'bg-amber-500/12 text-amber-800 dark:text-amber-300',
-    dot: 'bg-amber-500',
+    chip: 'border border-foreground/20 text-foreground',
+    dot: 'bg-foreground/50',
     icon: BellRing,
   },
-  task: { chip: 'bg-primary/10 text-primary', dot: 'bg-primary', icon: SquareCheckBig },
+  task: { chip: 'bg-muted text-foreground', dot: 'bg-foreground', icon: SquareCheckBig },
 }
 
 /** Items by day key; a multi-day item shows on each of its days. */
@@ -345,7 +345,7 @@ export const MonthView: React.FC<{
           )}
           <h2 className="text-base max-sm:min-w-0 max-sm:flex-1 max-sm:text-lg sm:min-w-44">
             {week ? (
-              <span className="flex h-9 items-center justify-center px-2 font-bold whitespace-nowrap">
+              <span className="flex h-9 items-center justify-center px-2 font-medium whitespace-nowrap">
                 {titleOf(today, locale, 'week')}
               </span>
             ) : (
@@ -406,7 +406,7 @@ export const MonthView: React.FC<{
           >
             {/* Phones: the month's name over its days, as in the year view. */}
             {flat && !week && (
-              <h3 className="px-4 pt-4 pb-1 text-sm font-bold md:hidden">
+              <h3 className="px-4 pt-4 pb-1 text-sm font-semibold md:hidden">
                 {locale === 'fa'
                   ? FA_MONTHS[month.m - 1]
                   : new Intl.DateTimeFormat('en-US', { month: 'long' }).format(
@@ -436,7 +436,7 @@ export const MonthView: React.FC<{
                         <div className="flex flex-col items-start gap-1">
                           <span
                             className={cn(
-                              'grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold',
+                              'grid size-8 shrink-0 place-items-center rounded-full text-sm font-medium',
                               isToday && 'bg-primary text-primary-foreground',
                               !isToday && isSelected && 'bg-primary/15 text-primary',
                             )}
@@ -463,7 +463,7 @@ export const MonthView: React.FC<{
                               />
                             ))}
                             {entries.length > DOTS && (
-                              <span className="text-xs leading-none font-bold text-muted-foreground">
+                              <span className="text-xs leading-none font-medium text-muted-foreground">
                                 +{digits(entries.length - DOTS)}
                               </span>
                             )}
@@ -478,7 +478,7 @@ export const MonthView: React.FC<{
             <div
               className={cn(
                 week && 'max-md:hidden',
-                'grid grid-cols-7 border-b text-center text-xs font-bold text-muted-foreground',
+                'grid grid-cols-7 border-b text-center text-xs font-medium text-muted-foreground',
                 flat && 'max-md:border-b-0',
               )}
             >
@@ -541,14 +541,14 @@ export const MonthView: React.FC<{
                     >
                       <span
                         className={cn(
-                          'grid size-7 place-items-center rounded-full text-xs font-bold transition-colors max-md:size-8 max-md:text-sm',
+                          'grid size-7 place-items-center rounded-full text-xs font-medium transition-colors max-md:size-8 max-md:text-sm',
                           (!flat || !isToday) && weekend(day) && 'text-destructive-foreground',
                           // Phones, as in the year view: days with something are bold and blue.
                           flat && !isToday && 'max-md:text-foreground',
                           flat &&
                             !isToday &&
                             entries.length > 0 &&
-                            'max-md:font-bold max-md:text-primary',
+                            'max-md:font-medium max-md:text-primary',
                           outside && 'opacity-45',
                           // Today is filled, the picked day is a soft circle.
                           isSelected && !isToday && 'bg-primary/15 text-primary',
@@ -578,7 +578,7 @@ export const MonthView: React.FC<{
                             </button>
                           </PopoverTrigger>
                           <PopoverContent align="start" className="w-80 p-2">
-                            <h3 className="px-1.5 pb-2 text-sm font-bold">
+                            <h3 className="px-1.5 pb-2 text-sm font-semibold">
                               {formatLongDay(day, locale)}
                             </h3>
                             <div className="flex flex-col gap-1.5">
@@ -623,7 +623,7 @@ export const MonthView: React.FC<{
           {/* Phones list the picked day right under the grid. */}
           <section className="flex flex-col gap-2 pb-24 md:hidden">
             <div className="flex min-h-10 items-center gap-2 px-1">
-              <h3 className="text-base font-bold">{formatLongDay(selected, locale)}</h3>
+              <h3 className="text-base font-semibold">{formatLongDay(selected, locale)}</h3>
               {dayKey(selected) === dayKey(today) && (
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
                   {t('gantt.today')}
@@ -697,7 +697,7 @@ export const AgendaList: React.FC<{
     <div className="tb-stagger flex max-w-3xl flex-col gap-3">
       {groups.map(({ day, items }) => (
         <section className="flex flex-col gap-2 rounded-2xl border bg-card p-3" key={dayKey(day)}>
-          <h3 className="flex items-center gap-2 text-sm font-bold">
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
             {formatLongDay(day, locale)}
             {dayKey(day) === dayKey(today) && (
               <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">

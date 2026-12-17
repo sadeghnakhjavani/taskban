@@ -3,7 +3,6 @@
 import type { ColumnDef } from '@tanstack/react-table'
 import {
   CircleDot,
-  Clock,
   EllipsisVertical,
   ListTodo,
   Pencil,
@@ -14,11 +13,10 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { MultiFilter } from '@/components/board/MultiFilter'
 import { Avatar } from '@/components/shell/Avatar'
-import { percentOf } from '@/components/shell/ProgressBar'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { DataTable } from '@/components/ui/data-table'
 import {
@@ -43,9 +41,9 @@ import { setProjectPinned } from '@/app/(app)/actions'
 import { SortablePins } from '@/components/shell/SortablePins'
 
 import { PinButton } from '../PinButton'
-import { ProjectCard } from '../ProjectCard'
 import { ProjectTile } from '../ProjectTile'
 import { DeleteDialog, SettingsDialog } from './[id]/ProjectNav'
+import { MineMark, TaskBar } from './TaskBar'
 
 export type ProjectRow = WorkspaceProject & {
   /** Project admin or workspace owner. */
@@ -69,9 +67,11 @@ export const ProjectsTable: React.FC<{
   /** Phones: the page's buttons (new, trash), in the toolbar row. */
   mobileEnd?: React.ReactNode
   mobileStart?: React.ReactNode
+  /** Phones: a line under the toolbar row (the free plan's limit). */
+  mobileNote?: React.ReactNode
   people: Teammate[]
   projects: ProjectRow[]
-}> = ({ canDelete, mobileEnd, mobileStart, people, projects }) => {
+}> = ({ canDelete, mobileEnd, mobileNote, mobileStart, people, projects }) => {
   const { dir, locale, t } = useI18n()
   const filterFold = useFilterFold()
   const router = useRouter()
@@ -93,10 +93,10 @@ export const ProjectsTable: React.FC<{
   const setMembers = (value: string[]) => write('member', value)
   const setPinnedOnly = (on: boolean) => write('pinned', on ? ['1'] : [])
   const setMineOnly = (on: boolean) => write('mine', on ? ['1'] : [])
-  // Pins flipped here, until the refreshed list arrives.
   // The row whose edit or delete dialog is open (kept while it closes).
   const [target, setTarget] = useState<null | ProjectRow>(null)
   const [dialog, setDialog] = useState<'delete' | 'edit' | null>(null)
+  // Pins flipped here, until the refreshed list arrives.
   const [pins, setPins] = useState<Record<number, boolean>>({})
   useEffect(() => setPins({}), [projects])
 
@@ -115,12 +115,69 @@ export const ProjectsTable: React.FC<{
   )
   const active = Boolean(q || states.length || members.length || pinnedOnly || mineOnly)
 
-  const hasActions = canDelete || projects.some((p) => p.canEdit)
+  /** The ⋮ menu of a project, for the table and the phone rows alike. */
+  const menu = useCallback(
+    (p: ProjectRow) => {
+      const open = (kind: 'delete' | 'edit') => {
+        setTarget(p)
+        setDialog(kind)
+      }
+      return (
+        <DropdownMenu dir={dir} modal={false}>
+          <DropdownMenuTrigger
+            aria-label={`${t('project.menu')}: ${p.name}`}
+            className="relative z-10 grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            type="button"
+          >
+            <EllipsisVertical aria-hidden className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onSelect={() => {
+                const next = !p.pinned
+                setPins((all) => ({ ...all, [p.id]: next }))
+                setProjectPinned(p.id, next)
+                  .then(() => router.refresh())
+                  .catch(() => {
+                    setPins((all) => ({ ...all, [p.id]: !next }))
+                    toast.error(t('common.error'))
+                  })
+              }}
+            >
+              {p.pinned ? (
+                <PinOff aria-hidden className="size-4" />
+              ) : (
+                <Pin aria-hidden className="size-4" />
+              )}
+              {t(p.pinned ? 'card.unpin' : 'card.pin')}
+            </DropdownMenuItem>
+            {p.canEdit && (
+              <DropdownMenuItem onSelect={() => open('edit')}>
+                <Pencil aria-hidden className="size-4" />
+                {t('project.settings')}
+              </DropdownMenuItem>
+            )}
+            {canDelete && (
+              <DropdownMenuItem
+                className="text-destructive-foreground"
+                onSelect={() => open('delete')}
+              >
+                <Trash2 aria-hidden className="size-4" />
+                {t('project.delete')}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    },
+    [canDelete, dir, router, t],
+  )
   const columns = useMemo<ColumnDef<ProjectRow>[]>(
     () => [
       {
         cell: ({ row: { original: p } }) => (
           <PinButton
+            className="text-foreground"
             onChange={(pinned) => setPins((all) => ({ ...all, [p.id]: pinned }))}
             pinned={p.pinned}
             projectId={p.id}
@@ -136,7 +193,7 @@ export const ProjectsTable: React.FC<{
         cell: ({ row: { original: p } }) => (
           <Link
             data-shortcut="item"
-            className="flex min-w-48 items-center gap-3 font-bold hover:text-primary"
+            className="flex min-w-48 items-center gap-3 font-medium hover:underline"
             href={`/projects/${p.id}`}
           >
             <ProjectAvatar color={p.color} name={p.name} src={p.avatarUrl} />
@@ -182,68 +239,42 @@ export const ProjectsTable: React.FC<{
           )
         },
         header: t('projects.col.members'),
+        meta: { className: 'max-lg:hidden' },
       },
       {
-        accessorFn: (p) => percentOf(p.progressDone, p.progressTotal),
-        cell: ({ getValue, row: { original: p } }) => {
-          const value = getValue<number>()
-          return (
-            <span className="flex min-w-36 items-center gap-2">
-              <span
-                aria-label={t('card.progress')}
-                aria-valuemax={100}
-                aria-valuemin={0}
-                aria-valuenow={value}
-                className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
-                role="progressbar"
-              >
-                <span
-                  className="block h-full rounded-full bg-primary"
-                  style={{ width: `${value}%` }}
-                />
-              </span>
-              <span className="w-10 text-end text-xs font-bold tabular-nums">
-                {formatNumber(value, locale)}
-                {locale === 'fa' ? '٪' : '%'}
+        accessorFn: (p) => (p.total ? p.done / p.total : undefined),
+        cell: ({ row: { original: p } }) =>
+          p.total ? (
+            <span className="flex min-w-40 items-center gap-3">
+              <TaskBar className="flex-1" done={p.done} mine={p.myOpen} total={p.total} />
+              <span className="w-20 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                {t('projects.doneOf', { done: p.done, total: p.total })}
               </span>
             </span>
-          )
-        },
-        header: t('projects.col.progress'),
-        id: 'progress',
-      },
-      {
-        accessorKey: 'done',
-        cell: ({ row: { original: p } }) => (
-          <span className="text-xs whitespace-nowrap text-muted-foreground">
-            {p.total ? (
-              <span className="tabular-nums" dir="ltr">
-                {formatNumber(p.done, locale)}/{formatNumber(p.total, locale)}
-              </span>
-            ) : (
-              t('card.noTasks')
-            )}
-          </span>
-        ),
+          ) : (
+            <span className="text-xs text-muted-foreground">{t('card.noTasks')}</span>
+          ),
         header: t('projects.col.tasks'),
+        id: 'done',
+        sortUndefined: 'last',
       },
       {
         accessorKey: 'myOpen',
         cell: ({ row: { original: p } }) =>
           p.myOpen > 0 ? (
-            <span className="inline-block min-w-7 rounded-full bg-primary/10 px-2 py-0.5 text-center text-xs font-bold text-primary tabular-nums">
-              {formatNumber(p.myOpen, locale)}
-            </span>
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          ),
+            <Link
+              className="inline-flex text-xs hover:underline"
+              href={`/projects/${p.id}/tasks?assignee=me`}
+            >
+              <MineMark>{formatNumber(p.myOpen, locale)}</MineMark>
+            </Link>
+          ) : null,
         header: t('projects.col.mine'),
       },
       {
         accessorFn: (p) => (p.lastDoneAt ? Date.parse(p.lastDoneAt) : undefined),
         cell: ({ row: { original: p } }) => (
-          <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
-            <Clock aria-hidden className="size-3.5 shrink-0" />
+          <span className="text-xs whitespace-nowrap text-muted-foreground">
             {p.lastDoneAt ? (
               <time dateTime={p.lastDoneAt} suppressHydrationWarning>
                 {t('card.lastDoneAgo', { time: timeAgo(p.lastDoneAt, locale) })}
@@ -258,100 +289,15 @@ export const ProjectsTable: React.FC<{
         meta: { footer: true },
         sortUndefined: 'last',
       },
-      ...([
-        {
-          cell: ({ row: { original: p } }) => {
-            const open = (kind: 'delete' | 'edit') => {
-              setTarget(p)
-              setDialog(kind)
-            }
-            const button =
-              'grid size-9 cursor-pointer place-items-center rounded-xl text-muted-foreground transition-colors'
-            return (
-              <>
-                <span className="flex items-center justify-end gap-1 max-md:hidden">
-                  {p.canEdit && (
-                    <button
-                      aria-label={`${t('project.settings')}: ${p.name}`}
-                      className={cn(button, 'hover:bg-primary/10 hover:text-primary')}
-                      onClick={() => open('edit')}
-                      title={t('project.settings')}
-                      type="button"
-                    >
-                      <Pencil aria-hidden className="size-4" />
-                    </button>
-                  )}
-                  {canDelete && (
-                    <button
-                      aria-label={`${t('project.delete')}: ${p.name}`}
-                      className={cn(
-                        button,
-                        'hover:bg-destructive/10 hover:text-destructive-foreground',
-                      )}
-                      onClick={() => open('delete')}
-                      title={t('project.delete')}
-                      type="button"
-                    >
-                      <Trash2 aria-hidden className="size-4" />
-                    </button>
-                  )}
-                </span>
-                <DropdownMenu dir={dir} modal={false}>
-                  <DropdownMenuTrigger
-                    aria-label={`${t('project.menu')}: ${p.name}`}
-                    className={cn(button, 'hover:bg-muted md:hidden')}
-                    type="button"
-                  >
-                    <EllipsisVertical aria-hidden className="size-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        const next = !p.pinned
-                        setPins((all) => ({ ...all, [p.id]: next }))
-                        setProjectPinned(p.id, next)
-                          .then(() => router.refresh())
-                          .catch(() => {
-                            setPins((all) => ({ ...all, [p.id]: !next }))
-                            toast.error(t('common.error'))
-                          })
-                      }}
-                    >
-                      {p.pinned ? (
-                        <PinOff aria-hidden className="size-4" />
-                      ) : (
-                        <Pin aria-hidden className="size-4" />
-                      )}
-                      {t(p.pinned ? 'card.unpin' : 'card.pin')}
-                    </DropdownMenuItem>
-                    {p.canEdit && (
-                      <DropdownMenuItem onSelect={() => open('edit')}>
-                        <Pencil aria-hidden className="size-4" />
-                        {t('project.settings')}
-                      </DropdownMenuItem>
-                    )}
-                    {canDelete && (
-                      <DropdownMenuItem
-                        className="text-destructive-foreground"
-                        onSelect={() => open('delete')}
-                      >
-                        <Trash2 aria-hidden className="size-4" />
-                        {t('project.delete')}
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </>
-            )
-          },
-          enableSorting: false,
-          header: () => <span className="sr-only">{t('team.col.actions')}</span>,
-          id: 'actions',
-          meta: { className: hasActions ? 'w-24' : 'md:hidden' },
-        },
-      ] satisfies ColumnDef<ProjectRow>[]),
+      {
+        cell: ({ row: { original: p } }) => <span className="flex justify-end">{menu(p)}</span>,
+        enableSorting: false,
+        header: () => <span className="sr-only">{t('team.col.actions')}</span>,
+        id: 'actions',
+        meta: { className: 'w-16' },
+      },
     ],
-    [canDelete, hasActions, locale, people, projects, t],
+    [locale, menu, people, t],
   )
 
   const withProjects = people.filter((person) =>
@@ -417,81 +363,30 @@ export const ProjectsTable: React.FC<{
           </>
         }
         toolbarStart={mobileStart}
-        toolbarBelow={filterFold.below(pills, active, () => replaceQuery(''))}
+        toolbarBelow={
+          <>
+            {mobileNote}
+            {filterFold.below(pills, active, () => replaceQuery(''))}
+          </>
+        }
         cardList={(list) => {
-          const stats = (p: ProjectRow) => ({
-            done: p.done,
-            lastDoneAt: p.lastDoneAt,
-            mine: { done: 0, total: p.myOpen },
-            total: p.total,
-          })
-          const menu = (p: ProjectRow) =>
-                p.canEdit || canDelete ? (
-                  <DropdownMenu dir={dir} modal={false}>
-                    <DropdownMenuTrigger
-                      aria-label={`${t('project.menu')}: ${p.name}`}
-                      className="relative z-10 grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted"
-                      type="button"
-                    >
-                      <EllipsisVertical aria-hidden className="size-4" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      {p.canEdit && (
-                        <DropdownMenuItem
-                          onSelect={() => {
-                            setTarget(p)
-                            setDialog('edit')
-                          }}
-                        >
-                          <Pencil aria-hidden className="size-4" />
-                          {t('project.settings')}
-                        </DropdownMenuItem>
-                      )}
-                      {canDelete && (
-                        <DropdownMenuItem
-                          className="text-destructive-foreground"
-                          onSelect={() => {
-                            setTarget(p)
-                            setDialog('delete')
-                          }}
-                        >
-                          <Trash2 aria-hidden className="size-4" />
-                          {t('project.delete')}
-                        </DropdownMenuItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : undefined
-          const card = (p: ProjectRow) => (
-            <ProjectCard
-              menu={menu(p)}
-              people={people}
-              project={p}
-              stats={stats(p)}
-            />
-          )
+          const row = (p: ProjectRow) => <ProjectTile menu={menu(p)} people={people} project={p} />
           // Pinned ones first, in the order the user arranged them (drag by the grip); then the rest.
           const order = (p: ProjectRow) => projects.findIndex((x) => x.id === p.id)
           const pins = list.filter((p) => p.pinned).sort((a, b) => order(a) - order(b))
           const rest = list.filter((p) => !p.pinned)
           return (
-            // The table adds gap-2 above; top it up to the gap between the cards that follow.
-            <div className={cn('flex min-w-0 flex-col gap-4', pins.length ? 'mt-2' : 'mt-1')}>
+            <div className="mt-2 flex min-w-0 flex-col gap-6">
               {pins.length > 0 && (
                 <SortablePins
-                  className="flex flex-col gap-4"
-                  items={pins.map((p) => ({ card: card(p), id: p.id }))}
+                  className="flex flex-col gap-2"
+                  items={pins.map((p) => ({ card: row(p), id: p.id }))}
                 />
               )}
               {rest.length > 0 && (
-                <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
                   {rest.map((p) => (
-                    <ProjectTile
-                      key={p.id}
-                      menu={menu(p)}
-                      project={p}
-                      stats={stats(p)}
-                    />
+                    <React.Fragment key={p.id}>{row(p)}</React.Fragment>
                   ))}
                 </div>
               )}

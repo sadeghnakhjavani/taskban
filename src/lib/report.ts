@@ -77,10 +77,14 @@ export const buildReport = (tasks: ReportTask[], { calendar = 'persian', days, m
   const start = today - (days - 1) * DAY
   const previous = start - days * DAY
 
-  // Daily bars up to a month; weekly (ending today) beyond that.
+  // A 7-day chart is this calendar week (Saturday first in the Persian calendar, Sunday otherwise),
+  // days to come included; daily bars up to a month; weekly (ending today) beyond that.
+  const weekday = new Date(today + TEHRAN).getUTCDay()
+  const weekFrom = today - ((weekday + (calendar === 'persian' ? 1 : 0)) % 7) * DAY
   const step = days > 30 ? 7 : 1
   const count = Math.ceil(days / step)
   const bins: Bin[] = Array.from({ length: count }, (_, i) => {
+    if (days === 7) return { created: 0, done: 0, from: weekFrom + i * DAY, to: weekFrom + (i + 1) * DAY }
     const to = today + DAY - (count - 1 - i) * step * DAY
     return { created: 0, done: 0, from: Math.max(start, to - step * DAY), to }
   })

@@ -47,7 +47,7 @@ export const PeoplePicker: React.FC<{
               <Avatar className="size-8 ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} />
             ))}
             {chosen.length > 6 && (
-              <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-bold ring-2 ring-card">
+              <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-medium ring-2 ring-card">
                 +{formatNumber(chosen.length - 6, locale)}
               </span>
             )}

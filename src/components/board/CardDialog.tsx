@@ -259,7 +259,7 @@ const Section: React.FC<{
   label: string
 }> = ({ action, children, icon: Icon, label }) => (
   <section className="flex flex-col gap-2.5">
-    <h3 className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
+    <h3 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
       <Icon aria-hidden className="size-4" />
       <span className="flex-1">{label}</span>
       {action}
@@ -1064,7 +1064,7 @@ export const CardDialog: React.FC<{
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
       {/* On phones the status is already a field below, so the top bar leaves it out. */}
       <span
-        className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold text-white max-sm:hidden"
+        className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-medium text-white max-sm:hidden"
         style={{ background: STATUS_COLOR[status] }}
       >
         <CircleDot aria-hidden className="size-3.5 shrink-0" />
@@ -1073,7 +1073,7 @@ export const CardDialog: React.FC<{
       {editing && status === 'done' && approvers.length > 0 && (
         <span
           className={cn(
-            'flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.7rem] font-bold',
+            'flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.7rem] font-medium',
             approved
               ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
               : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
@@ -1084,7 +1084,7 @@ export const CardDialog: React.FC<{
         </span>
       )}
       {archived && (
-        <span className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[0.7rem] font-bold text-muted-foreground">
+        <span className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[0.7rem] font-medium text-muted-foreground">
           <Archive aria-hidden className="size-3.5" />
           {t('card.archived')}
         </span>
@@ -1206,7 +1206,7 @@ export const CardDialog: React.FC<{
               className="flex w-full max-w-md flex-col gap-3 rounded-3xl border bg-popover p-5 shadow-2xl"
               role="alertdialog"
             >
-              <h2 className="flex items-center gap-2 text-base font-bold" id={confirmTitleId}>
+              <h2 className="flex items-center gap-2 text-base font-semibold" id={confirmTitleId}>
                 <PencilLine aria-hidden className="size-5 text-primary" />
                 {t('draft.title')}
               </h2>
@@ -1387,7 +1387,7 @@ export const CardDialog: React.FC<{
                   aria-label={t('card.new.name')}
                   autoFocus={!editing}
                   data-shortcut="title"
-                  className="field-sizing-content min-h-9 w-full resize-none border-none bg-transparent text-xl leading-8 font-extrabold tracking-tight placeholder:text-muted-foreground/45"
+                  className="field-sizing-content min-h-9 w-full resize-none border-none bg-transparent text-xl leading-8 font-semibold tracking-tight placeholder:text-muted-foreground/45"
                   disabled={loading}
                   maxLength={200}
                   onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
@@ -1681,7 +1681,7 @@ export const CardDialog: React.FC<{
                       {chosenLabels.map((l) => (
                         <button
                           key={l.id}
-                          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold text-white disabled:cursor-default max-sm:h-6 max-sm:gap-1 max-sm:px-2 max-sm:text-[0.7rem]"
+                          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium text-white disabled:cursor-default max-sm:h-6 max-sm:gap-1 max-sm:px-2 max-sm:text-[0.7rem]"
                           disabled={readOnly}
                           onClick={() => setLabels((all) => all.filter((x) => x !== l.id))}
                           style={{ background: l.color }}
@@ -1730,7 +1730,7 @@ export const CardDialog: React.FC<{
                               />
                             ))}
                             {chosenMembers.length > 5 && (
-                              <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-bold">
+                              <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-medium">
                                 +{formatNumber(chosenMembers.length - 5, locale)}
                               </span>
                             )}
@@ -2012,7 +2012,7 @@ export const CardDialog: React.FC<{
                           icon={Paperclip}
                           label={t('card.attachments')}
                         >
-                          <p className="ps-6 text-xs font-bold text-muted-foreground">
+                          <p className="ps-6 text-xs font-medium text-muted-foreground">
                             {t('card.attach.files')}
                           </p>
                           <ul className="flex flex-col gap-3">
@@ -2298,7 +2298,7 @@ export const CardDialog: React.FC<{
             </Button>
             {!readOnly && (
               <Button
-                className="h-11 rounded-xl px-6 shadow-md shadow-primary/20 max-sm:h-12 max-sm:flex-1"
+                className="h-11 rounded-xl px-6 shadow-sm max-sm:h-12 max-sm:flex-1"
                 disabled={!title.trim() || !dirty || pending || loading || uploading.length > 0}
                 type="submit"
               >

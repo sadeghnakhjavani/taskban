@@ -71,7 +71,7 @@ export default async function ProjectFilesPage({ params }: { params: Promise<{ i
         <span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
           <Files aria-hidden className="size-6" />
         </span>
-        <h2 className="text-lg font-bold">{t('project.files.title')}</h2>
+        <h2 className="text-lg font-semibold">{t('project.files.title')}</h2>
         <p className="max-w-md text-sm leading-6 text-muted-foreground">
           {t('project.files.empty')}
         </p>

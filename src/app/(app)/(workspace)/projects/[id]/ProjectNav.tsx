@@ -324,9 +324,9 @@ export const ProjectNav: React.FC<{
               aria-current={active ? 'page' : undefined}
               data-shortcut="tab"
               className={cn(
-                'flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-semibold transition-colors',
+                'flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors',
                 active
-                  ? 'border-primary text-primary'
+                  ? 'border-foreground text-foreground'
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
               )}
               href={href}
@@ -346,7 +346,7 @@ export const ProjectNav: React.FC<{
             className={cn(
               toolButton,
               'size-9 justify-center px-0 max-sm:hidden',
-              showProgress && 'text-primary',
+              showProgress && 'bg-muted text-foreground',
             )}
             onClick={() => setShowProgress(!showProgress)}
             title={t(showProgress ? 'board.progress.hide' : 'board.progress.show')}
@@ -362,7 +362,7 @@ export const ProjectNav: React.FC<{
             className={cn(
               toolButton,
               'size-9 justify-center px-0 max-sm:hidden',
-              showCovers && 'text-primary',
+              showCovers && 'bg-muted text-foreground',
             )}
             onClick={() => setShowCovers(!showCovers)}
             title={t(showCovers ? 'board.covers.hide' : 'board.covers.show')}

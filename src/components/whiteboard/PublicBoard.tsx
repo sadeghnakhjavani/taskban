@@ -27,10 +27,10 @@ export const PublicBoard: React.FC<{ color: string; initialElements: SceneElemen
     <div className="flex h-dvh flex-col bg-background" dir={dir}>
       <header className="flex min-h-14 items-center gap-3 border-b px-3 sm:px-4">
         <BrandMark className="size-8" />
-        <h1 className="min-w-0 flex-1 truncate font-bold" dir="auto">
+        <h1 className="min-w-0 flex-1 truncate font-semibold" dir="auto">
           {title}
         </h1>
-        <span className="hidden items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-700 sm:inline-flex dark:text-emerald-300">
+        <span className="hidden items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground sm:inline-flex">
           <Globe aria-hidden className="size-3.5" />
           {t('whiteboard.public.badge')}
         </span>

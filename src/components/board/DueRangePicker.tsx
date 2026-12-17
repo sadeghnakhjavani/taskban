@@ -118,7 +118,7 @@ export const DueRangePicker: React.FC<{
         }}
       >
         <header className="flex flex-col gap-0.5 border-b px-4 py-3">
-          <h3 className="text-sm font-bold">{t('ptasks.due.range')}</h3>
+          <h3 className="text-sm font-semibold">{t('ptasks.due.range')}</h3>
           <p className="text-xs text-muted-foreground">
             {from ? rangeLabel({ from, to: to ?? from }, locale) : t('ptasks.due.rangeHint')}
           </p>
@@ -134,7 +134,7 @@ export const DueRangePicker: React.FC<{
             >
               <Prev aria-hidden className="size-4" />
             </button>
-            <span className="text-sm font-bold">{monthTitle(month.y, month.m, locale)}</span>
+            <span className="text-sm font-medium">{monthTitle(month.y, month.m, locale)}</span>
             <button
               aria-label={t('card.due.nextMonth')}
               className="grid size-8 cursor-pointer place-items-center rounded-lg hover:bg-background"
@@ -170,12 +170,12 @@ export const DueRangePicker: React.FC<{
                   className={cn(
                     'relative grid h-9 cursor-pointer place-items-center text-sm tabular-nums transition-colors',
                     isEdge
-                      ? 'rounded-xl bg-primary font-bold text-primary-foreground shadow-md shadow-primary/25'
+                      ? 'rounded-xl bg-primary font-medium text-primary-foreground shadow-sm'
                       : between
                         ? 'bg-primary/10 text-primary'
                         : cn(
                             'rounded-xl hover:bg-primary/10 hover:text-primary',
-                            isToday && 'font-bold text-primary',
+                            isToday && 'font-semibold text-primary',
                           ),
                   )}
                   onClick={() => pick(day)}

@@ -52,8 +52,8 @@ export const ProjectSwitcher: React.FC<{
         <ProjectAvatar className="size-10 rounded-2xl text-base" color={current.color} name={current.name} src={current.avatarUrl} />
         <span className="flex min-w-0 flex-col">
           <span className="flex items-center gap-1.5">
-            <span className="text-xl font-extrabold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
-              {current.name}
+            <span className="text-xl font-semibold [overflow-wrap:anywhere] sm:text-2xl">
+              <bdi>{current.name}</bdi>
             </span>
             <ChevronsUpDown
               aria-hidden
@@ -62,7 +62,7 @@ export const ProjectSwitcher: React.FC<{
           </span>
           {current.description && (
             <span className="line-clamp-2 text-sm max-sm:hidden text-muted-foreground">
-              {current.description}
+              <bdi>{current.description}</bdi>
             </span>
           )}
         </span>

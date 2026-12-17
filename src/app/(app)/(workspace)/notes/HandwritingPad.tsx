@@ -1035,7 +1035,7 @@ export const HandwritingPad: React.FC<{
                         aria-label={t(COLOR_NAMES[key]!)}
                         className={cn(
                           'relative grid size-8 cursor-pointer place-items-center rounded-full border-2 transition hover:border-foreground/70',
-                          noteColor === key ? 'border-purple-500' : key === 'default' ? 'border-border' : 'border-transparent',
+                          noteColor === key ? 'border-foreground' : key === 'default' ? 'border-border' : 'border-transparent',
                         )}
                         key={key}
                         onClick={() => setNoteColor(key)}
@@ -1045,7 +1045,7 @@ export const HandwritingPad: React.FC<{
                       >
                         <span className={cn('absolute inset-0.5 rounded-full', key !== 'default' && 'keep-swatch')} />
                         {key === 'default' && <Droplet aria-hidden className="relative size-4 opacity-70" />}
-                        {noteColor === key && <Check aria-hidden className="absolute -end-1 -top-1 size-3.5 rounded-full bg-purple-500 p-0.5 text-white" />}
+                        {noteColor === key && <Check aria-hidden className="absolute -end-1 -top-1 size-3.5 rounded-full bg-foreground p-0.5 text-background" />}
                       </button>
                     ))}
                   </div>
@@ -1076,7 +1076,7 @@ export const HandwritingPad: React.FC<{
               <>
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute z-10 rounded-sm border-2 border-dashed border-sky-500/80 bg-sky-500/5"
+                  className="pointer-events-none absolute z-10 rounded-sm border-2 border-dashed border-foreground/60 bg-foreground/5"
                   style={{ height: frameBox.height, left: frameBox.left, top: frameBox.top, width: frameBox.width }}
                 />
                 {!drag && (

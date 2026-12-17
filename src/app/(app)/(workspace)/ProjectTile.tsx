@@ -3,67 +3,82 @@
 import Link from 'next/link'
 import React from 'react'
 
-import { percentOf as pct } from '@/components/shell/ProgressBar'
+import { Avatar } from '@/components/shell/Avatar'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
-import { formatNumber } from '@/lib/i18n/messages'
-import type { ProjectStats, WorkspaceProject } from '@/lib/workspace'
+import { useDragHandle } from '@/components/shell/SortablePins'
+import { timeAgo } from '@/lib/i18n/relative'
+import type { Teammate, WorkspaceProject } from '@/lib/workspace'
 import { useI18n } from '@/providers/I18n'
-import { cn } from '@/utilities/cn'
 
 import { PinButton } from './PinButton'
+import { MineMark, TaskBar } from './projects/TaskBar'
 
-/** A project in one compact tile: avatar, name, progress, my open cards and the pin. */
+const MAX_FACES = 3
+
+/** A project as one row of the phone list: name, task bar, counts, last completion and members. */
 export const ProjectTile: React.FC<{
   /** More actions (the ⋮ menu), after the pin. */
   menu?: React.ReactNode
-  project: WorkspaceProject
-  stats?: ProjectStats
-}> = ({ menu, project, stats }) => {
+  people: Teammate[]
+  project: WorkspaceProject & {
+    done: number
+    lastDoneAt: null | string
+    myOpen: number
+    total: number
+  }
+}> = ({ menu, people, project }) => {
+  // Set when the row sits in a sortable list (pinned projects).
+  const dragHandle = useDragHandle()
   const { locale, t } = useI18n()
-  const progress = pct(project.progressDone, project.progressTotal)
-  const myOpen = stats ? stats.mine.total - stats.mine.done : 0
+  const { done, lastDoneAt, myOpen, total } = project
+  const faces = people.filter((p) => project.memberIds.includes(p.id)).slice(0, MAX_FACES)
 
   return (
-    <article className="group relative isolate flex items-center gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/20">
-      <ProjectAvatar className="size-10 shrink-0 rounded-[10px] text-sm" color={project.color} name={project.name} src={project.avatarUrl} />
-      <div className="min-w-0 flex-1">
-        {/* The whole tile opens the project; the pin button sits above this link. */}
+    <article className="relative isolate flex flex-col gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/20">
+      <div className="flex items-center gap-3">
+        <ProjectAvatar className="size-10 shrink-0 rounded-[10px] text-sm" color={project.color} name={project.name} src={project.avatarUrl} />
+        {/* The whole row opens the project; the buttons and links sit above this link. */}
         <Link
-          dir="auto"
-          className="block truncate text-sm font-medium [[dir=ltr]_&]:text-left [[dir=rtl]_&]:text-right outline-none after:absolute after:inset-0 after:rounded-2xl"
+          className="min-w-0 flex-1 text-sm font-medium leading-6 outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
           href={`/projects/${project.id}`}
           title={project.name}
         >
-          {project.name}
+          <bdi className="line-clamp-2 [overflow-wrap:anywhere]">{project.name}</bdi>
         </Link>
-        <p className="truncate text-xs text-muted-foreground">
-          {!stats?.total
-            ? t('card.noTasks')
-            : myOpen > 0
-              ? t('card.myOpen', { n: myOpen })
-              : t('card.doneBadge', { done: stats.done, total: stats.total })}
-        </p>
-        {!!stats?.total && (
-          <div className="mt-2 flex items-center gap-2">
-            <div
-              aria-label={t('card.progress')}
-              aria-valuemax={100}
-              aria-valuemin={0}
-              aria-valuenow={progress}
-              className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
-              role="progressbar"
-            >
-              <div className={cn('h-full rounded-full', progress === 100 ? 'bg-success' : 'bg-foreground/55')} style={{ width: `${progress}%` }} />
-            </div>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {formatNumber(progress, locale)}
-              {locale === 'fa' ? '٪' : '%'}
-            </span>
-          </div>
-        )}
+        <div className="-me-2 flex shrink-0 items-center">
+          {dragHandle}
+          <PinButton className="text-foreground" pinned={project.pinned} projectId={project.id} />
+          {menu}
+        </div>
       </div>
-      <PinButton pinned={project.pinned} projectId={project.id} />
-      {menu}
+
+      {total > 0 && <TaskBar done={done} mine={myOpen} total={total} />}
+
+      <div className="flex min-h-6 items-center justify-between gap-2 text-xs text-muted-foreground">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="tabular-nums">
+            {total ? t('projects.doneOf', { done, total }) : t('card.noTasks')}
+          </span>
+          {myOpen > 0 && (
+            <Link
+              className="relative z-10 after:absolute after:-inset-2 hover:underline"
+              href={`/projects/${project.id}/tasks?assignee=me`}
+            >
+              <MineMark>{t('projects.mineShort', { n: myOpen })}</MineMark>
+            </Link>
+          )}
+          {lastDoneAt && (
+            <time dateTime={lastDoneAt} suppressHydrationWarning title={t('card.lastDone')}>
+              {t('card.lastDoneAgo', { time: timeAgo(lastDoneAt, locale) })}
+            </time>
+          )}
+        </p>
+        <span aria-label={t('projects.members', { n: project.members })} className="flex shrink-0 [&>*+*]:-ms-1.5" role="img">
+          {faces.map((p) => (
+            <Avatar className="size-6 rounded-full ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} />
+          ))}
+        </span>
+      </div>
     </article>
   )
 }

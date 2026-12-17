@@ -168,7 +168,7 @@ export const ProjectMembers: React.FC<{
 
   const addButton = (
     <Button
-      className="h-9 rounded-xl px-4 shadow-md shadow-primary/20 sm:h-11"
+      className="h-9 rounded-xl px-4 shadow-sm sm:h-11"
       onClick={() => setAdding(true)}
       type="button"
     >
@@ -216,7 +216,7 @@ export const ProjectMembers: React.FC<{
             >
               <DialogTitle className="sr-only">{t('projectMembers.add')}</DialogTitle>
               <CreateHeader>
-                <p className="text-sm font-bold">{t('projectMembers.add')}</p>
+                <p className="text-sm font-medium">{t('projectMembers.add')}</p>
                 {others.length > 0 ? (
                   <NativeSelect
                     aria-label={t('projectMembers.pick')}

@@ -38,7 +38,7 @@ export default async function AuthorizePage({
   const { t } = await getI18n()
   const message = (title: string, body: string) => (
     <Shell>
-      <h1 className="text-lg font-bold">{title}</h1>
+      <h1 className="text-lg font-semibold">{title}</h1>
       <p className="leading-7 text-muted-foreground">{body}</p>
     </Shell>
   )
@@ -79,7 +79,7 @@ export default async function AuthorizePage({
   return (
     <Shell>
       <div>
-        <h1 className="text-lg font-bold">{t('mcp.consent.title', { client: checked.client.name || 'MCP' })}</h1>
+        <h1 className="text-lg font-semibold">{t('mcp.consent.title', { client: checked.client.name || 'MCP' })}</h1>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{t('mcp.consent.body')}</p>
         <p className="mt-1 text-xs text-muted-foreground">{t('mcp.consent.as', { name: user.name || user.mobile })}</p>
       </div>

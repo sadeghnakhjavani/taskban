@@ -59,7 +59,7 @@ export const CreateTitle: React.FC<{
     <textarea
       aria-label={label}
       autoFocus={autoFocus}
-      className="field-sizing-content min-h-9 w-full resize-none border-none bg-transparent text-xl leading-8 font-extrabold tracking-tight outline-none placeholder:text-muted-foreground/45"
+      className="field-sizing-content min-h-9 w-full resize-none border-none bg-transparent text-xl leading-8 font-semibold tracking-tight outline-none placeholder:text-muted-foreground/45"
       dir={textDir(value) ?? dir}
       maxLength={maxLength}
       onChange={(e) => onChange(e.target.value.replace(/\n/g, ' '))}
@@ -105,7 +105,7 @@ export const CreateFooter: React.FC<{
         {t('common.cancel')}
       </Button>
       <Button
-        className="h-11 rounded-xl px-6 shadow-md shadow-primary/20 max-sm:h-12 max-sm:flex-1"
+        className="h-11 rounded-xl px-6 shadow-sm max-sm:h-12 max-sm:flex-1"
         disabled={disabled || pending}
         type="submit"
       >

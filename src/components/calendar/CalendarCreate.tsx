@@ -27,10 +27,10 @@ export const CalendarCreate: React.FC<{
       'reminder',
       BellRing,
       'calendar.reminder.new',
-      'bg-amber-500/12 text-amber-700 dark:text-amber-300',
+      'bg-muted text-foreground',
     ],
-    ['meeting', Users, 'meetings.new', 'bg-orange-500/12 text-orange-700 dark:text-orange-300'],
-    ['task', SquareCheckBig, 'calendar.task.new', 'bg-primary/10 text-primary'],
+    ['meeting', Users, 'meetings.new', 'bg-muted text-foreground'],
+    ['task', SquareCheckBig, 'calendar.task.new', 'bg-muted text-foreground'],
   ] as const
 
   return (

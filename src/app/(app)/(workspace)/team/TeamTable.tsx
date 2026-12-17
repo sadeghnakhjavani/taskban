@@ -39,7 +39,7 @@ import { cn } from '@/utilities/cn'
 
 const ROLES = ['owner', 'workspace_member'] as const
 const ROLE_TONE: Record<(typeof ROLES)[number], string> = {
-  owner: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  owner: 'bg-foreground/10 text-foreground',
   workspace_member: 'bg-muted text-muted-foreground',
 }
 const SHOWN_PROJECTS = 3
@@ -127,7 +127,7 @@ const AssignProjects: React.FC<{ person: Teammate; projects: WorkspaceProject[] 
         <FolderPlus aria-hidden className="size-4" />
       </PopoverTrigger>
       <PopoverContent className="flex max-h-72 w-64 flex-col gap-1 overflow-y-auto rounded-2xl p-2">
-        <p className="px-2 py-1 text-xs font-bold">{title}</p>
+        <p className="px-2 py-1 text-xs font-medium">{title}</p>
         <AssignList person={person} projects={projects} />
       </PopoverContent>
     </Popover>
@@ -338,7 +338,7 @@ export const TeamTable: React.FC<{
                 <Popover>
                   <PopoverTrigger
                     aria-label={t('team.moreProjects')}
-                    className="cursor-pointer rounded-lg bg-muted px-2 py-1 text-xs font-bold hover:bg-primary/10 hover:text-primary"
+                    className="cursor-pointer rounded-lg bg-muted px-2 py-1 text-xs font-medium hover:bg-primary/10 hover:text-primary"
                     dir="ltr"
                   >
                     +{digits(String(mine.length - SHOWN_PROJECTS))}

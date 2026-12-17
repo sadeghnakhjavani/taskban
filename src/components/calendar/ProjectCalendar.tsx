@@ -245,7 +245,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
     if (entry.kind === 'birthday')
       return (
         <span
-          className={cn(base, 'bg-pink-500/10 text-pink-700 dark:text-pink-300')}
+          className={cn(base, 'bg-muted text-muted-foreground')}
           key={entry.key}
         >
           <Cake aria-hidden className="size-3.5 shrink-0" />
@@ -274,7 +274,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
         <button
           className={cn(
             base,
-            'cursor-pointer bg-amber-500/12 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300',
+            'cursor-pointer border border-foreground/20 text-foreground hover:bg-muted',
           )}
           key={entry.key}
           onClick={() => setOpenReminder(reminder)}
@@ -390,7 +390,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
         <span className="pointer-events-none flex items-center justify-between gap-1">
           <span
             className={cn(
-              'grid size-7 place-items-center rounded-full text-xs font-bold',
+              'grid size-7 place-items-center rounded-full text-xs font-medium',
               off && 'text-destructive-foreground',
               isToday && 'bg-primary text-primary-foreground',
             )}
@@ -607,7 +607,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
         ) : (
           <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
             <div className="min-w-0 flex-1 overflow-hidden rounded-2xl border bg-card">
-              <div className="grid grid-cols-7 border-b text-center text-xs font-bold text-muted-foreground">
+              <div className="grid grid-cols-7 border-b text-center text-xs font-medium text-muted-foreground">
                 {weekdays.map((name) => (
                   <span className="py-2" key={name}>
                     {name}
@@ -624,7 +624,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
             </div>
             {/* Phones list the picked day right under the grid. */}
             <section className="rounded-2xl border bg-card p-3 md:hidden">
-              <h3 className="mb-2 text-sm font-bold">{formatLongDay(selected, locale)}</h3>
+              <h3 className="mb-2 text-sm font-semibold">{formatLongDay(selected, locale)}</h3>
               {dayList(selected)}
             </section>
             {unscheduled.length > 0 && (

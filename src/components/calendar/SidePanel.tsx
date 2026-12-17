@@ -54,7 +54,7 @@ export const SidePanel: React.FC<{
         aria-expanded={!collapsed}
         aria-label={`${label}: ${title}`}
         className={cn(
-          'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg text-start text-sm font-bold hover:text-primary',
+          'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg text-start text-sm font-medium hover:text-primary',
           collapsed && 'h-10 w-auto rounded-xl border bg-card px-3',
         )}
         data-shortcut="panel"

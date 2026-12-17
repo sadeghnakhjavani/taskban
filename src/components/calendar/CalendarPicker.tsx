@@ -59,7 +59,7 @@ export const CalendarPicker: React.FC<{
                   className="mt-px grid size-[1.125rem] shrink-0 place-items-center rounded-[5px] border-2 transition-colors"
                   style={{ backgroundColor: on ? c : undefined, borderColor: c }}
                 >
-                  {on && <Check aria-hidden className="size-3 text-white" strokeWidth={3.5} />}
+                  {on && <Check aria-hidden className={`size-3 ${o.color ? 'text-white' : 'text-primary-foreground'}`} strokeWidth={3.5} />}
                 </span>
                 <span className="min-w-0 flex-1 break-words" dir="auto">
                   {o.name}

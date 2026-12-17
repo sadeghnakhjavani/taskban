@@ -4,6 +4,8 @@ import { cn } from '@/utilities/cn'
 
 export type WeekDay = {
   count: number
+  /** Still to come: a fainter column without a count. */
+  future: boolean
   key: number
   /** The count in the panel's digits. */
   label: string
@@ -21,7 +23,7 @@ const MAX_CARD = 20
 const MAX_CARDS = 20
 
 /**
- * The last seven days as a small kanban board: a column per day and a card per finished task,
+ * This week as a small kanban board: a column per day and a card per finished task,
  * stacked from the bottom. An empty day is an empty column; today is the accent.
  */
 export const WeekBoard: React.FC<{ days: WeekDay[] }> = ({ days }) => {
@@ -36,7 +38,7 @@ export const WeekBoard: React.FC<{ days: WeekDay[] }> = ({ days }) => {
         <li className="flex min-w-0 flex-col text-center" key={day.key} title={day.title}>
           <div
             aria-hidden
-            className="flex flex-1 flex-col justify-end rounded-[10px] bg-muted p-1.5"
+            className={cn('flex flex-1 flex-col justify-end rounded-[10px] p-1.5', day.future ? 'bg-muted/40' : 'bg-muted')}
             style={{ gap: GAP, minHeight: COLUMN + 12 }}
           >
             {Array.from({ length: Math.ceil(day.count / perCard) }, (_, i) => (
@@ -48,13 +50,13 @@ export const WeekBoard: React.FC<{ days: WeekDay[] }> = ({ days }) => {
             ))}
           </div>
           <p className={cn('mt-2 truncate text-xs leading-5', day.today ? 'font-medium text-primary' : 'text-muted-foreground')}>
-            <span aria-hidden className="xl:hidden">
+            <span aria-hidden className="@md:hidden">
               {day.narrow}
             </span>
-            <span className="max-xl:sr-only">{day.long}</span>
+            <span className="@max-md:sr-only">{day.long}</span>
           </p>
           <p className={cn('text-xs leading-5 tabular-nums', day.count ? 'text-foreground' : 'text-muted-foreground')}>
-            {day.label}
+            {day.future ? '\u00a0' : day.label}
           </p>
         </li>
       ))}

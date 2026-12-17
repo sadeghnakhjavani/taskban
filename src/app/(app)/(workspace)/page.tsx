@@ -6,7 +6,7 @@ import { getPayload } from 'payload'
 import React from 'react'
 
 import { relId } from '@/access/taskban/roles'
-import { asPriority, PRIORITY_DOT } from '@/components/board/priority'
+import { asPriority, PRIORITY_CHIP } from '@/components/board/priority'
 import { loadMeetings } from '@/lib/meetings'
 import { ensureDueSeries } from '@/lib/series'
 import { buildReport, dayStart, type ReportTask } from '@/lib/report'
@@ -20,6 +20,7 @@ import { formatNumber, type MessageKey } from '@/lib/i18n/messages'
 import { localizeDigits } from '@/lib/i18n/digits'
 import { timeAgo } from '@/lib/i18n/relative'
 
+import { ActivityMap, type ActivityWeek } from './ActivityMap'
 import { NameForm } from './NameForm'
 import { tasksHref } from '@/lib/taskFilters'
 import { getProjectStats } from '@/lib/workspace'
@@ -172,9 +173,43 @@ export default async function Dashboard() {
   // The sign follows the locale («٪» or «%»).
   const percent = new Intl.NumberFormat(tag, { maximumFractionDigits: 0, style: 'percent' })
 
+  // My calendar week: Saturday to Friday in Farsi, Sunday to Saturday in English (as in the calendar).
+  const dayOfWeek = new Date(todayFrom + 12 * 60 * 60 * 1000).getUTCDay()
+  const weekFrom = today - ((dayOfWeek + (locale === 'fa' ? 1 : 0)) % 7) * DAY
+  const finished = tasks.docs
+    .filter(
+      (task) =>
+        task.completed &&
+        task.completedAt &&
+        (Number(relId(task.completedBy)) === user.id || task.assignees?.some((a) => Number(relId(a)) === user.id)),
+    )
+    .map((task) => Date.parse(task.completedAt!))
+  const doneIn = (from: number, to: number) => finished.filter((at) => at >= from && at < to).length
+  const doneThisWeek = doneIn(weekFrom, now + 1)
+  // The activity map: 26 weeks ending with this one (a narrow card shows the last 13).
+  const doneByDay = new Map<number, number>()
+  for (const at of finished) doneByDay.set(dayStart(at), (doneByDay.get(dayStart(at)) ?? 0) + 1)
+  const monthName = new Intl.DateTimeFormat(tag, { month: 'short', timeZone: 'Asia/Tehran' })
+  // «۱۸ آذر: ۱۰ کار», the tooltip of a day.
+  const dayTip = (day: number, count: number) =>
+    `${short.format(day)}: ${t(count === 1 ? 'dash.activity.one' : 'dash.activity.count', { n: num(count) })}`
+  const activity: ActivityWeek[] = Array.from({ length: 26 }, (_, w) => {
+    const from = weekFrom - (25 - w) * 7 * DAY
+    const month = monthName.format(from + 6 * DAY)
+    return {
+      days: Array.from({ length: 7 }, (_, d) => {
+        const key = from + d * DAY
+        const count = doneByDay.get(key) ?? 0
+        return { count, future: key > today, key, title: dayTip(key, count), today: key === today }
+      }),
+      month: month === monthName.format(from - DAY) ? null : month,
+    }
+  })
+  const doneInMap = (weeks: number) => doneIn(weekFrom - (weeks - 1) * 7 * DAY, now + 1)
   // Share of my week's work that is finished: done this week against what is still open.
-  const rate = report.done + report.open ? Math.round((report.done / (report.done + report.open)) * 100) : 0
-  const change = report.done - report.donePrevious
+  const rate = doneThisWeek + report.open ? Math.round((doneThisWeek / (doneThisWeek + report.open)) * 100) : 0
+  // Against last week up to the same moment, so a week that has just begun is compared fairly.
+  const change = doneThisWeek - doneIn(weekFrom - 7 * DAY, now - 7 * DAY)
   // What I have to act on: my late cards and the ones waiting for my approval, oldest date first.
   const approvalIds = new Set(report.approvals.map((task) => task.id))
   const focus = [
@@ -230,6 +265,26 @@ export default async function Dashboard() {
   const personById = new Map(workspace.teammates.map((p) => [p.id, p]))
   const mentionable = workspace.teammates.map((p) => ({ ...p, display: p.name?.trim() || p.mobile }))
   const myDisplay = user.name?.trim() || user.mobile
+  // What waits for others: open cards I handed over, and finished ones of mine someone still has to approve.
+  const waiting = [...cardById.values()]
+    .flatMap((task) => {
+      const ids = (value: unknown[] | null | undefined) => (value ?? []).map((v) => Number(relId(v)))
+      const assignees = ids(task.assignees)
+      const authored = Number(relId(task.createdBy)) === user.id
+      const approval = task.status === 'done'
+      if (approval ? task.approved || approvalIds.has(task.id) : task.completed) return []
+      const people = approval
+        ? authored || assignees.includes(user.id)
+          ? ids(task.approvers).filter((id) => id !== user.id && !ids(task.approvals).includes(id))
+          : []
+        : authored && !assignees.includes(user.id)
+          ? assignees
+          : []
+      if (!people.length) return []
+      const date = task.dueDate ? Date.parse(task.dueDate) : null
+      return [{ approval, date, late: !approval && date !== null && date < now, people, task }]
+    })
+    .sort((a, b) => (a.date ?? Infinity) - (b.date ?? Infinity) || a.task.id - b.task.id)
   const inbox = news.docs.flatMap((comment) => {
     const task = cardById.get(Number(relId(comment.task)))
     if (!task) return [] // archived
@@ -348,7 +403,7 @@ export default async function Dashboard() {
               />
               <span className="relative size-2.5 rounded-full bg-primary" />
             </span>
-            <bdi className="min-w-0 flex-1 truncate font-medium">{nextMeeting.title}</bdi>
+            <bdi className="min-w-0 flex-1 truncate font-medium [[dir=ltr]_&]:text-left [[dir=rtl]_&]:text-right">{nextMeeting.title}</bdi>
             <span className={cn('shrink-0 text-xs', live ? 'font-medium text-primary' : 'text-muted-foreground')}>
               {live ? t('meetings.status.live') : meetingWhen(Date.parse(nextMeeting.start))}
             </span>
@@ -410,9 +465,96 @@ export default async function Dashboard() {
         </ul>
       </section>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
+        {/* My week as a small board: a column per day, a card per finished task. */}
+        <Card className="tb-rise @container flex min-w-0 flex-col p-5" style={{ animationDelay: '80ms' }}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-medium">{t('dash.week.title')}</h2>
+              <p className="text-sm text-muted-foreground">{t('dash.week.hint')}</p>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {t('dash.week.rate')}{' '}
+              <span className="font-medium text-foreground tabular-nums">{percent.format(rate / 100)}</span>
+            </p>
+          </div>
+          <div className="mt-4 mb-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="text-[2rem] leading-10 font-medium tabular-nums">{num(doneThisWeek)}</span>
+            <span className="text-sm">{t('dash.week.done')}</span>
+            <span
+              className={cn(
+                'text-sm',
+                change > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground',
+              )}
+            >
+              {change === 0
+                ? t('dash.week.same')
+                : t(change > 0 ? 'dash.week.more' : 'dash.week.less', { n: num(Math.abs(change)) })}
+            </span>
+          </div>
+          <WeekBoard
+            days={Array.from({ length: 7 }, (_, i) => {
+              const from = weekFrom + i * DAY
+              const count = doneIn(from, from + DAY)
+              return {
+                count,
+                future: from > today,
+                key: from,
+                label: num(count),
+                long: weekdayLong.format(from),
+                narrow: weekday.format(from),
+                title: from > today ? short.format(from) : dayTip(from, count),
+                today: from === today,
+              }
+            })}
+          />
+        </Card>
+
+        {/* My activity: a square per day, stronger the more I finished. */}
+        <Card className="tb-rise @container flex min-w-0 flex-col p-5" style={{ animationDelay: '100ms' }}>
+          <h2 className="font-medium">{t('dash.activity.title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('dash.activity.hint')}</p>
+          <div className="mt-4 mb-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            {([[13, 'dash.activity.quarter', '@lg:hidden'], [26, 'dash.activity.half', 'hidden @lg:inline']] as const).map(
+              ([weeks, key, shown]) => (
+                <React.Fragment key={weeks}>
+                  <span className={cn('text-[2rem] leading-10 font-medium tabular-nums', shown)}>
+                    {num(doneInMap(weeks))}
+                  </span>
+                  <span className={cn('text-sm', shown)}>{t(key)}</span>
+                </React.Fragment>
+              ),
+            )}
+          </div>
+          <ActivityMap
+            label={`${t('dash.activity.title')}: ${t('dash.activity.hint')}`}
+            less={t('dash.activity.less')}
+            more={t('dash.activity.more')}
+            weekdays={Array.from({ length: 7 }, (_, i) => weekday.format(weekFrom + i * DAY))}
+            weeks={activity}
+          />
+        </Card>
+
+        {/* The days ahead: what is due, my meetings and my reminders. */}
+        <Card className="tb-rise flex min-w-0 flex-col p-5" style={{ animationDelay: '120ms' }}>
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-medium">{t('dash.upcoming.title')}</h2>
+              <p className="text-sm text-muted-foreground">{t('dash.upcoming.hint')}</p>
+            </div>
+            <MoreLink href="/calendar?view=l" label={t('dash.viewAll')} />
+          </div>
+          {upcomingDays.length ? (
+            <UpcomingList days={upcomingDays} />
+          ) : (
+            <p className="my-auto py-8 text-center text-sm text-muted-foreground">{t('dash.upcoming.none')}</p>
+          )}
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
         {/* My focus: my late tasks and those waiting for my approval, oldest first. */}
-        <Card className="tb-rise flex min-w-0 flex-col p-5" style={{ animationDelay: '80ms' }}>
+        <Card className="tb-rise flex min-w-0 flex-col p-5" style={{ animationDelay: '160ms' }}>
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="font-medium">{t('dash.focus.title')}</h2>
@@ -430,19 +572,20 @@ export default async function Dashboard() {
                       className="flex items-center gap-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-muted"
                       href={`/projects/${project?.id}?card=${task.id}`}
                     >
-                      <span
-                        aria-hidden
-                        className={cn('size-2 shrink-0 rounded-full', PRIORITY_DOT[asPriority(task.priority)])}
-                      />
+                      <span aria-hidden className="size-2 shrink-0 rounded-full bg-muted-foreground" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm leading-6 [[dir=ltr]_&]:text-left [[dir=rtl]_&]:text-right" dir="auto">
-                          {task.title}
+                        <span className="flex items-center gap-2 text-sm leading-6">
+                          <bdi className="truncate">{task.title}</bdi>
+                          {asPriority(task.priority) === 'urgent' && (
+                            <span
+                              className={cn('shrink-0 rounded-md px-1.5 text-xs leading-5 font-medium', PRIORITY_CHIP.urgent)}
+                            >
+                              {t('ptasks.priority.urgent')}
+                            </span>
+                          )}
                         </span>
-                        <span
-                          className="block truncate text-xs leading-5 text-muted-foreground [[dir=ltr]_&]:text-left [[dir=rtl]_&]:text-right"
-                          dir="auto"
-                        >
-                          {project?.name}
+                        <span className="block truncate text-xs leading-5 text-muted-foreground">
+                          <bdi>{project?.name}</bdi>
                         </span>
                       </span>
                       <span className="shrink-0 text-end">
@@ -468,8 +611,68 @@ export default async function Dashboard() {
           )}
         </Card>
 
+        {/* Waiting for others: cards I handed over and approvals I am waiting for. */}
+        <Card className="tb-rise min-w-0 p-5" style={{ animationDelay: '180ms' }}>
+          <h2 className="font-medium">{t('dash.waiting.title')}</h2>
+          <p className="mb-3 text-sm text-muted-foreground">{t('dash.waiting.hint')}</p>
+          {waiting.length ? (
+            <ul className="-mx-2 flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+              {waiting.map(({ approval, date, late, people, task }) => {
+                const person = personById.get(people[0])
+                return (
+                  <li key={task.id}>
+                    <Link
+                      className="flex items-center gap-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-muted"
+                      href={`/projects/${Number(relId(task.project))}?card=${task.id}`}
+                    >
+                      <Avatar
+                        className="size-8"
+                        id={people[0]}
+                        name={person?.name ?? '?'}
+                        src={person?.avatarUrl ?? null}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm leading-6 [[dir=ltr]_&]:text-left [[dir=rtl]_&]:text-right" dir="auto">
+                          {task.title}
+                        </span>
+                        <span className="block truncate text-xs leading-5 text-muted-foreground">
+                          <bdi>{person?.name?.trim() || localizeDigits(person?.mobile ?? '?', locale)}</bdi>
+                          {people.length > 1 &&
+                            ` ${t('dash.waiting.more').replace('{n}', formatNumber(people.length - 1, locale))}`}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-end">
+                        {date !== null && (
+                          <span
+                            className={cn('block text-sm leading-6 tabular-nums', late && 'text-destructive-foreground')}
+                          >
+                            {short.format(date)}
+                          </span>
+                        )}
+                        <span className="block text-xs leading-5 text-muted-foreground">
+                          {t(
+                            approval
+                              ? 'dash.waiting.approval'
+                              : late
+                                ? 'dash.focus.late'
+                                : date !== null
+                                  ? 'dash.waiting.due'
+                                  : 'dash.waiting.noDue',
+                          )}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="py-8 text-center text-sm text-muted-foreground">{t('dash.waiting.none')}</p>
+          )}
+        </Card>
+
         {/* New for me: what others wrote that waits for my answer. */}
-        <Card className="tb-rise min-w-0 p-5" style={{ animationDelay: '120ms' }}>
+        <Card className="tb-rise min-w-0 p-5" style={{ animationDelay: '200ms' }}>
           <h2 className="mb-3 font-medium">{t('dash.inbox.title')}</h2>
           {inbox.length ? (
             <ul className="-mx-2 flex max-h-80 flex-col gap-0.5 overflow-y-auto">
@@ -495,7 +698,7 @@ export default async function Dashboard() {
                     >
                       {timeAgo(comment.createdAt, locale)}
                     </time>
-                    <span className="col-span-2 col-start-2 flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-4">
+                    <span className="col-span-2 col-start-2 flex min-w-0 flex-col sm:max-xl:flex-row sm:max-xl:items-baseline sm:max-xl:gap-4">
                       <span className="min-w-0 flex-1 truncate text-sm leading-6">
                         <bdi>
                           {text ? (
@@ -505,7 +708,7 @@ export default async function Dashboard() {
                           )}
                         </bdi>
                       </span>
-                      <span className="truncate text-xs leading-5 text-muted-foreground sm:max-w-[45%]">
+                      <span className="truncate text-xs leading-5 text-muted-foreground sm:max-xl:max-w-[45%]">
                         <bdi>{task.title}</bdi>
                       </span>
                     </span>
@@ -515,61 +718,6 @@ export default async function Dashboard() {
             </ul>
           ) : (
             <p className="py-6 text-center text-sm text-muted-foreground">{t('dash.inbox.none')}</p>
-          )}
-        </Card>
-
-        {/* My week as a small board: a column per day, a card per finished task. */}
-        <Card className="tb-rise flex min-w-0 flex-col p-5" style={{ animationDelay: '160ms' }}>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="font-medium">{t('dash.week.title')}</h2>
-              <p className="text-sm text-muted-foreground">{t('dash.week.hint')}</p>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {t('dash.week.rate')}{' '}
-              <span className="font-medium text-foreground tabular-nums">{percent.format(rate / 100)}</span>
-            </p>
-          </div>
-          <div className="mt-4 mb-5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="text-[2rem] leading-10 font-medium tabular-nums">{num(report.done)}</span>
-            <span className="text-sm">{t('dash.week.done')}</span>
-            <span
-              className={cn(
-                'ms-1 text-sm',
-                change > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground',
-              )}
-            >
-              {change === 0
-                ? t('dash.week.same')
-                : t(change > 0 ? 'dash.week.more' : 'dash.week.less', { n: num(Math.abs(change)) })}
-            </span>
-          </div>
-          <WeekBoard
-            days={report.bins.map((bin) => ({
-              count: bin.done,
-              key: bin.from,
-              label: num(bin.done),
-              long: weekdayLong.format(bin.from),
-              narrow: weekday.format(bin.from),
-              title: `${short.format(bin.from)}: ${num(bin.done)}`,
-              today: bin.from === today,
-            }))}
-          />
-        </Card>
-
-        {/* The days ahead: what is due, my meetings and my reminders. */}
-        <Card className="tb-rise flex min-w-0 flex-col p-5" style={{ animationDelay: '200ms' }}>
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="font-medium">{t('dash.upcoming.title')}</h2>
-              <p className="text-sm text-muted-foreground">{t('dash.upcoming.hint')}</p>
-            </div>
-            <MoreLink href="/calendar?view=l" label={t('dash.viewAll')} />
-          </div>
-          {upcomingDays.length ? (
-            <UpcomingList days={upcomingDays} />
-          ) : (
-            <p className="my-auto py-8 text-center text-sm text-muted-foreground">{t('dash.upcoming.none')}</p>
           )}
         </Card>
       </div>

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 
+import { CardLinkOverlay } from '@/components/board/CardLinkOverlay'
 import { AppShell, type ShellUser } from '@/components/shell/AppShell'
 import { InvitationsInbox } from '@/components/shell/InvitationsInbox'
 import { getCurrentUser } from '@/lib/auth/currentUser'
@@ -45,6 +46,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
     <AppShell user={shellUser} workspace={workspace}>
       <InvitationsInbox invitations={invitations} />
       {children}
+      <CardLinkOverlay />
     </AppShell>
   )
 }

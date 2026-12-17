@@ -51,8 +51,6 @@ type NavItem = {
   href: string
   icon: LucideIcon
   label: MessageKey
-  /** Icon tile colours: each section keeps its own hue so it is found at a glance. */
-  tone: string
 }
 
 const isActive = (pathname: string, href: string) =>
@@ -62,8 +60,8 @@ const SectionLabel: React.FC<{ action?: React.ReactNode; children: React.ReactNo
   action,
   children,
 }) => (
-  <div className="flex items-center justify-between px-3 pt-5 pb-2">
-    <span className="text-xs font-semibold text-muted-foreground">{children}</span>
+  <div className="flex items-center justify-between px-3 pt-6 pb-2">
+    <span className="text-xs text-muted-foreground">{children}</span>
     {action}
   </div>
 )
@@ -82,15 +80,15 @@ const PlanMeter: React.FC<{ label: string; limit: number; used: number }> = ({
         <span
           className={cn(
             'tabular-nums',
-            full ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-muted-foreground',
+            full ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-muted-foreground',
           )}
         >
           {t('plan.usage', { limit, used: Math.min(used, limit) })}
         </span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-amber-500/15">
+      <div className="h-1 overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full bg-amber-500 transition-[width] duration-500"
+          className={cn('h-full rounded-full', full ? 'bg-amber-500' : 'bg-foreground/50')}
           style={{ width: `${Math.min(100, (used / limit) * 100)}%` }}
         />
       </div>
@@ -113,36 +111,31 @@ const SidebarContent: React.FC<{
       href: '/',
       icon: LayoutDashboard,
       label: 'nav.dashboard',
-      tone: 'text-indigo-500 bg-indigo-500/10',
     },
     {
       badge: workspace.counts.projects,
       href: '/projects',
       icon: FolderKanban,
       label: 'nav.projects',
-      tone: 'text-sky-500 bg-sky-500/10',
     },
     {
       badge: workspace.counts.openTasks,
       href: '/tasks',
       icon: ListChecks,
       label: 'nav.tasks',
-      tone: 'text-emerald-500 bg-emerald-500/10',
     },
     {
       href: '/meetings',
       icon: CalendarDays,
       label: 'nav.meetings',
-      tone: 'text-orange-500 bg-orange-500/10',
     },
     {
       badge: workspace.counts.teammates,
       href: '/team',
       icon: Users,
       label: 'nav.team',
-      tone: 'text-violet-500 bg-violet-500/10',
     },
-    { href: '/radar', icon: Radar, label: 'nav.radar', tone: 'text-rose-500 bg-rose-500/10' },
+    { href: '/radar', icon: Radar, label: 'nav.radar' },
   ]
   // Personal: belongs to the user, not to any workspace (calendar across all of them; whiteboards, notes and maps shareable).
   const personalNav: NavItem[] = [
@@ -150,76 +143,57 @@ const SidebarContent: React.FC<{
       href: '/calendar',
       icon: CalendarRange,
       label: 'nav.calendar',
-      tone: 'text-sky-500 bg-sky-500/10',
     },
     {
       href: '/whiteboards',
       icon: PenTool,
       label: 'nav.whiteboardMine',
-      tone: 'text-teal-500 bg-teal-500/10',
     },
     {
       href: '/notes',
       icon: NotebookPen,
       label: 'nav.notes',
-      tone: 'text-amber-500 bg-amber-500/10',
     },
     {
       href: '/mindmaps',
       icon: Network,
       label: 'nav.mindmaps',
-      tone: 'text-fuchsia-500 bg-fuchsia-500/10',
     },
   ]
 
   const helpNav: NavItem[] = [
-    { href: '/help', icon: CircleHelp, label: 'nav.help', tone: 'text-slate-500 bg-slate-500/10' },
+    { href: '/help', icon: CircleHelp, label: 'nav.help' },
   ]
 
   const renderNav = (items: NavItem[], label: string) => (
     <nav aria-label={label}>
       <ul className="flex flex-col gap-0.5">
-        {items.map(({ badge, href, icon: Icon, label: key, tone }) => {
+        {items.map(({ badge, href, icon: Icon, label: key }) => {
           const active = isActive(pathname, href)
           return (
             <li key={href}>
               <Link
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'group relative flex min-h-11 items-center gap-3 rounded-xl px-2.5 text-[0.925rem] font-medium transition-colors duration-200',
+                  'group flex min-h-11 items-center gap-2.5 rounded-[10px] px-3 text-[0.925rem] transition-colors duration-150 lg:min-h-9',
                   active
-                    ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_0_0_0_1px_var(--sidebar-border)]'
+                    ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
                     : 'text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
                 )}
                 href={href}
                 onClick={() => onNavigate?.(href)}
               >
-                {active && (
-                  <span
-                    aria-hidden
-                    className="absolute inset-y-2.5 -start-3 w-1 rounded-e-full bg-gradient-to-b from-indigo-400 to-violet-500"
-                  />
-                )}
-                <span
+                <Icon
+                  aria-hidden
                   className={cn(
-                    'grid size-8 shrink-0 place-items-center rounded-lg transition-transform duration-200 group-hover:scale-105',
-                    active
-                      ? 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/30'
-                      : tone,
+                    'size-[1.125rem] shrink-0',
+                    active ? 'text-primary' : 'text-muted-foreground group-hover:text-sidebar-accent-foreground',
                   )}
-                >
-                  <Icon aria-hidden className="size-[1.1rem]" strokeWidth={2.1} />
-                </span>
+                  strokeWidth={1.5}
+                />
                 <span className="flex-1 truncate">{t(key)}</span>
                 {badge ? (
-                  <span
-                    className={cn(
-                      'min-w-6 rounded-full px-1.5 py-0.5 text-center text-[0.7rem] font-bold tabular-nums',
-                      active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground',
-                    )}
-                  >
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     {digits(String(badge))}
                   </span>
                 ) : null}
@@ -237,7 +211,7 @@ const SidebarContent: React.FC<{
       <div className="flex flex-col gap-3 px-4 pt-5 pb-3">
         <div className="flex items-center gap-3">
           <BrandMark />
-          <p className="truncate font-extrabold tracking-tight text-sidebar-accent-foreground">
+          <p className="truncate text-lg font-semibold text-sidebar-accent-foreground">
             {t('appName')}
           </p>
         </div>
@@ -261,7 +235,7 @@ const SidebarContent: React.FC<{
         {/* Segment 2: personal, outside any workspace */}
         <section
           aria-labelledby="sidebar-personal"
-          className="mt-2 border-t border-sidebar-border/70"
+          className="mt-4 border-t border-sidebar-border"
         >
           <SectionLabel>
             <span id="sidebar-personal">{t('nav.segment.personal')}</span>
@@ -269,24 +243,24 @@ const SidebarContent: React.FC<{
           {renderNav(personalNav, t('nav.segment.personal'))}
         </section>
 
-        <section className="mt-2 flex items-center gap-1 border-t border-sidebar-border/70 pt-2">
+        <section className="mt-4 flex items-center gap-1 border-t border-sidebar-border pt-3">
           <div className="min-w-0 flex-1">{renderNav(helpNav, t('nav.help'))}</div>
           <button
             aria-label={t('shortcuts.title')}
-            className="hidden size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground lg:grid"
+            className="hidden size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground lg:grid"
             onClick={() => window.dispatchEvent(new Event(SHORTCUTS_EVENT))}
             title={`${t('shortcuts.title')} ( ? )`}
             type="button"
           >
-            <Keyboard aria-hidden className="size-[1.1rem]" />
+            <Keyboard aria-hidden className="size-[1.125rem]" strokeWidth={1.5} />
           </button>
         </section>
       </div>
 
       {/* Free plan usage */}
       {workspace.plan && (
-        <div className="mx-3 mb-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-3">
-          <p className="mb-2.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+        <div className="border-t border-sidebar-border px-6 py-4">
+          <p className="mb-2 text-xs font-medium text-sidebar-accent-foreground">
             {t('plan.free')}
           </p>
           {/* The project limit applies to the free workspace you own. */}
@@ -311,27 +285,22 @@ const SidebarContent: React.FC<{
           <LanguageSwitch compact />
           <ThemeSwitch />
         </div>
-        <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent/70 p-2.5">
+        <div className="flex items-center gap-3 px-1">
           <Link
             aria-current={pathname === '/me' ? 'page' : undefined}
             aria-label={t('me.open')}
-            className="-m-1 flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 transition-colors hover:bg-background/70"
+            className="-m-1 flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 transition-colors hover:bg-sidebar-accent/60"
             href="/me"
             onClick={() => onNavigate?.('/me')}
             title={t('me.open')}
           >
             <Avatar id={user.id} name={user.name} online src={user.avatarUrl} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-sidebar-accent-foreground">
+              <p className="truncate text-sm font-medium text-sidebar-accent-foreground">
                 {user.name || digits(user.mobile.replace(/^\+98/, '0'))}
               </p>
               <p
-                className={cn(
-                  'truncate text-xs',
-                  user.plan === 'free'
-                    ? 'font-medium text-amber-600 dark:text-amber-400'
-                    : 'text-muted-foreground',
-                )}
+                className="truncate text-xs text-muted-foreground"
               >
                 {t(`plan.${user.plan}`)}
               </p>
@@ -344,7 +313,7 @@ const SidebarContent: React.FC<{
             prefetch={false}
             title={t('user.logout')}
           >
-            <LogOut aria-hidden className="size-4 rtl:-scale-x-100" />
+            <LogOut strokeWidth={1.5} aria-hidden className="size-[1.125rem] rtl:-scale-x-100" />
           </Link>
         </div>
       </div>

@@ -4,13 +4,13 @@ import React from 'react'
 import { cn } from '@/utilities/cn'
 
 const TONES = [
-  'from-indigo-400 to-indigo-600',
-  'from-rose-400 to-rose-600',
-  'from-amber-400 to-orange-500',
-  'from-emerald-400 to-emerald-600',
-  'from-sky-400 to-sky-600',
-  'from-fuchsia-400 to-purple-600',
-  'from-teal-400 to-cyan-600',
+  'bg-indigo-600',
+  'bg-stone-600',
+  'bg-amber-700',
+  'bg-emerald-700',
+  'bg-sky-700',
+  'bg-fuchsia-700',
+  'bg-teal-700',
 ]
 
 const initials = (name: null | string) => {
@@ -37,7 +37,7 @@ export const Avatar: React.FC<{
       <span
         aria-hidden
         className={cn(
-          'grid size-full place-items-center rounded-full bg-gradient-to-br text-[0.7rem] font-bold text-white uppercase',
+          'grid size-full place-items-center rounded-full text-[0.7rem] font-medium text-white uppercase',
           TONES[Number(String(id).replace(/\D/g, '') || 0) % TONES.length],
         )}
       >
@@ -47,7 +47,7 @@ export const Avatar: React.FC<{
     {online && (
       <span
         className={cn(
-          'tb-online absolute -end-0.5 -bottom-0.5 size-3 rounded-full bg-emerald-500 shadow-[0_0_6px_1px_rgb(16_185_129/0.7)] ring-2',
+          'absolute -end-0.5 -bottom-0.5 size-3 rounded-full bg-emerald-500 ring-2',
           onlineRing,
         )}
       />

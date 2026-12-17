@@ -88,25 +88,25 @@
 
 :root {
   color-scheme: light;
-  /* TaskBan — "Indigo dusk": cool neutrals, an indigo brand, emerald for done. */
-  --background: oklch(98.4% 0.004 275deg);
-  --foreground: oklch(22% 0.03 275deg);
+  /* TaskBan: neutral greys for every surface, one indigo accent, emerald for done. */
+  --background: oklch(98.5% 0 0deg);
+  --foreground: oklch(20.5% 0 0deg);
   --card: oklch(100% 0 0deg);
-  --card-foreground: oklch(22% 0.03 275deg);
+  --card-foreground: oklch(20.5% 0 0deg);
   --popover: oklch(100% 0 0deg);
-  --popover-foreground: oklch(22% 0.03 275deg);
+  --popover-foreground: oklch(20.5% 0 0deg);
   --primary: oklch(51% 0.22 277deg);
   --primary-foreground: oklch(99% 0 0deg);
-  --secondary: oklch(95.5% 0.012 275deg);
-  --secondary-foreground: oklch(28% 0.04 275deg);
-  --muted: oklch(96% 0.008 275deg);
-  --muted-foreground: oklch(48% 0.025 275deg);
-  --accent: oklch(95% 0.025 277deg);
-  --accent-foreground: oklch(40% 0.16 277deg);
+  --secondary: oklch(95.5% 0 0deg);
+  --secondary-foreground: oklch(27% 0 0deg);
+  --muted: oklch(96.2% 0 0deg);
+  --muted-foreground: oklch(48% 0 0deg);
+  --accent: oklch(95.5% 0 0deg);
+  --accent-foreground: oklch(20.5% 0 0deg);
   --destructive: oklch(57.7% 0.215 27deg);
   --destructive-foreground: oklch(57.7% 0.215 27deg);
-  --border: oklch(92.5% 0.01 275deg);
-  --input: oklch(90% 0.012 275deg);
+  --border: oklch(92% 0 0deg);
+  --input: oklch(89% 0 0deg);
   --ring: oklch(58% 0.2 277deg);
   --chart-1: oklch(58% 0.2 277deg);
   --chart-2: oklch(65% 0.15 162deg);
@@ -116,13 +116,13 @@
   --series-created: #4f46e5;
   --series-done: #00a888;
   --radius: 0.75rem;
-  --sidebar: oklch(99.2% 0.003 275deg);
-  --sidebar-foreground: oklch(30% 0.03 275deg);
+  --sidebar: oklch(99.2% 0 0deg);
+  --sidebar-foreground: oklch(37% 0 0deg);
   --sidebar-primary: oklch(51% 0.22 277deg);
   --sidebar-primary-foreground: oklch(99% 0 0deg);
-  --sidebar-accent: oklch(95.5% 0.015 277deg);
-  --sidebar-accent-foreground: oklch(22% 0.03 275deg);
-  --sidebar-border: oklch(92.5% 0.01 275deg);
+  --sidebar-accent: oklch(95% 0 0deg);
+  --sidebar-accent-foreground: oklch(20.5% 0 0deg);
+  --sidebar-border: oklch(92% 0 0deg);
   --sidebar-ring: oklch(58% 0.2 277deg);
   --success: oklch(62% 0.15 162deg);
   --warning: oklch(78% 0.15 75deg);
@@ -131,24 +131,24 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --background: oklch(15.5% 0.022 275deg);
-  --foreground: oklch(95% 0.01 275deg);
-  --card: oklch(19.5% 0.025 275deg);
-  --card-foreground: oklch(95% 0.01 275deg);
-  --popover: oklch(20.5% 0.026 275deg);
-  --popover-foreground: oklch(95% 0.01 275deg);
+  --background: oklch(19% 0.001 285deg);
+  --foreground: oklch(94.5% 0 0deg);
+  --card: oklch(21.5% 0.002 285deg);
+  --card-foreground: oklch(94.5% 0 0deg);
+  --popover: oklch(23% 0.002 285deg);
+  --popover-foreground: oklch(94.5% 0 0deg);
   --primary: oklch(60% 0.2 277deg);
   --primary-foreground: oklch(99% 0 0deg);
-  --secondary: oklch(25% 0.03 275deg);
-  --secondary-foreground: oklch(93% 0.01 275deg);
-  --muted: oklch(23% 0.025 275deg);
-  --muted-foreground: oklch(71% 0.025 275deg);
-  --accent: oklch(27% 0.06 277deg);
-  --accent-foreground: oklch(88% 0.08 277deg);
+  --secondary: oklch(26.5% 0.003 285deg);
+  --secondary-foreground: oklch(93% 0 0deg);
+  --muted: oklch(25.5% 0.003 285deg);
+  --muted-foreground: oklch(71% 0.005 285deg);
+  --accent: oklch(26.5% 0.003 285deg);
+  --accent-foreground: oklch(95% 0 0deg);
   --destructive: oklch(70% 0.18 25deg);
   --destructive-foreground: oklch(74% 0.17 25deg);
-  --border: oklch(27% 0.028 275deg);
-  --input: oklch(30% 0.03 275deg);
+  --border: oklch(28.5% 0.003 285deg);
+  --input: oklch(32% 0.003 285deg);
   --ring: oklch(66% 0.18 277deg);
   --chart-1: oklch(66% 0.18 277deg);
   --chart-2: oklch(70% 0.15 162deg);
@@ -157,13 +157,13 @@
   --chart-5: oklch(70% 0.14 230deg);
   --series-created: #6d6af0;
   --series-done: #00a888;
-  --sidebar: oklch(13% 0.02 275deg);
-  --sidebar-foreground: oklch(85% 0.015 275deg);
+  --sidebar: oklch(16.8% 0.001 285deg);
+  --sidebar-foreground: oklch(77% 0.004 285deg);
   --sidebar-primary: oklch(60% 0.2 277deg);
   --sidebar-primary-foreground: oklch(99% 0 0deg);
-  --sidebar-accent: oklch(21% 0.03 277deg);
-  --sidebar-accent-foreground: oklch(97% 0.01 275deg);
-  --sidebar-border: oklch(22% 0.025 275deg);
+  --sidebar-accent: oklch(25.5% 0.003 285deg);
+  --sidebar-accent-foreground: oklch(95% 0 0deg);
+  --sidebar-border: oklch(25% 0.003 285deg);
   --sidebar-ring: oklch(66% 0.18 277deg);
   --success: oklch(70% 0.15 162deg);
   --warning: oklch(80% 0.14 75deg);
@@ -348,9 +348,6 @@ html.tb-board-lock {
   60% { scale: 1.18; }
   100% { scale: 1; }
 }
-@keyframes tb-float {
-  50% { translate: 0 -5px; }
-}
 @keyframes tb-ping {
   70%, 100% { box-shadow: 0 0 0 6px rgb(16 185 129 / 0); }
   0% { box-shadow: 0 0 0 0 rgb(16 185 129 / 0.6); }
@@ -425,41 +422,17 @@ html.tb-board-lock {
       tb-overdue 2.4s ease-in-out 340ms infinite;
   }
 
-  /* Cards you can open lift towards the pointer. */
-  main :is(a, article).rounded-3xl,
-  main article,
+  /* Cards you can open answer the pointer with their border only. */
   .tb-lift {
-    transition:
-      translate 200ms ease,
-      box-shadow 200ms ease,
-      border-color 200ms ease;
-  }
-  main a.rounded-3xl:hover,
-  main article:hover,
-  .tb-lift:hover {
-    translate: 0 -3px;
-    box-shadow: 0 14px 28px -16px rgb(30 27 75 / 0.28);
+    transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   /* Presses, ticks and icons answer back. */
   :where(button, [role='button']):not(:disabled):active {
     scale: 0.96;
   }
-  [aria-pressed='true'] > svg,
-  nav a[aria-current='page'] svg {
+  [aria-pressed='true'] > svg {
     animation: tb-pop 320ms ease-out;
-  }
-  aside nav a svg {
-    transition:
-      scale 180ms ease,
-      rotate 180ms ease;
-  }
-  aside nav a:hover svg {
-    scale: 1.18;
-    rotate: -6deg;
-  }
-  .tb-float {
-    animation: tb-float 3.2s ease-in-out infinite;
   }
   .tb-online {
     animation: tb-ping 2.4s ease-out infinite;

@@ -45,7 +45,7 @@ const Ring: React.FC<{ color: string; label: string; text: string; value: number
         />
       )}
     </svg>
-    <span aria-hidden className="absolute inset-0 grid place-items-center text-sm font-extrabold">
+    <span aria-hidden className="absolute inset-0 grid place-items-center text-sm font-semibold tabular-nums">
       {text}
     </span>
   </div>
@@ -76,30 +76,25 @@ export const ProjectCard: React.FC<{
   return (
     <article
       className={cn(
-        'group relative isolate flex flex-col gap-4 overflow-hidden rounded-3xl border bg-card p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/5 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring motion-reduce:transition-colors motion-reduce:hover:translate-y-0 dark:hover:shadow-black/30',
-        project.pinned ? 'border-primary/35' : 'hover:border-foreground/15',
+        'group relative isolate flex h-full flex-col gap-4 rounded-2xl border bg-card p-5 transition-colors duration-150 hover:border-foreground/20',
       )}
     >
-      {/* A soft wash of the project's colour from the starting corner. */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -start-16 -top-20 -z-10 size-52 rounded-full opacity-[0.14] blur-3xl transition-opacity duration-300 group-hover:opacity-25"
-        style={{ background: color }}
-      />
-
       <div className="flex items-center gap-3">
-        <ProjectAvatar className="size-12 shrink-0 rounded-2xl text-base shadow-sm" color={project.color} name={project.name} src={project.avatarUrl} />
+        <ProjectAvatar className="size-12 shrink-0 rounded-xl text-base" color={project.color} name={project.name} src={project.avatarUrl} />
         {/* The whole card opens the project; the pin button and grip sit above this link. */}
         <Link
-          className="min-w-0 flex-1 line-clamp-2 font-bold leading-6 [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:rounded-3xl"
+          dir="auto"
+          className="min-w-0 flex-1 line-clamp-2 [[dir=ltr]_&]:text-left [[dir=rtl]_&]:text-right font-medium leading-6 [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:rounded-2xl"
           href={`/projects/${project.id}`}
           title={project.name}
         >
           {project.name}
         </Link>
-        {dragHandle}
-        <PinButton pinned={project.pinned} projectId={project.id} />
-        {menu}
+        <div className="-me-2 flex shrink-0 items-center">
+          {dragHandle}
+          <PinButton pinned={project.pinned} projectId={project.id} />
+          {menu}
+        </div>
       </div>
 
       <div className="flex items-center gap-2">
@@ -130,14 +125,14 @@ export const ProjectCard: React.FC<{
             value={progress}
           />
           <div className="min-w-0">
-            <p className="text-sm font-semibold">{t(complete ? 'card.allDone' : 'card.progress')}</p>
+            <p className="text-sm font-medium">{t(complete ? 'card.allDone' : 'card.progress')}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {t('card.doneBadge', { done: stats.done, total: stats.total })}
             </p>
           </div>
         </div>
       ) : (
-        <p className="flex min-h-16 items-center justify-center gap-2 rounded-2xl border border-dashed text-sm text-muted-foreground">
+        <p className="flex min-h-16 items-center justify-center gap-2 rounded-xl border border-dashed text-sm text-muted-foreground">
           <CircleDashed aria-hidden className="size-4" />
           {t('card.noTasks')}
         </p>
@@ -146,12 +141,12 @@ export const ProjectCard: React.FC<{
       {stats.total > 0 && (
         <p
           className={cn(
-            'flex items-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-semibold',
+            'flex items-center gap-2 rounded-[10px] px-3 py-2.5 text-xs font-medium',
             myOpen > 0
               ? 'bg-primary/10 text-foreground'
               : stats.mine.total
                 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'bg-muted/60 font-medium text-muted-foreground',
+                : 'bg-muted/60 text-muted-foreground',
           )}
         >
           {myOpen > 0 ? (
@@ -179,7 +174,7 @@ export const ProjectCard: React.FC<{
           {stats.lastDoneAt ? (
             <>
               {t('card.lastDone')}:
-              <time className="font-semibold text-foreground/80 tabular-nums" dateTime={stats.lastDoneAt}>
+              <time className="text-foreground/80 tabular-nums" dateTime={stats.lastDoneAt}>
                 {t('card.lastDoneAgo', { time: timeAgo(stats.lastDoneAt, locale) })}
               </time>
             </>
@@ -189,7 +184,7 @@ export const ProjectCard: React.FC<{
         </p>
         <ArrowLeft
           aria-hidden
-          className="size-4 shrink-0 text-muted-foreground/60 transition-all duration-200 group-hover:-translate-x-1 group-hover:text-foreground ltr:rotate-180 ltr:group-hover:translate-x-1"
+          className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground ltr:rotate-180"
         />
       </div>
     </article>

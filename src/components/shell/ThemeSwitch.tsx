@@ -18,13 +18,13 @@ export const ThemeSwitch: React.FC<{ className?: string }> = ({ className }) => 
     <button
       aria-label={`${t('user.theme')}: ${t(dark ? 'user.theme.dark' : 'user.theme.light')}`}
       className={cn(
-        'grid size-9 cursor-pointer place-items-center rounded-full border bg-background/60 text-muted-foreground backdrop-blur transition-colors hover:text-foreground',
+        'grid size-9 cursor-pointer place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
         className,
       )}
       onClick={() => setTheme(dark ? 'light' : 'dark')}
       type="button"
     >
-      {dark ? <Sun aria-hidden className="size-4" /> : <Moon aria-hidden className="size-4" />}
+      {dark ? <Sun aria-hidden className="size-[1.125rem]" strokeWidth={1.5} /> : <Moon aria-hidden className="size-[1.125rem]" strokeWidth={1.5} />}
     </button>
   )
 }

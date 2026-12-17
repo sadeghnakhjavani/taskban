@@ -149,12 +149,12 @@ export const QuickCreate: React.FC = () => {
         <button
           aria-expanded={open}
           aria-label={t('quick.new')}
-          className="pointer-events-auto hidden size-14 cursor-pointer place-items-center rounded-2xl bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 active:scale-95 lg:grid"
+          className="pointer-events-auto hidden size-14 cursor-pointer place-items-center rounded-2xl bg-primary text-primary-foreground shadow-[0_8px_24px_rgb(0_0_0/0.16)] transition-colors hover:bg-primary/90 lg:grid"
           onClick={() => (noteMenu ? setNoteMenu(false) : setOpen((o) => !o))}
           title={t('quick.new')}
           type="button"
         >
-          <Plus aria-hidden className={cn('size-6 transition-transform duration-200', open && !noteMenu && 'rotate-135')} />
+          <Plus aria-hidden className={cn('size-6 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]', open && !noteMenu && 'rotate-135')} />
         </button>
       </div>
     </>

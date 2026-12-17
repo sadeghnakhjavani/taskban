@@ -28,11 +28,12 @@ export const ProjectAvatar: React.FC<{
     <span
       aria-hidden
       className={cn(
-        'grid size-9 shrink-0 place-items-center rounded-xl text-xs font-black text-white [text-shadow:0_1px_2px_rgb(0_0_0/.25)]',
+        'grid size-9 shrink-0 place-items-center rounded-xl text-xs font-semibold text-white',
         className,
       )}
       style={{
-        background: `linear-gradient(135deg, color-mix(in oklch, ${projectColor(color)} 75%, white), ${projectColor(color)})`,
+        // A little darker than the colour itself, so white initials stay readable on light colours.
+        background: `color-mix(in oklch, ${projectColor(color)} 82%, black)`,
       }}
     >
       {monogram(name)}

@@ -27,9 +27,9 @@ export const PinButton: React.FC<{
       aria-label={label}
       aria-pressed={optimistic}
       className={cn(
-        'group/pin relative z-10 grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl transition-colors duration-200',
+        'group/pin relative z-10 grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] transition-colors duration-200',
         optimistic
-          ? 'bg-primary/10 text-primary hover:bg-primary/15'
+          ? 'text-primary hover:bg-muted'
           : 'text-muted-foreground/70 hover:bg-muted hover:text-foreground',
       )}
       onClick={() => {

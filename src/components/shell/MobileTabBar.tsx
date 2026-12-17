@@ -22,13 +22,13 @@ const LINKS: { col: number; href: string; icon: LucideIcon; label: MessageKey }[
 ]
 
 const TAB =
-  'relative z-10 flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl text-[0.68rem] font-medium leading-none text-muted-foreground outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring active:[&>span:first-child]:scale-90'
-const ICON = 'grid place-items-center transition-transform duration-300 ease-[cubic-bezier(0.3,1.4,0.5,1)] motion-reduce:transition-none'
+  'relative z-10 flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl text-[0.7rem] font-medium leading-none text-muted-foreground outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring active:[&>span:first-child]:scale-90'
+const ICON = 'grid place-items-center transition-transform duration-150'
 
 /**
  * Replaces the mobile top bar: a floating bottom dock for the phone's most-used destinations —
  * dashboard, projects, a raised quick-create button, calendar and "more" (the drawer the sidebar used
- * to open from the top). One soft pill glides behind the active tab with a slight spring; it is
+ * to open from the top). One soft pill glides behind the active tab; it is
  * positioned with a mirrored custom property so it travels the right way in Farsi.
  */
 export const MobileTabBar: React.FC<{ onMore: () => void }> = ({ onMore }) => {
@@ -50,20 +50,19 @@ export const MobileTabBar: React.FC<{ onMore: () => void }> = ({ onMore }) => {
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] lg:hidden"
     >
       <div
-        className="pointer-events-auto relative mx-auto grid h-16 max-w-md grid-cols-5 items-stretch rounded-3xl border bg-card/85 px-1 shadow-[0_10px_32px_-8px_rgb(0_0_0/0.22)] backdrop-blur-xl [--d:1] rtl:[--d:-1]"
+        className="pointer-events-auto relative mx-auto grid h-16 max-w-md grid-cols-5 items-stretch rounded-2xl border bg-card px-1 shadow-[0_8px_24px_rgb(0_0_0/0.1)] [--d:1] rtl:[--d:-1]"
         style={{ ['--i' as string]: Math.max(activeCol, 0) }}
       >
-        {/* Sliding highlight: a soft pill plus a small bar on the top edge. */}
+        {/* Sliding highlight behind the active tab. */}
         <span
           aria-hidden
           className={cn(
-            'pointer-events-none absolute inset-y-1.5 start-1 w-[calc((100%-0.5rem)/5)] transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.3,1.25,0.4,1)] motion-reduce:transition-none',
+            'pointer-events-none absolute inset-y-1.5 start-1 w-[calc((100%-0.5rem)/5)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
             activeCol < 0 && 'opacity-0',
           )}
           style={{ transform: 'translateX(calc(var(--i) * 100% * var(--d)))' }}
         >
-          <span className="absolute inset-x-1.5 inset-y-0 rounded-2xl bg-primary/12" />
-          <span className="absolute inset-x-0 -top-1.5 mx-auto h-1 w-7 rounded-b-full bg-primary" />
+          <span className="absolute inset-x-1.5 inset-y-0 rounded-[10px] bg-muted" />
         </span>
 
         {LINKS.map(({ col, href, icon: Icon, label }) => {
@@ -77,8 +76,8 @@ export const MobileTabBar: React.FC<{ onMore: () => void }> = ({ onMore }) => {
               onClick={() => setPending(col)}
               style={{ gridColumn: col + 1, gridRow: 1 }}
             >
-              <span className={cn(ICON, active && '-translate-y-0.5 scale-110')}>
-                <Icon aria-hidden className="size-[1.4rem]" strokeWidth={active ? 2.3 : 1.8} />
+              <span className={ICON}>
+                <Icon aria-hidden className="size-5" strokeWidth={1.5} />
               </span>
               {t(label)}
             </Link>
@@ -88,7 +87,7 @@ export const MobileTabBar: React.FC<{ onMore: () => void }> = ({ onMore }) => {
         <div className="relative z-10 flex items-start justify-center" style={{ gridColumn: 3, gridRow: 1 }}>
           <button
             aria-label={t('quick.new')}
-            className="-mt-[1.4rem] grid size-[3.25rem] cursor-pointer place-items-center rounded-2xl bg-gradient-to-br from-primary to-primary/75 text-primary-foreground shadow-[0_8px_20px_-4px_color-mix(in_oklab,var(--primary)_65%,transparent)] ring-4 ring-background outline-none transition-transform duration-300 ease-[cubic-bezier(0.3,1.4,0.5,1)] focus-visible:ring-ring active:scale-90 active:rotate-90 motion-reduce:transition-none"
+            className="-mt-[1.4rem] grid size-[3.25rem] cursor-pointer place-items-center rounded-2xl bg-primary text-primary-foreground ring-4 ring-background outline-none transition-colors focus-visible:ring-ring active:bg-primary/90"
             onClick={() => window.dispatchEvent(new Event(QUICK_CREATE_EVENT))}
             title={t('quick.new')}
             type="button"
@@ -104,7 +103,7 @@ export const MobileTabBar: React.FC<{ onMore: () => void }> = ({ onMore }) => {
           type="button"
         >
           <span className={ICON}>
-            <Menu aria-hidden className="size-[1.4rem]" strokeWidth={1.8} />
+            <Menu aria-hidden className="size-5" strokeWidth={1.5} />
           </span>
           {t('nav.more')}
         </button>

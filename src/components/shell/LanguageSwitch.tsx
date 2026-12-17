@@ -24,7 +24,7 @@ export const LanguageSwitch: React.FC<{ className?: string; compact?: boolean }>
     <div
       aria-label={t('user.language')}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border bg-background/60 p-1 text-xs backdrop-blur',
+        'inline-flex items-center gap-1 rounded-[10px] bg-muted p-1 text-xs',
         pending && 'opacity-70',
         className,
       )}
@@ -38,10 +38,10 @@ export const LanguageSwitch: React.FC<{ className?: string; compact?: boolean }>
             key={option.value}
             aria-checked={active}
             className={cn(
-              'min-h-7 cursor-pointer rounded-full px-3 font-medium transition-colors duration-200',
+              'min-h-7 cursor-pointer rounded-md px-3 font-medium transition-colors duration-200',
               active
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)] dark:bg-input'
+                : 'text-muted-foreground hover:text-foreground',
             )}
             disabled={pending}
             lang={option.value}

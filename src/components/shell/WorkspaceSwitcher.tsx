@@ -49,7 +49,7 @@ export const WorkspaceMark: React.FC<{
     <span
       aria-hidden
       className={cn(
-        'grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-slate-500 to-slate-700 text-xs font-bold text-white uppercase',
+        'grid size-9 shrink-0 place-items-center rounded-xl bg-neutral-600 text-xs font-medium text-white uppercase',
         className,
       )}
       style={workspace.color ? { background: workspace.color } : undefined}
@@ -168,12 +168,12 @@ export const WorkspaceSwitcher: React.FC<{
         <DropdownMenuTrigger asChild>
           <button
             aria-label={t('workspace.switch')}
-            className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-sidebar-border bg-sidebar-accent/40 p-2 text-start transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-sidebar-border bg-card p-2 text-start transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             type="button"
           >
             <WorkspaceMark workspace={active} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold text-sidebar-accent-foreground">{active.name}</span>
+              <span className="block truncate text-sm font-medium text-sidebar-accent-foreground">{active.name}</span>
               <span className="block truncate text-xs text-muted-foreground">{t(`role.${active.role}`)}</span>
             </span>
             {pending ? (

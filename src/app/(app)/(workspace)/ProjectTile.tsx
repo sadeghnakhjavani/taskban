@@ -4,10 +4,11 @@ import Link from 'next/link'
 import React from 'react'
 
 import { percentOf as pct } from '@/components/shell/ProgressBar'
-import { ProjectAvatar, projectColor } from '@/components/shell/ProjectAvatar'
+import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { formatNumber } from '@/lib/i18n/messages'
 import type { ProjectStats, WorkspaceProject } from '@/lib/workspace'
 import { useI18n } from '@/providers/I18n'
+import { cn } from '@/utilities/cn'
 
 import { PinButton } from './PinButton'
 
@@ -23,12 +24,13 @@ export const ProjectTile: React.FC<{
   const myOpen = stats ? stats.mine.total - stats.mine.done : 0
 
   return (
-    <article className="group relative isolate flex items-center gap-3 rounded-2xl border bg-card p-3 transition-colors hover:border-primary/30 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
-      <ProjectAvatar className="size-10 shrink-0 rounded-xl text-sm" color={project.color} name={project.name} src={project.avatarUrl} />
+    <article className="group relative isolate flex items-center gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/20">
+      <ProjectAvatar className="size-10 shrink-0 rounded-[10px] text-sm" color={project.color} name={project.name} src={project.avatarUrl} />
       <div className="min-w-0 flex-1">
         {/* The whole tile opens the project; the pin button sits above this link. */}
         <Link
-          className="block truncate text-sm font-bold outline-none after:absolute after:inset-0 after:rounded-2xl"
+          dir="auto"
+          className="block truncate text-sm font-medium [[dir=ltr]_&]:text-left [[dir=rtl]_&]:text-right outline-none after:absolute after:inset-0 after:rounded-2xl"
           href={`/projects/${project.id}`}
           title={project.name}
         >
@@ -42,7 +44,7 @@ export const ProjectTile: React.FC<{
               : t('card.doneBadge', { done: stats.done, total: stats.total })}
         </p>
         {!!stats?.total && (
-          <div className="mt-1.5 flex items-center gap-2">
+          <div className="mt-2 flex items-center gap-2">
             <div
               aria-label={t('card.progress')}
               aria-valuemax={100}
@@ -51,9 +53,9 @@ export const ProjectTile: React.FC<{
               className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
               role="progressbar"
             >
-              <div className="h-full rounded-full" style={{ background: projectColor(project.color), width: `${progress}%` }} />
+              <div className={cn('h-full rounded-full', progress === 100 ? 'bg-success' : 'bg-foreground/55')} style={{ width: `${progress}%` }} />
             </div>
-            <span className="text-[0.65rem] font-semibold text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {formatNumber(progress, locale)}
               {locale === 'fa' ? '٪' : '%'}
             </span>

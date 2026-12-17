@@ -488,7 +488,9 @@ export const MonthView: React.FC<{
       {below}
       <div
         className={cn(
-          'grid gap-3',
+          // One column that may not grow past the page: a long truncated title (the list beside
+          // the grid) would otherwise widen it on phones.
+          'grid grid-cols-[minmax(0,1fr)] gap-3',
           flat ? 'md:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]' : 'items-start',
           sideNode &&
             !sideHidden &&

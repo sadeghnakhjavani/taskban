@@ -30,6 +30,7 @@ export type HistoryChange =
   | { from: HistoryRef | null; to: HistoryRef | null; type: 'project' }
   | { to: boolean; type: 'completed' }
   | { to: boolean; type: 'archived' }
+  | { to: boolean; type: 'pinned' }
   | { added: string[]; done: string[]; removed: string[]; type: 'checklist'; undone: string[] }
 
 export type HistoryEntry = {
@@ -274,6 +275,8 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
     }
     if (diff.archived && Boolean(diff.archived.from) !== Boolean(diff.archived.to))
       changes.push({ to: Boolean(diff.archived.to), type: 'archived' })
+    if (diff.pinned && Boolean(diff.pinned.from) !== Boolean(diff.pinned.to))
+      changes.push({ to: Boolean(diff.pinned.to), type: 'pinned' })
     if (diff.assignees) {
       const { added, removed } = setDiff(idsOf(diff.assignees.from), idsOf(diff.assignees.to))
       if (added.length || removed.length)

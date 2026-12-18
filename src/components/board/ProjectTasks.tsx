@@ -70,7 +70,7 @@ import {
   TrashRowActions,
 } from './TaskTrashControls'
 import { TrashNote } from '@/components/shell/PersonalTrashControls'
-import { TaskTick, useTaskTick } from './TaskTick'
+import { TaskTick } from './TaskTick'
 import { dueLabel, startOfDay } from './DuePicker'
 import { type DueRange, DueRangePicker, rangeLabel } from './DueRangePicker'
 import { ProjectIcon } from './entityIcons'
@@ -152,26 +152,18 @@ const sameDay = (a: Date, b: Date) =>
 
 const NO_DRAFTS = new Set<number>()
 
-/** A task as a phone shows it: the very same card as on the board (`CardFace`), tick included. */
+/** A task as a phone shows it: the very same card as on the board (`CardFace`). */
 const ListCard: React.FC<{
   across: boolean
   labels: Map<number, BoardLabel>
   members: Map<number, BoardMember>
   onOpen: () => void
-  onTick: (completed: boolean) => void // eslint-disable-line no-unused-vars
   project?: ProjectTaskProject
   task: ProjectTask
   trash?: boolean
-}> = ({ across, labels, members, onOpen, onTick, project, task, trash }) => {
+}> = ({ across, labels, members, onOpen, project, task, trash }) => {
   const { dir } = useI18n()
-  const canTick = !trash && (task.completed || task.assignees.length > 0)
-  const { done, toggle } = useTaskTick({
-    canTick,
-    completed: task.completed,
-    onChange: onTick,
-    taskId: task.id,
-  })
-  const face: BoardTask = { ...task, archived: false, completed: done, order: '', repeats: false }
+  const face: BoardTask = { ...task, archived: false, order: '', pinned: false, repeats: false }
   return (
     <div
       className="cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -182,11 +174,10 @@ const ListCard: React.FC<{
       tabIndex={0}
     >
       <CardFace
-        canTick={canTick}
         footer={
           trash ? (
             // In the trash: how long it stays, then restore / delete for good at the end.
-            <span className="flex items-center gap-2 ps-6">
+            <span className="flex items-center gap-2">
               <span
                 className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground"
                 dir={dir}
@@ -198,7 +189,7 @@ const ListCard: React.FC<{
             </span>
           ) : across && project ? (
             <span
-              className="flex items-center gap-2 ps-6 text-xs font-medium text-muted-foreground"
+              className="flex items-center gap-2 text-xs font-medium text-muted-foreground"
               title={project.name}
             >
               <ProjectAvatar
@@ -214,7 +205,6 @@ const ListCard: React.FC<{
           ) : undefined
         }
         lookup={{ drafts: NO_DRAFTS, labels, members, projectId: project?.id }}
-        onToggle={() => void toggle()}
         task={face}
       />
     </div>
@@ -969,7 +959,6 @@ export const ProjectTasks: React.FC<
             labels={lookup.labels}
             members={lookup.members}
             onOpen={() => setOpenId(task.id)}
-            onTick={(completed) => setTicks((all) => ({ ...all, [task.id]: completed }))}
             project={lookup.projects.get(task.project)}
             task={task}
             trash={trash}

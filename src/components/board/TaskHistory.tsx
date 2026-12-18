@@ -16,6 +16,8 @@ import {
   MessageSquareText,
   Paperclip,
   Pencil,
+  Pin,
+  PinOff,
   Plus,
   Tag,
   TextAlignStart,
@@ -328,6 +330,12 @@ const Change: React.FC<{ change: HistoryChange }> = ({ change }) => {
           <span className="font-medium">
             {t(change.to ? 'history.archived' : 'history.restored')}
           </span>
+        </Row>
+      )
+    case 'pinned':
+      return (
+        <Row icon={change.to ? Pin : PinOff} label="history.status">
+          <span className="font-medium">{t(change.to ? 'history.pinned' : 'history.unpinned')}</span>
         </Row>
       )
     case 'checklist':

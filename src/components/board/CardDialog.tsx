@@ -20,6 +20,8 @@ import {
   Paperclip,
   Pencil,
   PencilLine,
+  Pin,
+  PinOff,
   Plus,
   Save,
   TextAlignStart,
@@ -516,6 +518,8 @@ export const CardDialog: React.FC<{
   const [approving, setApproving] = useState(false)
   const [archived, setArchived] = useState(false)
   const [archiving, setArchiving] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const [pinning, setPinning] = useState(false)
   // As saved: who may manage the card's existing files, and which files those are.
   const [savedAssignees, setSavedAssignees] = useState<number[]>([])
   const [savedFiles, setSavedFiles] = useState<number[]>([])
@@ -609,6 +613,7 @@ export const CardDialog: React.FC<{
         setApprovals(relIds(doc.approvals))
         setStatus(asStatus(doc.status))
         setArchived(Boolean(doc.archived))
+        setPinned(Boolean(doc.pinned))
         setLabels(relIds(doc.labels))
         setDue((doc.dueDate as null | string) ?? null)
         setStart((doc.startDate as null | string) ?? null)
@@ -824,6 +829,21 @@ export const CardDialog: React.FC<{
       toast.error(err instanceof Error ? err.message : t('common.error'))
     } finally {
       setApproving(false)
+    }
+  }
+
+  /** Pins the card to the top of its column (the server places it), or unpins it; saved at once. */
+  const togglePinned = async () => {
+    if (!editing || pinning || !canEdit) return
+    setPinning(true)
+    try {
+      await request(`tasks/${taskId}`, json('PATCH', { pinned: !pinned }), t('common.error'))
+      setPinned(!pinned)
+      router.refresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('common.error'))
+    } finally {
+      setPinning(false)
     }
   }
 
@@ -1321,6 +1341,15 @@ export const CardDialog: React.FC<{
                     <Ellipsis aria-hidden className="size-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
+                    {!archived && (
+                      <DropdownMenuItem
+                        disabled={pending || pinning}
+                        onSelect={() => void togglePinned()}
+                      >
+                        {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
+                        {t(pinned ? 'card.unpin' : 'card.pin')}
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem
                       disabled={pending || archiving}
                       onSelect={() => void toggleArchived()}
@@ -2350,6 +2379,25 @@ export const CardDialog: React.FC<{
                       {t('card.delete')}
                     </Button>
                   </span>
+                  {!readOnly && !archived && (
+                    <Button
+                      aria-pressed={pinned}
+                      className="h-11 w-full rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary sm:w-auto"
+                      disabled={loading || pending || pinning}
+                      onClick={() => void togglePinned()}
+                      type="button"
+                      variant="ghost"
+                    >
+                      {pinning ? (
+                        <Loader2 aria-hidden className="size-4 animate-spin" />
+                      ) : pinned ? (
+                        <PinOff aria-hidden className="size-4" />
+                      ) : (
+                        <Pin aria-hidden className="size-4" />
+                      )}
+                      {t(pinned ? 'card.unpin' : 'card.pin')}
+                    </Button>
+                  )}
                   {!readOnly && (
                     <Button
                       className="h-11 w-full rounded-xl text-muted-foreground hover:bg-primary/10 hover:text-primary sm:w-auto"

@@ -27,7 +27,7 @@ import {
 import { immutable, setCreatedBy } from '@/hooks/taskban/setCreatedBy'
 import { logActivityAfterChange, logActivityAfterDelete } from '@/hooks/taskban/logActivity'
 import { dropUnusedMedia } from '@/hooks/taskban/dropUnusedMedia'
-import { orderBeforeFirst } from '@/lib/order'
+import { orderAfterLast, orderBeforeFirst } from '@/lib/order'
 import { occurrenceFields, seriesAfterApproval, seriesAfterDelete } from '@/hooks/taskban/seriesHooks'
 
 /**
@@ -67,6 +67,28 @@ const appendOrder: CollectionBeforeValidateHook = async ({ data, operation, req 
   data.order = await orderBeforeFirst(req, 'tasks', {
     and: [{ project: { equals: relId(data.project) } }, { status: { equals: data.status ?? 'todo' } }],
   })
+  return data
+}
+
+/**
+ * Pinned cards head their column, in their own manual order. A pin or unpin without a new order
+ * places the card at the end of its column's pins, or at the top of the unpinned cards.
+ */
+const placePin: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
+  if (operation !== 'update' || !data || !originalDoc || typeof data.pinned !== 'boolean') return data
+  if (data.pinned === Boolean(originalDoc.pinned)) return data
+  if (data.order && data.order !== originalDoc.order) return data
+  const where: Where = {
+    and: [
+      { project: { equals: relId(data.project ?? originalDoc.project) } },
+      { status: { equals: data.status ?? originalDoc.status } },
+      { pinned: data.pinned ? { equals: true } : { not_equals: true } },
+      { id: { not_equals: originalDoc.id } },
+    ],
+  }
+  data.order = data.pinned
+    ? await orderAfterLast(req, 'tasks', where)
+    : await orderBeforeFirst(req, 'tasks', where)
   return data
 }
 
@@ -246,6 +268,7 @@ export const Tasks: CollectionConfig = {
       (args) => (args.context?.moveProject ? args.data : immutable('project')(args)),
       setCreatedBy('createdBy'),
       guardTrash,
+      placePin,
       taskIntegrity,
       taskDependencies,
       guardAttachments,
@@ -402,6 +425,8 @@ export const Tasks: CollectionConfig = {
       ],
     },
     { name: 'order', type: 'text', required: true, index: true },
+    /** Pinned to the top of its board column (shared by everyone in the project). */
+    { name: 'pinned', type: 'checkbox', defaultValue: false, index: true },
     {
       name: 'createdBy',
       type: 'relationship',

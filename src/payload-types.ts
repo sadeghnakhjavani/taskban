@@ -1331,6 +1331,7 @@ export interface Task {
       }[]
     | null;
   order: string;
+  pinned?: boolean | null;
   createdBy?: (number | null) | User;
   archived?: boolean | null;
   trashedAt?: string | null;
@@ -2467,6 +2468,7 @@ export interface TasksSelect<T extends boolean = true> {
         id?: T;
       };
   order?: T;
+  pinned?: T;
   createdBy?: T;
   archived?: T;
   trashedAt?: T;

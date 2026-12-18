@@ -22,6 +22,7 @@ import * as migration_20261215_112918_task_cover from './20261215_112918_task_co
 import * as migration_20261215_114957_task_difficulty from './20261215_114957_task_difficulty';
 import * as migration_20261216_090000_remove_project_reminders from './20261216_090000_remove_project_reminders';
 import * as migration_20261216_120000_task_trash from './20261216_120000_task_trash';
+import * as migration_20261219_120000_task_pinned from './20261219_120000_task_pinned';
 
 export const migrations = [
   {
@@ -143,5 +144,10 @@ export const migrations = [
     up: migration_20261216_120000_task_trash.up,
     down: migration_20261216_120000_task_trash.down,
     name: '20261216_120000_task_trash',
+  },
+  {
+    up: migration_20261219_120000_task_pinned.up,
+    down: migration_20261219_120000_task_pinned.down,
+    name: '20261219_120000_task_pinned',
   },
 ];

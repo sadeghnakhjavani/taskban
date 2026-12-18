@@ -6,7 +6,6 @@ import {
   BadgeCheck,
   CalendarClock,
   CircleCheck,
-  Circle,
   ListChecks,
   Paperclip,
   PencilLine,
@@ -17,6 +16,7 @@ import {
   Repeat,
   CircleDashed,
   CircleDot,
+  Pin,
 } from 'lucide-react'
 import {
   closestCorners,
@@ -90,6 +90,8 @@ export type BoardTask = {
   id: number
   labels: number[]
   order: string
+  /** Pinned to the top of its column; pins keep their own manual order. */
+  pinned: boolean
   priority: Priority
   /** An occurrence of a repeating task. */
   repeats: boolean
@@ -111,12 +113,42 @@ const SORT_LABEL: Record<Sort, MessageKey> = {
   'updated-asc': 'board.sort.updatedAsc',
 }
 
+/** Pinned cards first, each group in its manual order. */
+const byPin = (a: BoardTask, b: BoardTask) => Number(b.pinned) - Number(a.pinned) || byOrder(a, b)
+
+/** Pinned cards stay on top in their manual order whatever the sort; the sort applies below them. */
 const sortTasks = (tasks: BoardTask[], sort: Sort) => {
-  if (sort === 'manual') return [...tasks].sort(byOrder)
+  if (sort === 'manual') return [...tasks].sort(byPin)
   const [field, dir] = sort.split('-') as ['created' | 'updated', 'asc' | 'desc']
   const key = field === 'created' ? 'createdAt' : 'updatedAt'
   const sign = dir === 'asc' ? 1 : -1
-  return [...tasks].sort((a, b) => sign * (Date.parse(a[key]) - Date.parse(b[key])))
+  return [
+    ...tasks.filter((x) => x.pinned).sort(byOrder),
+    ...tasks
+      .filter((x) => !x.pinned)
+      .sort((a, b) => sign * (Date.parse(a[key]) - Date.parse(b[key]))),
+  ]
+}
+
+/**
+ * `task` put into `list` (which must not hold it) at `index`, kept inside its own group: a pinned
+ * card never lands among the unpinned ones, nor the other way round.
+ */
+const insertInGroup = (list: BoardTask[], task: BoardTask, index: number) => {
+  const pins = list.filter((x) => x.pinned).length
+  const at = task.pinned ? Math.min(index, pins) : Math.max(index, pins)
+  return [...list.slice(0, at), task, ...list.slice(at)]
+}
+
+/** An order key for the card at `index`, between its neighbours in the same group. */
+const keyInGroup = (list: BoardTask[], index: number) => {
+  const { pinned } = list[index]
+  const prev = list[index - 1]
+  const next = list[index + 1]
+  return keyBetween(
+    prev?.pinned === pinned ? prev.order : null,
+    next?.pinned === pinned ? next.order : null,
+  )
 }
 
 /** Card sort is a per-viewer preference, per project and column. */
@@ -181,15 +213,15 @@ export type Lookup = {
 
 /** The card face, shared by the column and the floating copy while dragging. */
 export const CardFace: React.FC<{
-  canTick?: boolean
   /** Extra content at the bottom of the card (the task list shows the project here). */
   footer?: React.ReactNode
   lookup: Lookup
-  onToggle?: () => void
+  /** Pins or unpins the card; without it a pinned card only shows the pin. */
+  onPin?: () => void
   overlay?: boolean
   sort?: Sort
   task: BoardTask
-}> = ({ canTick, footer, lookup, onToggle, overlay, task }) => {
+}> = ({ footer, lookup, onPin, overlay, task }) => {
   const { locale, t } = useI18n()
   const labels = task.labels
     .map((id) => lookup.labels.get(id))
@@ -207,7 +239,7 @@ export const CardFace: React.FC<{
   return (
     <div
       className={cn(
-        'flex flex-col gap-1.5 rounded-lg border bg-card px-3 py-2 shadow-[0_1px_2px_rgb(0_0_0/0.06)] transition-colors dark:bg-muted',
+        'group/card flex flex-col gap-1.5 rounded-lg border bg-card px-3 py-2 shadow-[0_1px_2px_rgb(0_0_0/0.06)] transition-colors dark:bg-muted',
         overlay
           ? 'rotate-2 cursor-grabbing border-primary/40 shadow-xl'
           : 'hover:border-primary/30',
@@ -259,45 +291,6 @@ export const CardFace: React.FC<{
         </ul>
       )}
       <p className="flex items-start gap-2 text-sm font-medium leading-6">
-        <button
-          aria-label={t(task.completed ? 'card.markOpen' : 'card.markDone')}
-          aria-pressed={task.completed}
-          className={cn(
-            'group/tick -m-1.5 mt-[-0.125rem] grid size-7 shrink-0 place-items-center rounded-full transition-colors',
-            canTick ? 'cursor-pointer hover:bg-emerald-500/10' : 'cursor-not-allowed',
-          )}
-          disabled={!onToggle}
-          onClick={(e) => {
-            e.stopPropagation()
-            onToggle?.()
-          }}
-          // Keep the press on the circle from starting a card drag.
-          onKeyDown={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          title={t(
-            canTick ? (task.completed ? 'card.markOpen' : 'card.markDone') : 'board.readOnly',
-          )}
-          type="button"
-        >
-          {task.completed ? (
-            <CircleCheck aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />
-          ) : (
-            <>
-              <Circle
-                aria-hidden
-                className={cn(
-                  'size-4 text-muted-foreground/60',
-                  canTick && 'group-hover/tick:hidden',
-                )}
-              />
-              <CircleCheck
-                aria-hidden
-                className="hidden size-4 text-emerald-600/70 group-hover/tick:block dark:text-emerald-400/70"
-              />
-            </>
-          )}
-        </button>
         {/* Every card has a priority: a coloured flag before the title. */}
         <PriorityFlag
           label={`${t('ptasks.priority')}: ${t(PRIORITY_LABEL[task.priority])}`}
@@ -305,7 +298,7 @@ export const CardFace: React.FC<{
         />
         <span
           className={cn(
-            'min-w-0 [overflow-wrap:anywhere]',
+            'min-w-0 flex-1 [overflow-wrap:anywhere]',
             task.completed && 'line-through decoration-foreground/30',
           )}
         >
@@ -317,6 +310,38 @@ export const CardFace: React.FC<{
             </span>
           )}
         </span>
+        {onPin ? (
+          <button
+            aria-label={t(task.pinned ? 'card.unpin' : 'card.pin')}
+            aria-pressed={task.pinned}
+            className={cn(
+              '-my-0.5 -me-1.5 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-[color,background-color,opacity] hover:bg-foreground/[0.06] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              task.pinned
+                ? 'text-foreground'
+                : // Shown on hover; touch screens pin from the card's menu instead.
+                  'text-muted-foreground opacity-0 group-hover/card:opacity-100 pointer-coarse:hidden',
+            )}
+            onClick={(e) => {
+              e.stopPropagation()
+              onPin()
+            }}
+            // Keep the press on the pin from starting a card drag or opening the card.
+            onKeyDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            title={t(task.pinned ? 'card.unpin' : 'card.pin')}
+            type="button"
+          >
+            <Pin aria-hidden className={cn('size-3.5', task.pinned && 'fill-current')} />
+          </button>
+        ) : (
+          task.pinned && (
+            <span className="grid size-7 shrink-0 -my-0.5 -me-1.5 place-items-center text-foreground" title={t('card.pinned')}>
+              <Pin aria-hidden className="size-3.5 fill-current" />
+              <span className="sr-only">{t('card.pinned')}</span>
+            </span>
+          )
+        )}
       </p>
       {(dueText ||
         task.checklist.total > 0 ||
@@ -414,10 +439,10 @@ const SortableCard: React.FC<{
   canDrag: boolean
   lookup: Lookup
   onOpen: () => void
-  onToggle: () => void
+  onPin?: () => void
   sort: Sort
   task: BoardTask
-}> = ({ canDrag, lookup, onOpen, onToggle, sort, task }) => {
+}> = ({ canDrag, lookup, onOpen, onPin, sort, task }) => {
   const { t } = useI18n()
   const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({
     disabled: !canDrag,
@@ -448,7 +473,7 @@ const SortableCard: React.FC<{
       // A card nobody may drag still takes the keyboard.
       tabIndex={0}
     >
-      <CardFace canTick={canDrag} lookup={lookup} onToggle={onToggle} sort={sort} task={task} />
+      <CardFace lookup={lookup} onPin={onPin} sort={sort} task={task} />
     </li>
   )
 }
@@ -474,8 +499,8 @@ const StatusColumn: React.FC<{
   hasNewDraft?: boolean
   onAddCard: () => void
   onOpen: (task: BoardTask) => void // eslint-disable-line no-unused-vars
+  onPin: (task: BoardTask) => void // eslint-disable-line no-unused-vars
   onSort: (sort: Sort) => void // eslint-disable-line no-unused-vars
-  onToggle: (task: BoardTask) => void // eslint-disable-line no-unused-vars
   projectId: number
   showProgress: boolean
   sort: Sort
@@ -487,8 +512,8 @@ const StatusColumn: React.FC<{
   lookup,
   onAddCard,
   onOpen,
+  onPin,
   onSort,
-  onToggle,
   projectId,
   showProgress,
   sort,
@@ -606,7 +631,7 @@ const StatusColumn: React.FC<{
               canDrag={canAddCards && !task.archived}
               lookup={lookup}
               onOpen={() => onOpen(task)}
-              onToggle={() => onToggle(task)}
+              onPin={canAddCards && !task.archived ? () => onPin(task) : undefined}
               sort={sort}
               task={task}
             />
@@ -637,9 +662,9 @@ const StatusColumn: React.FC<{
 type Columns = Record<TaskStatus, BoardTask[]>
 
 const group = (tasks: BoardTask[]): Columns => ({
-  doing: tasks.filter((x) => x.status === 'doing').sort(byOrder),
-  done: tasks.filter((x) => x.status === 'done').sort(byOrder),
-  todo: tasks.filter((x) => x.status === 'todo').sort(byOrder),
+  doing: tasks.filter((x) => x.status === 'doing').sort(byPin),
+  done: tasks.filter((x) => x.status === 'done').sort(byPin),
+  todo: tasks.filter((x) => x.status === 'todo').sort(byPin),
 })
 
 /** A done card needs someone to answer for it: an assignee or an approver. */
@@ -649,7 +674,8 @@ const canBeDone = (task: BoardTask) => task.assignees.length > 0 || task.approve
  * The project board: three fixed status columns (to do, doing, done), each with a completion
  * badge, a per-viewer card sort and a per-viewer "show archived". Every project member drags
  * cards within and between columns (saved as a new status + fractional order; reverted if the
- * server says no). There are no user-made lists.
+ * server says no). Pinned cards head their column and are dragged among themselves only. There
+ * are no user-made lists.
  */
 export const Board: React.FC<{
   canAddCards: boolean
@@ -799,7 +825,7 @@ export const Board: React.FC<{
       return {
         ...prev,
         [from]: prev[from].filter((x) => x.id !== id),
-        [to]: [...target.slice(0, index), task, ...target.slice(index)],
+        [to]: insertInGroup(target, task, index),
       }
     })
   }
@@ -826,13 +852,23 @@ export const Board: React.FC<{
       return
     }
 
-    if (sortOf(to) === 'manual') {
+    if (!card) return
+    // Pins keep a manual order even in a column sorted by date.
+    if (sortOf(to) === 'manual' || card.pinned) {
       const from = tasks.findIndex((x) => x.id === id)
       const overIndex = String(over.id).startsWith('t-')
         ? tasks.findIndex((x) => x.id === taskIdOf(over.id))
         : -1
-      if (overIndex >= 0 && overIndex !== from) tasks = arrayMove(tasks, from, overIndex)
-      else if (!moved) return
+      if (overIndex >= 0 && overIndex !== from) {
+        // Dropped past the edge of its group: it stops at the edge.
+        const at = arrayMove(tasks, from, overIndex).findIndex((x) => x.id === id)
+        tasks = insertInGroup(
+          tasks.filter((x) => x.id !== id),
+          card,
+          at,
+        )
+        if (!moved && tasks.findIndex((x) => x.id === id) === from) return
+      } else if (!moved) return
     } else {
       // A column sorted by date has no manual position to drop into: the card joins at the end.
       if (!moved) return
@@ -840,7 +876,7 @@ export const Board: React.FC<{
     }
 
     const index = tasks.findIndex((x) => x.id === id)
-    const order = keyBetween(tasks[index - 1]?.order ?? null, tasks[index + 1]?.order ?? null)
+    const order = keyInGroup(tasks, index)
     tasks = tasks.map((x) =>
       x.id === id ? { ...x, completed: to === 'done', order, status: to } : x,
     )
@@ -860,24 +896,21 @@ export const Board: React.FC<{
     }
   }
 
-  /** The circle on a card: to done, or back to doing. */
-  const toggleDone = async (task: BoardTask) => {
+  /** Pins a card at the end of its column's pins, or unpins it to the top of the other cards. */
+  const togglePin = async (task: BoardTask) => {
     if (!canAddCards) return
-    const next: TaskStatus = task.status === 'done' ? 'doing' : 'done'
-    if (next === 'done' && !canBeDone(task)) {
-      toast.info(t('card.doneNeedsAssignee'))
-      return
-    }
     const before = columns
-    const order = keyBetween(columns[next].at(-1)?.order ?? null, null)
-    setColumns((prev) => ({
-      ...prev,
-      [task.status]: prev[task.status].filter((x) => x.id !== task.id),
-      [next]: [...prev[next], { ...task, completed: next === 'done', order, status: next }],
-    }))
+    const rest = columns[task.status].filter((x) => x.id !== task.id)
+    const pins = rest.filter((x) => x.pinned)
+    const others = rest.filter((x) => !x.pinned)
+    const pinned = !task.pinned
+    const order = pinned
+      ? keyBetween(pins.at(-1)?.order ?? null, null)
+      : keyBetween(null, others[0]?.order ?? null)
+    const next = { ...task, order, pinned }
+    setColumns((prev) => ({ ...prev, [task.status]: [...pins, next, ...others] }))
     try {
-      await api(`tasks/${task.id}`, 'PATCH', { order, status: next }, t('common.error'))
-      if (next === 'done') toast.success(t('card.ticked'))
+      await api(`tasks/${task.id}`, 'PATCH', { order, pinned }, t('common.error'))
       router.refresh()
     } catch (err) {
       setColumns(before)
@@ -922,7 +955,7 @@ export const Board: React.FC<{
                 setSorts((all) => ({ ...all, [status]: sort }))
                 writeSort(sortKeyOf(status), sort)
               }}
-              onToggle={toggleDone}
+              onPin={togglePin}
               projectId={projectId}
               showProgress={showProgress}
               sort={sortOf(status)}

@@ -356,6 +356,7 @@ export const ProjectsTable: React.FC<{
         {pills}
       </FilterBar>
       <DataTable
+        search={{ label: t('projects.search'), onChange: setQ, value: q }}
         toolbar={
           <>
             {filterFold.toggle(active)}

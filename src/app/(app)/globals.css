@@ -113,8 +113,8 @@
   --chart-3: oklch(75% 0.15 75deg);
   --chart-4: oklch(62% 0.2 330deg);
   --chart-5: oklch(64% 0.17 230deg);
-  --series-created: #737373;
-  --series-done: #00a888;
+  --series-created: color-mix(in oklab, var(--foreground) 30%, transparent);
+  --series-done: var(--primary);
   --radius: 0.75rem;
   --sidebar: oklch(99.2% 0 0deg);
   --sidebar-foreground: oklch(37% 0 0deg);
@@ -155,8 +155,8 @@
   --chart-3: oklch(78% 0.14 75deg);
   --chart-4: oklch(68% 0.19 330deg);
   --chart-5: oklch(70% 0.14 230deg);
-  --series-created: #8a8a8a;
-  --series-done: #00a888;
+  --series-created: color-mix(in oklab, var(--foreground) 30%, transparent);
+  --series-done: var(--primary);
   --sidebar: oklch(16.8% 0 0deg);
   --sidebar-foreground: oklch(77% 0 0deg);
   --sidebar-primary: oklch(94.5% 0 0deg);
@@ -284,15 +284,16 @@ html.tb-board-lock {
   }
 }
 
+/* `data-tb-compact` (set by `setFolded`, src/lib/projectFold.ts) is an attribute, not a class:
+   a class change on <html> restyles the whole page (the typography plugin's
+   `[class~='not-prose'] *`). Its rules name their targets by class for the same reason; none
+   ends in `*`. */
 /* Phones: once the project's title row is out of the way (folded by a scrolled board list, or
    scrolled off the other tabs) its mark takes the first place in the tab row. */
 @media (width < 40rem) {
+  /* Folds in one step; `setFolded` (src/lib/projectFold.ts) slides what is below it. */
   .tb-project-head {
     max-height: 5rem;
-    transition:
-      max-height 220ms ease,
-      margin 220ms ease,
-      visibility 220ms;
   }
   .tb-nav-project {
     flex-shrink: 0;
@@ -303,14 +304,18 @@ html.tb-board-lock {
     transform: translateY(-0.75rem) scale(0.6);
     transition: all 220ms ease;
   }
-  html.tb-compact .tb-project-head {
+  /* The tab row's start padding (below) comes and goes with the mark, not in one jump. */
+  .tb-nav-tabs {
+    transition: padding-inline-start 220ms ease;
+  }
+  html[data-tb-compact] .tb-project-head {
     max-height: 0;
     margin-bottom: -0.25rem;
     overflow: hidden;
     visibility: hidden;
   }
   /* `data-shown`: set by `ProjectNav` when the row has scrolled off the page. */
-  html.tb-compact .tb-nav-project,
+  html[data-tb-compact] .tb-nav-project,
   .tb-nav-project[data-shown] {
     /* The 28px mark sits 16px from the screen edge and 16px from the rule before the tabs: the
        36px button adds 4px on each side, the nav's own padding is 16px. */
@@ -322,25 +327,28 @@ html.tb-board-lock {
     opacity: 1;
     transform: none;
   }
-  /* Tabs sliding under the mark fade out instead of being cut off; at rest only padding fades. */
-  html.tb-compact .tb-nav-project + *,
-  .tb-nav-project[data-shown] + * {
+  /* Tabs sliding under the mark fade out instead of being cut off. At rest only the row's own
+     start padding sits under the fade, so the first tab and its underline stay whole. */
+  html[data-tb-compact] .tb-nav-tabs,
+  .tb-nav-project[data-shown] + .tb-nav-tabs {
+    padding-inline-start: 0.625rem;
+    scroll-padding-inline-start: 0.625rem;
     mask-image: linear-gradient(to right, transparent, #000 0.625rem);
   }
-  html.tb-compact[dir='rtl'] .tb-nav-project + *,
-  html.tb-compact [dir='rtl'] .tb-nav-project + *,
-  [dir='rtl'] .tb-nav-project[data-shown] + * {
+  html[data-tb-compact][dir='rtl'] .tb-nav-tabs,
+  html[data-tb-compact] [dir='rtl'] .tb-nav-tabs,
+  [dir='rtl'] .tb-nav-project[data-shown] + .tb-nav-tabs {
     mask-image: linear-gradient(to left, transparent, #000 0.625rem);
   }
   /* The menu lives in the title row, so it leaves with it. */
-  html.tb-compact .tb-nav-tools {
+  html[data-tb-compact] .tb-nav-tools {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tb-project-head,
-  .tb-nav-project {
+  .tb-nav-project,
+  .tb-nav-tabs {
     transition: none;
   }
 }

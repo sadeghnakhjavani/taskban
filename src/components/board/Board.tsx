@@ -59,10 +59,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { formatNumber, type MessageKey } from '@/lib/i18n/messages'
 import { byOrder } from '@/lib/order'
+import { setFolded } from '@/lib/projectFold'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { useShowArchived, useShowCovers, useShowProgress } from './boardPrefs'
+import { useShowArchived, useShowCovers, useShowProgress, useShowTagNames } from './boardPrefs'
 import { useCardDrafts } from './cardDrafts'
 import { type BoardLabel, type BoardMember, CardDialog } from './CardDialog'
 import { dueLabel } from './DuePicker'
@@ -174,6 +175,8 @@ export type Lookup = {
   drafts: Set<number>
   labels: Map<number, BoardLabel>
   members: Map<number, BoardMember>
+  /** The project whose per-project view options apply to these cards. */
+  projectId?: number
 }
 
 /** The card face, shared by the column and the floating copy while dragging. */
@@ -199,6 +202,7 @@ export const CardFace: React.FC<{
   const dueText = due && dueLabel(due, locale)
   const [showCovers] = useShowCovers()
   const cover = showCovers ? task.cover : null
+  const [showTagNames, setShowTagNames] = useShowTagNames(lookup.projectId ?? 0)
 
   return (
     <div
@@ -229,13 +233,27 @@ export const CardFace: React.FC<{
         // Colour strips, as on a physical card; the name shows on hover and to screen readers.
         <ul className={cn('flex flex-wrap gap-1', !cover && 'pt-1')}>
           {labels.map((l) => (
-            <li
-              key={l.id}
-              className="h-2 w-10 rounded-full"
-              style={{ background: l.color }}
-              title={l.name}
-            >
-              <span className="sr-only">{l.name}</span>
+            <li key={l.id} className="max-w-full">
+              {/* Clicking a tag flips the same per-project setting as the toolbar button. */}
+              <button
+                aria-pressed={showTagNames}
+                className={cn(
+                  'block cursor-pointer rounded-full',
+                  showTagNames
+                    ? 'max-w-full truncate px-2 py-0.5 text-xs font-medium leading-4 text-white'
+                    : 'h-2 w-10',
+                )}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setShowTagNames(!showTagNames)
+                }}
+                onKeyDown={(e) => e.stopPropagation()}
+                style={{ background: l.color }}
+                title={l.name}
+                type="button"
+              >
+                {showTagNames ? l.name : <span className="sr-only">{l.name}</span>}
+              </button>
             </li>
           ))}
         </ul>
@@ -569,7 +587,7 @@ const StatusColumn: React.FC<{
       ref={setNodeRef}
       aria-label={title}
       className={cn(
-        'flex max-h-[calc(var(--board-h,calc(100dvh_-_12rem))_-_1rem)] w-[min(18.5rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-1.5 rounded-2xl p-2 transition-shadow max-sm:w-[min(20.5rem,calc(100vw-3rem))]',
+        'flex max-h-full w-[min(18.5rem,calc(100vw-3rem))] shrink-0 snap-start flex-col gap-1.5 rounded-2xl p-2 transition-shadow max-sm:w-[min(20.5rem,calc(100vw-3rem))]',
         COLUMN_SURFACE,
         isOver && 'ring-2 ring-ring/40',
       )}
@@ -675,8 +693,9 @@ export const Board: React.FC<{
       drafts: drafts.tasks,
       labels: new Map(labels.map((l) => [l.id, l])),
       members: new Map(members.map((m) => [m.id, m])),
+      projectId,
     }),
-    [drafts.tasks, labels, members],
+    [drafts.tasks, labels, members, projectId],
   )
 
   const sensors = useSensors(
@@ -703,17 +722,23 @@ export const Board: React.FC<{
     const fit = () => {
       // A phone turned sideways may arrive scrolled; the locked page could not scroll back.
       window.scrollTo(0, 0)
-      const top = el.getBoundingClientRect().top + window.scrollY
+      // The laid-out top, not the drawn one: the page slides with a transform while the title
+      // row folds (`setFolded`), and the lists take their final height from the start.
+      let top = 0
+      for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null)
+        top += node.offsetTop
       // Phones keep the tab bar and its + button clear below the lists.
       const reserve =
         window.innerWidth >= 1024 ? '1.5rem' : '5.25rem - env(safe-area-inset-bottom, 0px)'
-      el.style.setProperty('--board-h', `max(15rem, calc(100dvh - ${top}px - ${reserve}))`)
+      // The box's own height, not a variable its cards inherit: changing one of those restyles
+      // every card. Its 1rem bottom padding leaves the columns (`max-h-full`) that much less.
+      el.style.height = `max(15rem, calc(100dvh - ${top}px - ${reserve}))`
     }
     fit()
     window.addEventListener('resize', fit)
     const ro = new ResizeObserver(fit)
     ro.observe(el.closest('main') ?? document.body)
-    // The lists grow as the title row folds away (`tb-compact`).
+    // The lists grow as the title row folds away, in one step (`setFolded`).
     const head = document.querySelector('.tb-project-head')
     if (head) ro.observe(head)
     return () => {
@@ -723,8 +748,10 @@ export const Board: React.FC<{
     }
   }, [])
 
-  // Phones: panned to another column, the title row follows the list now in the middle.
-  // (Scrolling a list itself is handled with the tabs, in `ProjectNav`.)
+  // Phones: panned to a column whose list is already scrolled down, the title row folds. Panning
+  // never opens it again: a short column would bring it back after every swipe. It opens from a
+  // list scrolled back to its top or pulled down there, or from the mark in the tab row
+  // (`ProjectNav`).
   const onBoardPan = ({ currentTarget, target }: React.UIEvent<HTMLDivElement>) => {
     if (target !== currentTarget) return
     const box = currentTarget.getBoundingClientRect()
@@ -735,10 +762,7 @@ export const Board: React.FC<{
     })
     const list = column?.querySelector('ol')
     if (!list) return
-    const root = document.documentElement
-    if (list.scrollTop > 8 && list.scrollHeight - list.clientHeight > 64)
-      root.classList.add('tb-compact')
-    else if (list.scrollTop <= 0) root.classList.remove('tb-compact')
+    if (list.scrollTop > 8 && list.scrollHeight - list.clientHeight > 64) setFolded(true)
   }
 
   const taskIdOf = (key: number | string) => Number(String(key).slice(2))
@@ -880,6 +904,7 @@ export const Board: React.FC<{
       >
         <div
           ref={scroller}
+          data-sideways
           onScroll={onBoardPan}
           className="tb-rise -mx-4 flex snap-x items-start gap-3 scroll-px-4 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pb-4 max-lg:-mb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-6 sm:scroll-px-6 sm:px-6"
         >

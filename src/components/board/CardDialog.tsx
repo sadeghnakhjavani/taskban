@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   BadgeCheck,
   Check,
+  ChevronDown,
   CircleDot,
   Ellipsis,
   ExternalLink,
@@ -29,7 +30,7 @@ import {
   X,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -406,6 +407,42 @@ const Field: React.FC<{ children: React.ReactNode; className?: string; label: st
   </div>
 )
 
+const PHONE = '(width < 40rem)'
+const onPhoneChange = (cb: () => void) => {
+  const mq = window.matchMedia(PHONE)
+  mq.addEventListener('change', cb)
+  return () => mq.removeEventListener('change', cb)
+}
+
+/**
+ * Phone, new card: a block that folds away under the "More options" toggle. It animates its row
+ * height (0fr to 1fr), so the content keeps its layout while it opens instead of re-wrapping each
+ * frame; `gap` cancels the parent's gap while folded. Folded blocks are inert (no tab stops).
+ */
+const Fold: React.FC<{
+  children: React.ReactNode
+  className?: string
+  folded: boolean
+  gap: string
+  on: boolean
+}> = ({ children, className, folded, gap, on }) =>
+  on ? (
+    <div
+      aria-hidden={folded || undefined}
+      className={cn(
+        'grid transition-[grid-template-rows,margin,opacity] duration-300 ease-out motion-reduce:transition-none',
+        folded ? `grid-rows-[0fr] opacity-0 ${gap}` : 'grid-rows-[1fr]',
+        className,
+      )}
+      inert={folded}
+    >
+      {/* The 4px inset keeps focus rings inside the clipped box. */}
+      <div className="-m-1 min-h-0 overflow-hidden p-1">{children}</div>
+    </div>
+  ) : (
+    children
+  )
+
 /**
  * A card's form, to create one (no `taskId`) or to open and edit one. Properties sit in a row of
  * chips under the title (status, assignees, approvers, priority, due date, files); description,
@@ -453,6 +490,16 @@ export const CardDialog: React.FC<{
   const { dir, locale, t } = useI18n()
   const router = useRouter()
   const editing = taskId !== undefined
+  // Phone, new card: the secondary chips stay folded behind a "More" toggle, so the form is short
+  // while the keyboard is open. Folding animates both ways; folded parts are inert (no tab stops).
+  const [more, setMore] = useState(false)
+  const phone = useSyncExternalStore(
+    onPhoneChange,
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  )
+  const fold = !editing && phone
+  const folded = fold && !more
   const amMember = members.some((m) => m.id === meId)
 
   const [loading, setLoading] = useState(editing)
@@ -1377,6 +1424,37 @@ export const CardDialog: React.FC<{
                     </Button>
                   </div>
                 )}
+                {readOnly && !loading && (
+                  <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+                    {t('card.edit.readOnly')}
+                  </p>
+                )}
+                {amApprover && status === 'done' && !loading && (
+                  <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-500/10 px-4 py-3">
+                    <BadgeCheck
+                      aria-hidden
+                      className="size-5 text-emerald-600 dark:text-emerald-400"
+                    />
+                    <span className="min-w-0 flex-1 text-sm leading-6">
+                      {t(
+                        approvals.includes(meId)
+                          ? 'card.approve.youApproved'
+                          : 'card.approve.ask',
+                      )}
+                    </span>
+                    <Button
+                      className="h-9 rounded-lg"
+                      disabled={approving || pending}
+                      onClick={() => void toggleApproval()}
+                      size="sm"
+                      type="button"
+                      variant={approvals.includes(meId) ? 'outline' : 'default'}
+                    >
+                      {approving && <Loader2 aria-hidden className="size-4 animate-spin" />}
+                      {t(approvals.includes(meId) ? 'card.approve.undo' : 'card.approve')}
+                    </Button>
+                  </div>
+                )}
                 <DialogTitle className="sr-only">
                   {t(editing ? 'card.edit.title' : 'card.new.title')}
                 </DialogTitle>
@@ -1507,97 +1585,105 @@ export const CardDialog: React.FC<{
                       </DropdownMenu>
                     </Field>
 
-                    <Field label={t('card.difficulty')}>
-                      <DropdownMenu dir={dir}>
-                        <DropdownMenuTrigger
-                          aria-label={`${t('card.difficulty')}: ${difficulty ? t(DIFFICULTY_LABEL[difficulty]) : t('card.difficulty.none')}`}
-                          className={cn(chip, difficulty && DIFFICULTY_CHIP[difficulty])}
-                          disabled={readOnly || loading}
-                          title={t('card.difficulty')}
-                        >
-                          <Gauge aria-hidden className="size-4" />
-                          {difficulty ? t(DIFFICULTY_LABEL[difficulty]) : t('card.difficulty.none')}
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-44">
-                          <DropdownMenuLabel>{t('card.difficulty')}</DropdownMenuLabel>
-                          {DIFFICULTIES.map((d) => (
-                            <DropdownMenuItem key={d} onSelect={() => setDifficulty(d)}>
-                              <span className="flex-1">{t(DIFFICULTY_LABEL[d])}</span>
-                              {d === difficulty && <Check aria-hidden className="text-primary" />}
-                            </DropdownMenuItem>
-                          ))}
-                          {difficulty && (
-                            <DropdownMenuItem onSelect={() => setDifficulty('')}>
-                              <span className="flex-1 text-muted-foreground">
-                                {t('card.difficulty.none')}
-                              </span>
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </Field>
+                    <Fold className="basis-full" folded={folded} gap="-mt-3" on={fold}>
+                      <div className={fold ? 'flex items-end gap-x-4' : 'contents'}>
+                        <Field label={t('card.difficulty')}>
+                          <DropdownMenu dir={dir}>
+                            <DropdownMenuTrigger
+                              aria-label={`${t('card.difficulty')}: ${difficulty ? t(DIFFICULTY_LABEL[difficulty]) : t('card.difficulty.none')}`}
+                              className={cn(chip, difficulty && DIFFICULTY_CHIP[difficulty])}
+                              disabled={readOnly || loading}
+                              title={t('card.difficulty')}
+                            >
+                              <Gauge aria-hidden className="size-4" />
+                              {difficulty
+                                ? t(DIFFICULTY_LABEL[difficulty])
+                                : t('card.difficulty.none')}
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-44">
+                              <DropdownMenuLabel>{t('card.difficulty')}</DropdownMenuLabel>
+                              {DIFFICULTIES.map((d) => (
+                                <DropdownMenuItem key={d} onSelect={() => setDifficulty(d)}>
+                                  <span className="flex-1">{t(DIFFICULTY_LABEL[d])}</span>
+                                  {d === difficulty && (
+                                    <Check aria-hidden className="text-primary" />
+                                  )}
+                                </DropdownMenuItem>
+                              ))}
+                              {difficulty && (
+                                <DropdownMenuItem onSelect={() => setDifficulty('')}>
+                                  <span className="flex-1 text-muted-foreground">
+                                    {t('card.difficulty.none')}
+                                  </span>
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </Field>
 
-                    <Field label={t('card.deps')}>
-                      <DropdownMenu
-                        dir={dir}
-                        onOpenChange={(open) => {
-                          if (open && !projectCardList)
-                            projectCards(projectId)
-                              .then(setProjectCardList)
-                              .catch(() => setProjectCardList([]))
-                        }}
-                      >
-                        <DropdownMenuTrigger
-                          className={cn(
-                            chip,
-                            deps.length > 0 && 'bg-primary/10 text-primary hover:bg-primary/15',
-                          )}
-                          disabled={readOnly || loading}
-                          title={t('card.deps.title')}
-                        >
-                          <Link2 aria-hidden className="size-4" />
-                          {deps.length
-                            ? t('card.deps.count', { n: formatNumber(deps.length, locale) })
-                            : t('card.deps.none')}
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                          align="start"
-                          className="max-h-80 w-72 overflow-y-auto"
-                        >
-                          <DropdownMenuLabel>{t('card.deps.title')}</DropdownMenuLabel>
-                          {projectCardList === null ? (
-                            <div className="grid place-items-center p-4">
-                              <Loader2
-                                aria-hidden
-                                className="size-5 animate-spin text-muted-foreground"
-                              />
-                            </div>
-                          ) : depChoices.length === 0 ? (
-                            <p className="px-2 py-3 text-xs text-muted-foreground">
-                              {t('card.deps.empty')}
-                            </p>
-                          ) : (
-                            depChoices.map((c) => (
-                              <DropdownMenuCheckboxItem
-                                key={c.id}
-                                checked={deps.includes(c.id)}
-                                onCheckedChange={() => setDeps((all) => toggle(all, c.id))}
-                                onSelect={(e) => e.preventDefault()}
-                              >
-                                <span
-                                  aria-hidden
-                                  className="size-2 shrink-0 rotate-45 rounded-[2px]"
-                                  style={{ backgroundColor: STATUS_COLOR[c.status] }}
-                                />
-                                <span className="truncate" dir="auto">
-                                  {c.title}
-                                </span>
-                              </DropdownMenuCheckboxItem>
-                            ))
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </Field>
+                        <Field label={t('card.deps')}>
+                          <DropdownMenu
+                            dir={dir}
+                            onOpenChange={(open) => {
+                              if (open && !projectCardList)
+                                projectCards(projectId)
+                                  .then(setProjectCardList)
+                                  .catch(() => setProjectCardList([]))
+                            }}
+                          >
+                            <DropdownMenuTrigger
+                              className={cn(
+                                chip,
+                                deps.length > 0 && 'bg-primary/10 text-primary hover:bg-primary/15',
+                              )}
+                              disabled={readOnly || loading}
+                              title={t('card.deps.title')}
+                            >
+                              <Link2 aria-hidden className="size-4" />
+                              {deps.length
+                                ? t('card.deps.count', { n: formatNumber(deps.length, locale) })
+                                : t('card.deps.none')}
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="start"
+                              className="max-h-80 w-72 overflow-y-auto"
+                            >
+                              <DropdownMenuLabel>{t('card.deps.title')}</DropdownMenuLabel>
+                              {projectCardList === null ? (
+                                <div className="grid place-items-center p-4">
+                                  <Loader2
+                                    aria-hidden
+                                    className="size-5 animate-spin text-muted-foreground"
+                                  />
+                                </div>
+                              ) : depChoices.length === 0 ? (
+                                <p className="px-2 py-3 text-xs text-muted-foreground">
+                                  {t('card.deps.empty')}
+                                </p>
+                              ) : (
+                                depChoices.map((c) => (
+                                  <DropdownMenuCheckboxItem
+                                    key={c.id}
+                                    checked={deps.includes(c.id)}
+                                    onCheckedChange={() => setDeps((all) => toggle(all, c.id))}
+                                    onSelect={(e) => e.preventDefault()}
+                                  >
+                                    <span
+                                      aria-hidden
+                                      className="size-2 shrink-0 rotate-45 rounded-[2px]"
+                                      style={{ backgroundColor: STATUS_COLOR[c.status] }}
+                                    />
+                                    <span className="truncate" dir="auto">
+                                      {c.title}
+                                    </span>
+                                  </DropdownMenuCheckboxItem>
+                                ))
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </Field>
+                      </div>
+                    </Fold>
                     {!readOnly && (
                       <Field className="max-sm:hidden" label={t('card.attachments')}>
                         <button
@@ -1625,30 +1711,32 @@ export const CardDialog: React.FC<{
                   </div>
 
                   {/* Start and due take their own row, so the two are never split apart. */}
-                  <div className="flex w-full items-end gap-x-5 max-sm:order-2 max-sm:gap-x-3">
-                    <Field label={t('ptasks.start')}>
-                      <DuePicker
-                        disabled={readOnly || loading}
-                        kind="start"
-                        onChange={setStart}
-                        value={start}
-                      />
-                    </Field>
+                  <Fold className="w-full max-sm:order-2" folded={folded} gap="-mt-3" on={fold}>
+                    <div className="flex w-full items-end gap-x-5 max-sm:order-2 max-sm:gap-x-3">
+                      <Field label={t('ptasks.start')}>
+                        <DuePicker
+                          disabled={readOnly || loading}
+                          kind="start"
+                          onChange={setStart}
+                          value={start}
+                        />
+                      </Field>
 
-                    <Field label={t('ptasks.due')}>
-                      <DuePicker
-                        disabled={readOnly || loading}
-                        onChange={setDue}
-                        // The rule of a series is changed by its creator or an admin only.
-                        repeat={
-                          !series?.active || series.canManage
-                            ? { onChange: setRule, value: rule }
-                            : undefined
-                        }
-                        value={due}
-                      />
-                    </Field>
-                  </div>
+                      <Field label={t('ptasks.due')}>
+                        <DuePicker
+                          disabled={readOnly || loading}
+                          onChange={setDue}
+                          // The rule of a series is changed by its creator or an admin only.
+                          repeat={
+                            !series?.active || series.canManage
+                              ? { onChange: setRule, value: rule }
+                              : undefined
+                          }
+                          value={due}
+                        />
+                      </Field>
+                    </div>
+                  </Fold>
                   {series && (
                     <div className={'w-full max-sm:order-3'}>
                       <SeriesStrip
@@ -1673,169 +1761,206 @@ export const CardDialog: React.FC<{
                 </div>
 
                 {(!readOnly || chosenLabels.length > 0) && (
-                  <section aria-label={t('card.new.labels')} className={'flex flex-col gap-1'}>
-                    <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-semibold text-muted-foreground">
-                      {t('card.new.labels')}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {chosenLabels.map((l) => (
-                        <button
-                          key={l.id}
-                          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium text-white disabled:cursor-default max-sm:h-6 max-sm:gap-1 max-sm:px-2 max-sm:text-[0.7rem]"
-                          disabled={readOnly}
-                          onClick={() => setLabels((all) => all.filter((x) => x !== l.id))}
-                          style={{ background: l.color }}
-                          title={l.name}
-                          type="button"
-                        >
-                          <LabelIcon aria-hidden className="size-3.5 shrink-0 max-sm:size-3" />
-                          {l.name}
-                          {!readOnly && <X aria-hidden className="size-2.5 opacity-80" />}
-                        </button>
-                      ))}
-                      {!readOnly && (
-                        <LabelPicker
-                          chipClassName={chip}
-                          disabled={loading}
-                          labels={allLabels}
-                          onCreate={isAdmin ? createLabel : undefined}
-                          onToggle={(id) => setLabels((all) => toggle(all, id))}
-                          selected={labels}
-                        />
-                      )}
-                    </div>
-                  </section>
-                )}
-                <div className={'flex flex-wrap items-end gap-x-5 gap-y-3'}>
-                  <Field label={t('card.new.assignees')}>
-                    <DropdownMenu dir={dir}>
-                      <DropdownMenuTrigger
-                        aria-label={t('card.new.assignees')}
-                        className={cn(
-                          chip,
-                          chosenMembers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
-                        )}
-                        disabled={readOnly || loading}
-                        title={chosenMembers.map((m) => m.display).join('، ') || t('card.assign')}
-                      >
-                        {chosenMembers.length ? (
-                          <span className="flex items-center -space-x-1.5">
-                            {chosenMembers.slice(0, 5).map((m) => (
-                              <Avatar
-                                key={m.id}
-                                className="size-8"
-                                id={m.id}
-                                name={m.name}
-                                src={m.avatarUrl}
-                              />
-                            ))}
-                            {chosenMembers.length > 5 && (
-                              <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-medium">
-                                +{formatNumber(chosenMembers.length - 5, locale)}
-                              </span>
-                            )}
-                            {!readOnly && (
-                              <span className="ms-1 grid size-8 place-items-center rounded-full bg-muted text-muted-foreground">
-                                <Plus aria-hidden className="size-3.5" />
-                              </span>
-                            )}
-                          </span>
-                        ) : (
-                          <>
-                            <UserRoundPlus aria-hidden className="size-4" />
-                            {t('card.assign')}
-                          </>
-                        )}
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-64">
-                        <DropdownMenuLabel>{t('card.new.assignees')}</DropdownMenuLabel>
-                        {members.map((m) => (
-                          <DropdownMenuCheckboxItem
-                            key={m.id}
-                            checked={assignees.includes(m.id)}
-                            onCheckedChange={() => setAssignees((all) => toggle(all, m.id))}
-                            onSelect={(e) => e.preventDefault()}
+                  <Fold folded={folded} gap="-mt-2.5" on={fold}>
+                    <section aria-label={t('card.new.labels')} className="flex flex-col gap-1">
+                      <span className="flex items-center gap-1.5 px-0.5 text-[0.7rem] font-semibold text-muted-foreground">
+                        {t('card.new.labels')}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {chosenLabels.map((l) => (
+                          <button
+                            key={l.id}
+                            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium text-white disabled:cursor-default max-sm:h-6 max-sm:gap-1 max-sm:px-2 max-sm:text-[0.7rem]"
+                            disabled={readOnly}
+                            onClick={() => setLabels((all) => all.filter((x) => x !== l.id))}
+                            style={{ background: l.color }}
+                            title={l.name}
+                            type="button"
                           >
-                            <Avatar className="size-6" id={m.id} name={m.name} src={m.avatarUrl} />
-                            <span className="truncate" dir="auto">
-                              {m.display}
-                            </span>
-                            {m.id === meId && (
-                              <span className="text-xs text-muted-foreground">
-                                {t('card.new.me')}
-                              </span>
-                            )}
-                          </DropdownMenuCheckboxItem>
+                            <LabelIcon aria-hidden className="size-3.5 shrink-0 max-sm:size-3" />
+                            {l.name}
+                            {!readOnly && <X aria-hidden className="size-2.5 opacity-80" />}
+                          </button>
                         ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </Field>
-
-                  <Field label={t('card.approvers')}>
-                    <DropdownMenu dir={dir}>
-                      <DropdownMenuTrigger
-                        aria-label={t('card.approvers')}
-                        className={cn(
-                          chip,
-                          chosenApprovers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
+                        {!readOnly && (
+                          <LabelPicker
+                            chipClassName={chip}
+                            disabled={loading}
+                            labels={allLabels}
+                            onCreate={isAdmin ? createLabel : undefined}
+                            onToggle={(id) => setLabels((all) => toggle(all, id))}
+                            selected={labels}
+                          />
                         )}
-                        disabled={!canManageApprovers || loading}
-                        title={
-                          canManageApprovers
-                            ? chosenApprovers.map((m) => m.display).join('، ') ||
-                              t('card.approvers.hint')
-                            : t('card.approvers.onlyAdmin')
-                        }
-                      >
-                        {chosenApprovers.length ? (
-                          <span className="flex items-center -space-x-1.5">
-                            {chosenApprovers.slice(0, 5).map((m) => (
-                              <span key={m.id} className="relative">
+                      </div>
+                    </section>
+                  </Fold>
+                )}
+                <Fold folded={folded} gap="-mt-2.5" on={fold}>
+                  <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+                    <Field label={t('card.new.assignees')}>
+                      <DropdownMenu dir={dir}>
+                        <DropdownMenuTrigger
+                          aria-label={t('card.new.assignees')}
+                          className={cn(
+                            chip,
+                            chosenMembers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
+                          )}
+                          disabled={readOnly || loading}
+                          title={chosenMembers.map((m) => m.display).join('، ') || t('card.assign')}
+                        >
+                          {chosenMembers.length ? (
+                            <span className="flex items-center -space-x-1.5">
+                              {chosenMembers.slice(0, 5).map((m) => (
                                 <Avatar
+                                  key={m.id}
                                   className="size-8"
                                   id={m.id}
                                   name={m.name}
                                   src={m.avatarUrl}
                                 />
-                                {approvals.includes(m.id) && (
-                                  <span className="absolute -end-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-emerald-500 text-white ring-2 ring-background">
-                                    <Check aria-hidden className="size-2.5" strokeWidth={3} />
-                                  </span>
-                                )}
-                              </span>
-                            ))}
-                          </span>
-                        ) : (
-                          <>
-                            <UserRoundCheck aria-hidden className="size-4" />
-                            {t('card.approvers.sameAsAssignees')}
-                          </>
-                        )}
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-64">
-                        <DropdownMenuLabel>{t('card.approvers')}</DropdownMenuLabel>
-                        {members.map((m) => (
-                          <DropdownMenuCheckboxItem
-                            key={m.id}
-                            checked={approvers.includes(m.id)}
-                            onCheckedChange={() => setApprovers((all) => toggle(all, m.id))}
-                            onSelect={(e) => e.preventDefault()}
-                          >
-                            <Avatar className="size-6" id={m.id} name={m.name} src={m.avatarUrl} />
-                            <span className="truncate" dir="auto">
-                              {m.display}
+                              ))}
+                              {chosenMembers.length > 5 && (
+                                <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-medium">
+                                  +{formatNumber(chosenMembers.length - 5, locale)}
+                                </span>
+                              )}
+                              {!readOnly && (
+                                <span className="ms-1 grid size-8 place-items-center rounded-full bg-muted text-muted-foreground">
+                                  <Plus aria-hidden className="size-3.5" />
+                                </span>
+                              )}
                             </span>
-                            {m.id === meId && (
-                              <span className="text-xs text-muted-foreground">
-                                {t('card.new.me')}
+                          ) : (
+                            <>
+                              <UserRoundPlus aria-hidden className="size-4" />
+                              {t('card.assign')}
+                            </>
+                          )}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-64">
+                          <DropdownMenuLabel>{t('card.new.assignees')}</DropdownMenuLabel>
+                          {members.map((m) => (
+                            <DropdownMenuCheckboxItem
+                              key={m.id}
+                              checked={assignees.includes(m.id)}
+                              onCheckedChange={() => setAssignees((all) => toggle(all, m.id))}
+                              onSelect={(e) => e.preventDefault()}
+                            >
+                              <Avatar
+                                className="size-6"
+                                id={m.id}
+                                name={m.name}
+                                src={m.avatarUrl}
+                              />
+                              <span className="truncate" dir="auto">
+                                {m.display}
                               </span>
-                            )}
-                          </DropdownMenuCheckboxItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </Field>
-                </div>
+                              {m.id === meId && (
+                                <span className="text-xs text-muted-foreground">
+                                  {t('card.new.me')}
+                                </span>
+                              )}
+                            </DropdownMenuCheckboxItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </Field>
+
+                    <Field label={t('card.approvers')}>
+                      <DropdownMenu dir={dir}>
+                        <DropdownMenuTrigger
+                          aria-label={t('card.approvers')}
+                          className={cn(
+                            chip,
+                            chosenApprovers.length > 0 && 'bg-transparent px-0.5 hover:bg-muted',
+                          )}
+                          disabled={!canManageApprovers || loading}
+                          title={
+                            canManageApprovers
+                              ? chosenApprovers.map((m) => m.display).join('، ') ||
+                                t('card.approvers.hint')
+                              : t('card.approvers.onlyAdmin')
+                          }
+                        >
+                          {chosenApprovers.length ? (
+                            <span className="flex items-center -space-x-1.5">
+                              {chosenApprovers.slice(0, 5).map((m) => (
+                                <span key={m.id} className="relative">
+                                  <Avatar
+                                    className="size-8"
+                                    id={m.id}
+                                    name={m.name}
+                                    src={m.avatarUrl}
+                                  />
+                                  {approvals.includes(m.id) && (
+                                    <span className="absolute -end-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-emerald-500 text-white ring-2 ring-background">
+                                      <Check aria-hidden className="size-2.5" strokeWidth={3} />
+                                    </span>
+                                  )}
+                                </span>
+                              ))}
+                            </span>
+                          ) : (
+                            <>
+                              <UserRoundCheck aria-hidden className="size-4" />
+                              {t('card.approvers.sameAsAssignees')}
+                            </>
+                          )}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-64">
+                          <DropdownMenuLabel>{t('card.approvers')}</DropdownMenuLabel>
+                          {members.map((m) => (
+                            <DropdownMenuCheckboxItem
+                              key={m.id}
+                              checked={approvers.includes(m.id)}
+                              onCheckedChange={() => setApprovers((all) => toggle(all, m.id))}
+                              onSelect={(e) => e.preventDefault()}
+                            >
+                              <Avatar
+                                className="size-6"
+                                id={m.id}
+                                name={m.name}
+                                src={m.avatarUrl}
+                              />
+                              <span className="truncate" dir="auto">
+                                {m.display}
+                              </span>
+                              {m.id === meId && (
+                                <span className="text-xs text-muted-foreground">
+                                  {t('card.new.me')}
+                                </span>
+                              )}
+                            </DropdownMenuCheckboxItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </Field>
+                  </div>
+                </Fold>
+                {/* Phone: the fold toggle sits on its own divider row under every folded part, styled
+                as a quiet link rather than a chip, so it never reads as one of the properties. */}
+                {fold && (
+                  <div className="flex items-center gap-3">
+                    <span aria-hidden className="h-px flex-1 bg-border" />
+                    <button
+                      aria-expanded={more}
+                      className="flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                      onClick={() => setMore((v) => !v)}
+                      type="button"
+                    >
+                      {more ? t('card.lessFields') : t('card.moreFields')}
+                      <ChevronDown
+                        aria-hidden
+                        className={cn(
+                          'size-3.5 transition-transform duration-300 motion-reduce:transition-none',
+                          more && 'rotate-180',
+                        )}
+                      />
+                    </button>
+                    <span aria-hidden className="h-px flex-1 bg-border" />
+                  </div>
+                )}
               </header>
 
               <div className="flex flex-none flex-col gap-6 px-6 py-5 max-sm:gap-5 max-sm:px-4 max-sm:py-4">
@@ -1846,37 +1971,6 @@ export const CardDialog: React.FC<{
                   </p>
                 ) : (
                   <>
-                    {readOnly && (
-                      <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
-                        {t('card.edit.readOnly')}
-                      </p>
-                    )}
-                    {amApprover && status === 'done' && (
-                      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-500/10 px-4 py-3">
-                        <BadgeCheck
-                          aria-hidden
-                          className="size-5 text-emerald-600 dark:text-emerald-400"
-                        />
-                        <span className="min-w-0 flex-1 text-sm leading-6">
-                          {t(
-                            approvals.includes(meId)
-                              ? 'card.approve.youApproved'
-                              : 'card.approve.ask',
-                          )}
-                        </span>
-                        <Button
-                          className="h-9 rounded-lg"
-                          disabled={approving || pending}
-                          onClick={() => void toggleApproval()}
-                          size="sm"
-                          type="button"
-                          variant={approvals.includes(meId) ? 'outline' : 'default'}
-                        >
-                          {approving && <Loader2 aria-hidden className="size-4 animate-spin" />}
-                          {t(approvals.includes(meId) ? 'card.approve.undo' : 'card.approve')}
-                        </Button>
-                      </div>
-                    )}
                     <Section icon={TextAlignStart} label={t('card.new.description')}>
                       <textarea
                         className="field-sizing-content min-h-24 w-full resize-none rounded-2xl bg-muted/50 px-4 py-3 text-sm leading-7 placeholder:text-muted-foreground/60"

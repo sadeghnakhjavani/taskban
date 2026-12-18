@@ -13,6 +13,7 @@ import {
   Loader2,
   Settings,
   SquareKanban,
+  Tag,
   Tags,
   Trash2,
   Users,
@@ -24,8 +25,9 @@ import React, { useEffect, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 import { copyProject, deleteProject } from '@/app/(app)/actions'
-import { useShowCovers, useShowProgress } from '@/components/board/boardPrefs'
+import { useShowCovers, useShowProgress, useShowTagNames } from '@/components/board/boardPrefs'
 import { COLORS, ColorPicker } from '@/components/shell/CreateDialogs'
+import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { type AvatarValue, ProjectAvatarField } from '@/components/shell/ProjectAvatarField'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -41,12 +43,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollTabs } from '@/components/ui/scroll-tabs'
 import { Textarea } from '@/components/ui/textarea'
-import type { WorkspaceProject } from '@/lib/workspace'
 import type { MessageKey } from '@/lib/i18n/messages'
+import { isFolded, resetFolded, setFolded } from '@/lib/projectFold'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { ProjectSwitcher } from './ProjectSwitcher'
 
 export type NavProject = {
   avatarUrl: null | string
@@ -269,19 +270,20 @@ export const ProjectNav: React.FC<{
   canDelete: boolean
   canEdit: boolean
   project: NavProject
-  projects: WorkspaceProject[]
-}> = ({ canCopy, canDelete, canEdit, project, projects }) => {
+}> = ({ canCopy, canDelete, canEdit, project }) => {
   const { dir, t } = useI18n()
   const pathname = usePathname()
   const router = useRouter()
   const base = `/projects/${project.id}`
   const [showProgress, setShowProgress] = useShowProgress(project.id)
   const [showCovers, setShowCovers] = useShowCovers()
+  const [showTagNames, setShowTagNames] = useShowTagNames(project.id)
   const [settings, setSettings] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [copying, startCopy] = useTransition()
   // Phones: the project's mark takes the first place in the tab row once the title row is out
-  // of the way: scrolled off with the page, or folded (`tb-compact`) by a box that scrolls
+  // (a tap on it brings the row back; switching projects stays in the row itself)
+  // of the way: scrolled off with the page, or folded (`data-tb-compact`) by a box that scrolls
   // inside the page, such as a board list or the Gantt chart.
   const [titleGone, setTitleGone] = useState(false)
 
@@ -296,22 +298,67 @@ export const ProjectNav: React.FC<{
   }, [])
 
   useEffect(() => {
-    const root = document.documentElement
     const onScroll = ({ target }: Event) => {
-      if (!(target instanceof Element) || !target.closest('main')) return
+      // Sideways scrollers (tabs, board columns) have nothing to say. Those marked
+      // `data-sideways` are skipped before any measuring: reading sizes here forces a layout,
+      // on every frame of the tab row's own scrolling while the mark slides in.
+      if (!(target instanceof Element) || target.hasAttribute('data-sideways')) return
+      if (!target.closest('main')) return
       const range = target.scrollHeight - target.clientHeight
-      // Sideways scrollers (tabs, board columns) have nothing to say.
       if (range <= 8) return
       // A box that only just overflows would fit once the row is gone, and bounce it back.
-      if (target.scrollTop > 8 && range > 64) root.classList.add('tb-compact')
-      else if (target.scrollTop <= 0) root.classList.remove('tb-compact')
+      if (target.scrollTop > 8 && range > 64) setFolded(true)
+      else if (target.scrollTop <= 0) setFolded(false)
     }
+    // A list that cannot scroll up any further (or at all, like a short board column) opens the
+    // folded row when pulled down, as a page brings back a browser's address bar.
+    let start: null | { box: Element | null; x: number; y: number } = null
+    const onTouchStart = (e: TouchEvent) => {
+      const touch = e.touches[0]
+      const target = e.target
+      start = null
+      if (e.touches.length !== 1 || !touch || !(target instanceof Element)) return
+      if (!isFolded() || !target.closest('main')) return
+      // The nearest box that scrolls up and down, if any.
+      let box: Element | null = target
+      while (box && !(box.scrollHeight - box.clientHeight > 8 && /auto|scroll/.test(getComputedStyle(box).overflowY)))
+        box = box.parentElement
+      start = { box, x: touch.clientX, y: touch.clientY }
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      const touch = e.touches[0]
+      if (!start || !touch) return
+      const dx = touch.clientX - start.x
+      const dy = touch.clientY - start.y
+      // A card being dragged keeps the layout still.
+      if (document.querySelector('[aria-roledescription="sortable"][aria-pressed="true"]')) return
+      if (dy > 24 && dy > Math.abs(dx) * 1.5 && (start.box?.scrollTop ?? 0) <= 0) {
+        setFolded(false)
+        start = null
+      }
+    }
+    const onTouchEnd = () => (start = null)
     document.addEventListener('scroll', onScroll, true)
+    document.addEventListener('touchstart', onTouchStart, { passive: true })
+    document.addEventListener('touchmove', onTouchMove, { passive: true })
+    document.addEventListener('touchend', onTouchEnd)
+    document.addEventListener('touchcancel', onTouchEnd)
     return () => {
       document.removeEventListener('scroll', onScroll, true)
-      root.classList.remove('tb-compact')
+      document.removeEventListener('touchstart', onTouchStart)
+      document.removeEventListener('touchmove', onTouchMove)
+      document.removeEventListener('touchend', onTouchEnd)
+      document.removeEventListener('touchcancel', onTouchEnd)
+      resetFolded()
     }
   }, [pathname])
+
+  // The mark in the tab row: a folded row opens in place; one scrolled off comes back into view.
+  const showHead = () => {
+    setFolded(false)
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ behavior: reduce ? 'auto' : 'smooth', top: 0 })
+  }
 
   const tabs: { href: string; icon: LucideIcon; label: MessageKey }[] = [
     { href: base, icon: SquareKanban, label: 'project.tab.board' },
@@ -353,9 +400,24 @@ export const ProjectNav: React.FC<{
     >
       <div className="flex max-w-full min-w-0 items-end">
         <div className="tb-nav-project self-center sm:hidden" data-shown={titleGone || undefined}>
-          <ProjectSwitcher compact current={project} projects={projects} />
+          {/* Brings the title row back: unfolds it, and scrolls the page up to it. */}
+          <button
+            aria-label={t('project.showHead')}
+            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl focus-visible:bg-muted focus-visible:outline-none"
+            onClick={showHead}
+            tabIndex={titleGone ? undefined : -1}
+            title={t('project.showHead')}
+            type="button"
+          >
+            <ProjectAvatar
+              className="size-7 rounded-lg text-xs"
+              color={project.color}
+              name={project.name}
+              src={project.avatarUrl}
+            />
+          </button>
         </div>
-        <ScrollTabs className="-mb-px flex max-w-full min-w-0 items-end gap-1 max-sm:snap-x max-sm:snap-mandatory">
+        <ScrollTabs className="tb-nav-tabs -mb-px flex max-w-full min-w-0 items-end gap-1 max-sm:snap-x max-sm:snap-mandatory">
           {tabs.map(({ href, icon: Icon, label }) => {
             const active = pathname === href
             return (
@@ -414,6 +476,22 @@ export const ProjectNav: React.FC<{
             ) : (
               <ImageOff aria-hidden className="size-4" />
             )}
+          </button>
+        )}
+        {onBoard && (
+          <button
+            aria-label={t(showTagNames ? 'board.tagNames.hide' : 'board.tagNames.show')}
+            aria-pressed={showTagNames}
+            className={cn(
+              toolButton,
+              'size-9 justify-center px-0 max-sm:hidden',
+              showTagNames && 'bg-muted text-foreground',
+            )}
+            onClick={() => setShowTagNames(!showTagNames)}
+            title={t(showTagNames ? 'board.tagNames.hide' : 'board.tagNames.show')}
+            type="button"
+          >
+            <Tag aria-hidden className="size-4" />
           </button>
         )}
         {/* Wide screens: the actions sit in the toolbar; phones keep them in the menu below. */}
@@ -487,6 +565,14 @@ export const ProjectNav: React.FC<{
                 >
                   <ImageIcon aria-hidden />
                   {t(showCovers ? 'board.covers.hide' : 'board.covers.show')}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={showTagNames}
+                  className="sm:hidden"
+                  onCheckedChange={setShowTagNames}
+                >
+                  <Tag aria-hidden />
+                  {t(showTagNames ? 'board.tagNames.hide' : 'board.tagNames.show')}
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator className="sm:hidden" />
               </>

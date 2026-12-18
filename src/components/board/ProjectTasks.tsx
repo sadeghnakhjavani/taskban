@@ -213,7 +213,7 @@ const ListCard: React.FC<{
             </span>
           ) : undefined
         }
-        lookup={{ drafts: NO_DRAFTS, labels, members }}
+        lookup={{ drafts: NO_DRAFTS, labels, members, projectId: project?.id }}
         onToggle={() => void toggle()}
         task={face}
       />

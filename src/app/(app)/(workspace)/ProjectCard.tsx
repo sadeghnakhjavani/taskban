@@ -6,7 +6,7 @@ import React from 'react'
 
 import { Avatar } from '@/components/shell/Avatar'
 import { percentOf as pct } from '@/components/shell/ProgressBar'
-import { ProjectAvatar, projectColor } from '@/components/shell/ProjectAvatar'
+import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { useDragHandle } from '@/components/shell/SortablePins'
 import { formatNumber } from '@/lib/i18n/messages'
 import { timeAgo } from '@/lib/i18n/relative'
@@ -19,8 +19,8 @@ import { PinButton } from './PinButton'
 const EMPTY: ProjectStats = { done: 0, lastDoneAt: null, mine: { done: 0, total: 0 }, total: 0 }
 const MAX_FACES = 4
 
-/** Ring chart for the project's progress, with the percentage in the middle. */
-const Ring: React.FC<{ color: string; label: string; text: string; value: number }> = ({ color, label, text, value }) => (
+/** Ring chart for the project's progress, with the percentage in the middle. Monochrome: the foreground colour. */
+const Ring: React.FC<{ label: string; text: string; value: number }> = ({ label, text, value }) => (
   <div
     aria-label={label}
     aria-valuemax={100}
@@ -30,7 +30,7 @@ const Ring: React.FC<{ color: string; label: string; text: string; value: number
     role="progressbar"
   >
     <svg aria-hidden className="size-full -rotate-90" viewBox="0 0 64 64">
-      <circle cx="32" cy="32" fill="none" r="28" strokeWidth="6" style={{ stroke: `color-mix(in oklch, ${color} 18%, transparent)` }} />
+      <circle cx="32" cy="32" fill="none" r="28" strokeWidth="6" style={{ stroke: 'color-mix(in oklch, var(--foreground) 15%, transparent)' }} />
       {value > 0 && (
         <circle
           cx="32"
@@ -41,7 +41,7 @@ const Ring: React.FC<{ color: string; label: string; text: string; value: number
           strokeDasharray={`${value} 100`}
           strokeLinecap="round"
           strokeWidth="6"
-          style={{ stroke: color }}
+          style={{ stroke: 'var(--foreground)' }}
         />
       )}
     </svg>
@@ -66,7 +66,6 @@ export const ProjectCard: React.FC<{
   // Set when the card sits in a sortable list (pinned projects).
   const dragHandle = useDragHandle()
   const { locale, t } = useI18n()
-  const color = projectColor(project.color)
   const progress = pct(project.progressDone, project.progressTotal)
   const complete = stats.total > 0 && stats.done === stats.total
   const myOpen = stats.mine.total - stats.mine.done
@@ -119,7 +118,6 @@ export const ProjectCard: React.FC<{
       {stats.total ? (
         <div className="flex items-center gap-4">
           <Ring
-            color={complete ? 'var(--primary)' : color}
             label={t('card.progress')}
             text={`${formatNumber(progress, locale)}${locale === 'fa' ? '٪' : '%'}`}
             value={progress}

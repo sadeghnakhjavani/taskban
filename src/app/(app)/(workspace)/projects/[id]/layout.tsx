@@ -23,7 +23,8 @@ export default async function ProjectLayout({
 
   return (
     <div className="relative flex flex-col gap-4 max-sm:-mt-4 max-sm:gap-1 max-sm:[--tabs-h:2.5rem]">
-      {/* Phones: this row folds away while a board list is scrolled (`tb-compact`). */}
+      {/* Phones: this row folds away while a board list is scrolled (`data-tb-compact`); the mark in the
+          tab row, or pulling a list down at its top, brings it back. */}
       <header className="tb-project-head tb-rise flex flex-col gap-2">
         <Link
           className="flex min-h-8 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-primary max-sm:hidden"
@@ -48,7 +49,6 @@ export default async function ProjectLayout({
         canCopy={workspace.canCreateProject}
         canDelete={canDelete}
         canEdit={role === 'admin'}
-        projects={workspace.projects}
         project={{
           avatarUrl: workspace.projects.find((p) => p.id === project.id)?.avatarUrl ?? null,
             color: project.color ?? null,

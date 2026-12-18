@@ -26,19 +26,30 @@ export const ScrollTabs: React.FC<React.ComponentProps<'div'>> = ({ children, cl
     reveal(ref.current?.querySelector('[aria-current],[aria-selected="true"]'), true)
   })
 
-  // The box itself may change width (the project's mark joining the row on a phone).
+  // The box itself may change width (the project's mark joining the row on a phone). That width
+  // is animated, so the tab is brought back once it has settled: scrolling on every frame of it
+  // fought the tabs' snapping and made the mark's arrival stutter.
   useEffect(() => {
     const box = ref.current
     if (!box) return
-    const ro = new ResizeObserver(() =>
-      reveal(box.querySelector('[aria-current],[aria-selected="true"]'), false),
-    )
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const ro = new ResizeObserver(() => {
+      clearTimeout(timer)
+      timer = setTimeout(
+        () => reveal(box.querySelector('[aria-current],[aria-selected="true"]'), true),
+        120,
+      )
+    })
     ro.observe(box)
-    return () => ro.disconnect()
+    return () => {
+      clearTimeout(timer)
+      ro.disconnect()
+    }
   }, [])
 
   return (
     <div
+      data-sideways
       {...props}
       className={cn('overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)}
       onClick={(e) => {

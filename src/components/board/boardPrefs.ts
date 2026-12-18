@@ -55,6 +55,10 @@ export const useBoolPref = (key: string, fallback: boolean) => {
 /** Completion percentage in each column header, per project. Shown by default. */
 export const useShowProgress = (projectId: number) => useBoolPref(`taskban:board-progress:${projectId}`, true)
 
+/** Label names written inside the colour tags on the cards, per project. Hidden by default. */
+export const useShowTagNames = (projectId: number) =>
+  useBoolPref(`taskban:board-tag-names:${projectId}`, false)
+
 /** Archived cards in one status column of one project. Hidden by default. */
 export const useShowArchived = (projectId: number, status: string) =>
   useBoolPref(`taskban:column-show-archived:${projectId}:${status}`, false)

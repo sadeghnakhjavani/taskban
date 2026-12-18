@@ -22,8 +22,8 @@ import { getPayload, type Where } from 'payload'
 import React from 'react'
 
 import { relId } from '@/access/taskban/roles'
-import { PRIORITIES, PRIORITY_DOT, PRIORITY_LABEL } from '@/components/board/priority'
-import { STATUS_COLOR, STATUS_LABEL, STATUSES } from '@/components/board/status'
+import { type Priority, PRIORITIES, PRIORITY_LABEL } from '@/components/board/priority'
+import { STATUS_LABEL, STATUSES, type TaskStatus } from '@/components/board/status'
 import { Avatar } from '@/components/shell/Avatar'
 import { Card, EmptyState, PageHeader } from '@/components/shell/Page'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
@@ -47,8 +47,23 @@ const ENTITY_ICON: Record<string, LucideIcon> = {
 
 const ACTION_ICON: Record<string, { icon: LucideIcon; tone: string }> = {
   create: { icon: Plus, tone: 'bg-muted text-muted-foreground' },
-  delete: { icon: Trash2, tone: 'bg-rose-500/15 text-rose-600 dark:text-rose-400' },
+  delete: { icon: Trash2, tone: 'bg-muted text-destructive-foreground' },
   update: { icon: Pencil, tone: 'bg-muted text-muted-foreground' },
+}
+
+/** Status shares in the dashboard's monochrome scale; done is the strongest. */
+const STATUS_TONE: Record<TaskStatus, string> = {
+  doing: 'color-mix(in oklab, var(--foreground) 55%, transparent)',
+  done: 'var(--primary)',
+  todo: 'color-mix(in oklab, var(--foreground) 25%, transparent)',
+}
+
+/** Priority bars in the dashboard's monochrome scale: the more pressing, the stronger. */
+const PRIORITY_BAR: Record<Priority, string> = {
+  high: 'bg-foreground/60',
+  low: 'bg-foreground/20',
+  medium: 'bg-foreground/40',
+  urgent: 'bg-primary',
 }
 
 const Widget: React.FC<{ children: React.ReactNode; className?: string; hint?: string; title: string }> = ({
@@ -180,15 +195,16 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
     tasksHref({ ...(mine ? { assignee: ['mine'] } : {}), done: days, status: ['done'], ...filters })
 
   const stats = [
-    { hint: t('radar.kpi.openHint', { n: num(report.created) }), href: open(), label: own('kpi.open'), value: num(report.open) },
-    { hint: t('radar.kpi.overdueHint', { n: num(percent(report.overdue, report.open)) }), href: open({ due: 'overdue' }), label: own('kpi.overdue'), value: num(report.overdue) },
+    { hint: t('radar.kpi.openHint', { n: num(report.created) }), empty: !report.open, href: open(), label: own('kpi.open'), value: num(report.open) },
+    { hint: t('radar.kpi.overdueHint', { n: num(percent(report.overdue, report.open)) }), empty: !report.overdue, href: open({ due: 'overdue' }), label: own('kpi.overdue'), late: true, value: num(report.overdue) },
     {
       hint: change === 0 ? t('radar.kpi.same') : t(change > 0 ? 'radar.kpi.more' : 'radar.kpi.less', { n: num(Math.abs(change)) }),
+      empty: !report.done,
       href: finished(),
       label: own('kpi.done'),
       value: num(report.done),
     },
-    { hint: t(mine ? 'radar.kpi.approvalHint' : 'radar.kpi.pendingHint'), href: tasksHref({ approval: mine ? 'mine' : 'pending', status: ['done'] }), label: own('kpi.approval'), value: num(report.awaiting) },
+    { hint: t(mine ? 'radar.kpi.approvalHint' : 'radar.kpi.pendingHint'), href: tasksHref({ approval: mine ? 'mine' : 'pending', status: ['done'] }), empty: !report.awaiting, label: own('kpi.approval'), value: num(report.awaiting) },
     { hint: t('radar.kpi.cycleHint'), href: undefined, label: own('kpi.cycle'), value: cycle(report.cycle) },
   ]
 
@@ -275,21 +291,21 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-6">
           <ul className="col-span-full grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            {stats.map(({ hint, href, label, value }, i) => {
+            {stats.map(({ empty, hint, href, label, late, value }: { empty?: boolean; hint: string; href?: string; label: string; late?: boolean; value: string }, i) => {
               const card = (
                 <>
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-sm text-muted-foreground">{label}</span>
                   </span>
-                  <span className="text-3xl font-semibold">{value}</span>
+                  <span className={cn('text-[1.75rem] leading-9 font-medium tabular-nums', empty ? 'text-muted-foreground' : late && 'text-destructive-foreground')}>{value}</span>
                   <span className="text-xs text-muted-foreground">{hint}</span>
                 </>
               )
-              const box = 'flex h-full flex-col gap-2 rounded-3xl border bg-card p-4'
+              const box = 'flex h-full flex-col gap-2 rounded-2xl border bg-card p-4'
               return (
                 <li className="tb-rise max-md:last:col-span-2" key={label} style={{ animationDelay: `${i * 40}ms` }}>
                   {href ? (
-                    <Link className={cn(box, 'transition-colors hover:border-primary/40')} href={href}>
+                    <Link className={cn(box, 'transition-colors hover:border-foreground/20')} href={href}>
                       {card}
                     </Link>
                   ) : (
@@ -319,7 +335,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
               <>
                 <div aria-hidden className="tb-grow-x flex h-3 gap-[2px] overflow-hidden rounded-full">
                   {STATUSES.filter((s) => report.status[s]).map((s) => (
-                    <span key={s} style={{ background: STATUS_COLOR[s], flexGrow: report.status[s] }} title={`${t(STATUS_LABEL[s])}: ${num(report.status[s])}`} />
+                    <span key={s} style={{ background: STATUS_TONE[s], flexGrow: report.status[s] }} title={`${t(STATUS_LABEL[s])}: ${num(report.status[s])}`} />
                   ))}
                 </div>
                 <ul className="mt-3 flex flex-col gap-1.5 text-sm">
@@ -329,7 +345,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                         className="-mx-1.5 flex items-center gap-2 rounded-lg px-1.5 hover:bg-accent"
                         href={open({ stage: [s], status: s === 'done' ? [] : ['open'] })}
                       >
-                      <span aria-hidden className="size-2.5 rounded-full" style={{ background: STATUS_COLOR[s] }} />
+                      <span aria-hidden className="size-2.5 rounded-full" style={{ background: STATUS_TONE[s] }} />
                       <span className="flex-1">{t(STATUS_LABEL[s])}</span>
                       <span className="font-semibold tabular-nums">{num(report.status[s])}</span>
                       <span className="w-10 text-end text-xs text-muted-foreground tabular-nums">{asPercent.format(percent(report.status[s], statusTotal) / 100)}</span>
@@ -347,7 +363,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                       >
                       <span className="w-14 shrink-0">{t(PRIORITY_LABEL[p])}</span>
                       <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                        <span className={cn('tb-grow-x block h-full rounded-full', PRIORITY_DOT[p])} style={{ width: `${(report.priority[p] / priorityPeak) * 100}%` }} />
+                        <span className={cn('tb-grow-x block h-full rounded-full', PRIORITY_BAR[p])} style={{ width: `${(report.priority[p] / priorityPeak) * 100}%` }} />
                       </span>
                       <span className="w-7 text-end font-semibold tabular-nums">{num(report.priority[p])}</span>
                       </Link>
@@ -376,8 +392,8 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                   const late = task.due < now
                   return (
                     <li key={task.id}>
-                      <Link className="flex items-center gap-3 rounded-xl p-2 hover:bg-accent" href={`/projects/${project?.id}?card=${task.id}`}>
-                        <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', PRIORITY_DOT[(task.priority as keyof typeof PRIORITY_DOT) ?? 'medium'])} />
+                      <Link className="flex items-center gap-3 rounded-[10px] px-2 py-2 transition-colors hover:bg-muted" href={`/projects/${project?.id}?card=${task.id}`}>
+                        <span aria-hidden className="size-2 shrink-0 rounded-full bg-muted-foreground" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{task.title}</span>
                           <span className="block truncate text-xs text-muted-foreground">{project?.name}</span>
@@ -388,7 +404,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                             return <Avatar className="size-6 ring-2 ring-card" id={id} key={id} name={personName(id)} src={people.get(id)?.avatarUrl} />
                           })}
                         </span>
-                        <span className={cn('shrink-0 rounded-md px-2 py-0.5 text-xs', late ? 'bg-destructive/10 text-destructive-foreground' : 'bg-muted')}>
+                        <span className={cn('shrink-0 text-sm tabular-nums', late && 'text-destructive-foreground')}>
                           {short.format(task.due)}
                         </span>
                       </Link>

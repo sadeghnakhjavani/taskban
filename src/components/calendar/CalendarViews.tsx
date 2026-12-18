@@ -31,7 +31,7 @@ import { localizeDigits } from '@/lib/i18n/digits'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { DateJump, dateOf, titleOf } from './DateJump'
+import { DateJump, dateOf } from './DateJump'
 
 export type CalKind = 'google' | 'meeting' | 'reminder' | 'task'
 
@@ -396,7 +396,7 @@ export const MonthView: React.FC<{
     const from = touch.current
     const p = e.changedTouches[0]
     touch.current = null
-    if (!from || !p || week) return
+    if (!from || !p) return
     const dx = p.clientX - from.x
     const dy = p.clientY - from.y
     if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return
@@ -426,7 +426,7 @@ export const MonthView: React.FC<{
             !compact && 'max-sm:w-full',
           )}
         >
-          {!week && !compact && (
+          {!compact && (
             <button
               aria-label={t('calendar.prev')}
               className={iconButton}
@@ -444,21 +444,15 @@ export const MonthView: React.FC<{
             )}
             ref={title}
           >
-            {week ? (
-              <span className="flex h-9 items-center justify-center px-2 font-medium whitespace-nowrap">
-                {titleOf(today, locale, 'week')}
-              </span>
-            ) : (
-              <DateJump
-                className="w-full"
-                day={selected}
-                format={week ? 'week' : 'month'}
-                now={now}
-                onPick={setSelected}
-              />
-            )}
+            <DateJump
+              className="w-full"
+              day={selected}
+              format={week ? 'week' : 'month'}
+              now={now}
+              onPick={setSelected}
+            />
           </h2>
-          {!week && !compact && (
+          {!compact && (
             <button
               aria-label={t('calendar.next')}
               className={iconButton}
@@ -521,8 +515,12 @@ export const MonthView: React.FC<{
             )}
             {/* Phones, week: seven larger cards (three, three, then one across), each with its items. */}
             {flat && week && (
-              <div className="grid grid-cols-3 gap-2.5 md:hidden">
-                {Array.from({ length: 7 }, (_, i) => shiftDays(weekStart(today, locale), i)).map(
+              <div
+                className="grid touch-pan-y grid-cols-3 gap-2.5 md:hidden"
+                onTouchEnd={onTouchEnd}
+                onTouchStart={onTouchStart}
+              >
+                {Array.from({ length: 7 }, (_, i) => shiftDays(weekStart(selected, locale), i)).map(
                   (day, i) => {
                     const key = dayKey(day)
                     const entries = days.get(key) ?? []
@@ -604,12 +602,12 @@ export const MonthView: React.FC<{
                 week && 'max-md:hidden',
                 flat && 'md:flex-1 md:auto-rows-fr',
               )}
-              key={week ? dayKey(weekStart(today, locale)) : `${month.y}-${month.m}`}
+              key={week ? dayKey(weekStart(selected, locale)) : `${month.y}-${month.m}`}
               onTouchEnd={onTouchEnd}
               onTouchStart={onTouchStart}
             >
               {(week
-                ? Array.from({ length: 7 }, (_, i) => shiftDays(weekStart(today, locale), i))
+                ? Array.from({ length: 7 }, (_, i) => shiftDays(weekStart(selected, locale), i))
                 : monthGrid(month.y, month.m, locale)
               ).map((day) => {
                 const key = dayKey(day)

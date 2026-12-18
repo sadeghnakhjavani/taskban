@@ -65,7 +65,7 @@ const TRASH_DAYS = 7
 const NOTE_BACKDROP =
   'fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-[8vh] pb-8 max-sm:items-end max-sm:overflow-hidden max-sm:p-0 max-sm:pb-[var(--kb,0px)] dark:bg-black/60'
 const NOTE_WINDOW =
-  'relative animate-in fade-in-0 sm:zoom-in-95 flex max-h-[84vh] w-full max-w-[600px] flex-col rounded-lg border shadow-[0_4px_16px_rgba(0,0,0,.4)] duration-150 max-sm:max-h-[calc(92dvh-var(--kb,0px))] max-sm:max-w-none max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:pt-5 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:duration-300 max-sm:slide-in-from-bottom'
+  'relative animate-in fade-in-0 sm:zoom-in-95 flex max-h-[84vh] w-full max-w-[600px] flex-col rounded-lg border shadow-[0_4px_16px_rgba(0,0,0,.4)] duration-150 max-sm:max-h-[var(--sheet-h,92dvh)] max-sm:max-w-none max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:pt-5 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:duration-300 max-sm:slide-in-from-bottom'
 /** A note made by the "+" menu while the notes page is open: the page adds it to its list. */
 const NOTE_CREATED_EVENT = 'taskban:note-created'
 const COL = 240

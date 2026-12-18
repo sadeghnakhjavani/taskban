@@ -267,7 +267,7 @@ export const MeetingDialog: React.FC<{
   return (
     <Dialog onOpenChange={(open) => !open && !pending && onClose()} open>
       <DialogContent aria-describedby={undefined} className={CREATE_DIALOG} dir={dir}>
-        <form className="flex max-h-[92dvh] flex-col max-sm:max-h-[calc(92dvh-1.25rem-var(--kb,0px))]" noValidate onSubmit={submit}>
+        <form className="flex max-h-[92dvh] flex-col max-sm:max-h-[calc(var(--sheet-h,92dvh)-1.25rem)]" noValidate onSubmit={submit}>
           <DialogTitle className="sr-only">
             {t(meeting ? 'meetings.edit' : 'meetings.new')}
           </DialogTitle>

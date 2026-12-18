@@ -1164,33 +1164,39 @@ export const CardDialog: React.FC<{
       )}
     </span>
   )
-  const tools = editing && (
-    <span className="flex shrink-0 items-center gap-0.5">
-      <button
-        aria-label={t('card.copyLink')}
-        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-primary"
-        onClick={() =>
+
+  /** Copy link and history: the first entries of the card's ⋯ menu. */
+  const linkItems = (
+    <>
+      <DropdownMenuItem
+        onSelect={() =>
           navigator.clipboard
             .writeText(`${window.location.origin}/task/${taskId}`)
             .then(() => toast.success(t('card.linkCopied')))
             .catch(() => toast.error(t('common.error')))
         }
-        title={t('card.copyLink')}
-        type="button"
       >
-        <Link2 aria-hidden className="size-4" />
-      </button>
-      <button
-        aria-label={t('history.open')}
-        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-primary disabled:opacity-40"
-        disabled={loading}
-        onClick={() => setHistory(true)}
-        title={t('history.open')}
-        type="button"
+        <Link2 aria-hidden />
+        {t('card.copyLink')}
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => setHistory(true)}>
+        <History aria-hidden />
+        {t('history.open')}
+      </DropdownMenuItem>
+    </>
+  )
+  const tools = editing && (
+    <DropdownMenu dir={dir}>
+      <DropdownMenuTrigger
+        aria-label={t('card.moreActions')}
+        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-primary"
       >
-        <History aria-hidden className="size-4" />
-      </button>
-    </span>
+        <Ellipsis aria-hidden className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {linkItems}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 
   return (
@@ -1318,7 +1324,7 @@ export const CardDialog: React.FC<{
         )}
 
         <form
-          className="flex max-h-[92dvh] flex-col max-sm:max-h-[calc(92dvh-1.25rem-var(--kb,0px))] max-sm:overflow-y-auto max-sm:overscroll-contain"
+          className="flex max-h-[92dvh] flex-col max-sm:max-h-[calc(var(--sheet-h,92dvh)-1.25rem)] max-sm:overflow-y-auto max-sm:overscroll-contain"
           noValidate
           onSubmit={submit}
         >
@@ -1347,6 +1353,7 @@ export const CardDialog: React.FC<{
                     <Ellipsis aria-hidden className="size-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
+                    {linkItems}
                     {!archived && (
                       <DropdownMenuItem
                         disabled={pending || pinning}
@@ -1380,7 +1387,6 @@ export const CardDialog: React.FC<{
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              {tools}
               <button
                 aria-label={t('common.cancel')}
                 className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground opacity-70 active:bg-muted"
@@ -1423,10 +1429,7 @@ export const CardDialog: React.FC<{
                     className="flex flex-wrap items-center gap-2 rounded-2xl border border-warning/30 bg-warning/10 px-3 py-2"
                     role="status"
                   >
-                    <PencilLine
-                      aria-hidden
-                      className="size-4 shrink-0 text-warning-foreground"
-                    />
+                    <PencilLine aria-hidden className="size-4 shrink-0 text-warning-foreground" />
                     <span className="min-w-0 flex-1 text-xs font-medium max-sm:basis-[calc(100%-1.75rem)]">
                       {t(editing ? 'draft.found' : 'draft.foundNew', {
                         time: timeAgo(offer.savedAt, locale),
@@ -1466,15 +1469,10 @@ export const CardDialog: React.FC<{
                 )}
                 {amApprover && status === 'done' && !loading && (
                   <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-success/10 px-4 py-3">
-                    <BadgeCheck
-                      aria-hidden
-                      className="size-5 text-success-foreground"
-                    />
+                    <BadgeCheck aria-hidden className="size-5 text-success-foreground" />
                     <span className="min-w-0 flex-1 text-sm leading-6">
                       {t(
-                        approvals.includes(meId)
-                          ? 'card.approve.youApproved'
-                          : 'card.approve.ask',
+                        approvals.includes(meId) ? 'card.approve.youApproved' : 'card.approve.ask',
                       )}
                     </span>
                     <Button
@@ -1715,7 +1713,10 @@ export const CardDialog: React.FC<{
                                 ))
                               )}
                               {deps.length > 0 && (
-                                <DropdownMenuItem className="mt-1 border-t rounded-t-none text-muted-foreground" onSelect={() => setDeps([])}>
+                                <DropdownMenuItem
+                                  className="mt-1 border-t rounded-t-none text-muted-foreground"
+                                  onSelect={() => setDeps([])}
+                                >
                                   <X aria-hidden className="size-4" />
                                   {t('card.clearAll')}
                                 </DropdownMenuItem>
@@ -1906,7 +1907,10 @@ export const CardDialog: React.FC<{
                             </DropdownMenuCheckboxItem>
                           ))}
                           {assignees.length > 0 && (
-                            <DropdownMenuItem className="mt-1 border-t rounded-t-none text-muted-foreground" onSelect={() => setAssignees([])}>
+                            <DropdownMenuItem
+                              className="mt-1 border-t rounded-t-none text-muted-foreground"
+                              onSelect={() => setAssignees([])}
+                            >
                               <X aria-hidden className="size-4" />
                               {t('card.clearAll')}
                             </DropdownMenuItem>
@@ -1983,7 +1987,10 @@ export const CardDialog: React.FC<{
                             </DropdownMenuCheckboxItem>
                           ))}
                           {approvers.length > 0 && (
-                            <DropdownMenuItem className="mt-1 border-t rounded-t-none text-muted-foreground" onSelect={() => setApprovers([])}>
+                            <DropdownMenuItem
+                              className="mt-1 border-t rounded-t-none text-muted-foreground"
+                              onSelect={() => setApprovers([])}
+                            >
                               <X aria-hidden className="size-4" />
                               {t('card.clearAll')}
                             </DropdownMenuItem>
@@ -2094,7 +2101,9 @@ export const CardDialog: React.FC<{
                                   dir="auto"
                                   maxLength={300}
                                   onBlur={commitEdit}
-                                  onChange={(e) => setEditItem({ key: item.key, text: e.target.value })}
+                                  onChange={(e) =>
+                                    setEditItem({ key: item.key, text: e.target.value })
+                                  }
                                   onKeyDown={(e) => {
                                     if (e.key === 'Enter') {
                                       e.preventDefault()
@@ -2115,7 +2124,9 @@ export const CardDialog: React.FC<{
                                     item.done &&
                                       'text-muted-foreground line-through decoration-foreground/30',
                                   )}
-                                  onClick={() => !readOnly && setEditItem({ key: item.key, text: item.text })}
+                                  onClick={() =>
+                                    !readOnly && setEditItem({ key: item.key, text: item.text })
+                                  }
                                 >
                                   {item.text}
                                 </span>

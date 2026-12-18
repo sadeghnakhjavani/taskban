@@ -30,6 +30,7 @@ import type { MeetingRow } from '@/lib/meetingTypes'
 import type { CalendarPrefs } from '@/lib/personalTrash'
 import { openMeeting as showMeeting } from '@/components/shell/openMeeting'
 import { useI18n } from '@/providers/I18n'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/utilities/cn'
 
 import { type CalMode, type CalRange, RangeSwitch, RangeView } from './CalendarRange'
@@ -397,15 +398,15 @@ export const MyCalendar: React.FC<{
           !mobilePanel && 'max-lg:hidden',
         )}
       >
-        <button
-          className="flex h-14 w-fit cursor-pointer items-center gap-3 rounded-2xl bg-primary/10 max-lg:hidden ps-4 pe-6 text-sm font-semibold text-primary shadow-sm transition-shadow hover:shadow-md"
+        <Button
+          className="h-11 w-fit rounded-xl px-4 shadow-sm max-lg:hidden"
           data-shortcut="new"
           onClick={() => setCreating(today)}
           type="button"
         >
-          <Plus aria-hidden className="size-6" />
+          <Plus aria-hidden className="size-4" />
           {t('mycal.create')}
-        </button>
+        </Button>
         {/* Desktop: a small month that jumps the big view to a day. */}
         {ctx && (
           <div className="max-lg:hidden">

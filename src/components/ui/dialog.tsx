@@ -51,7 +51,13 @@ const useKeyboardInset = () =>
     const update = () => {
       // Pinch zoom shrinks the visible part too; that is not a keyboard.
       const hidden = view.scale > 1.01 ? 0 : window.innerHeight - view.height - view.offsetTop
-      root.style.setProperty('--kb', `${hidden > 60 ? Math.round(hidden) : 0}px`)
+      const open = hidden > 60
+      root.style.setProperty('--kb', `${open ? Math.round(hidden) : 0}px`)
+      // Room for a sheet: the visible area above the keyboard (the layout viewport stays full height).
+      root.style.setProperty(
+        '--sheet-h',
+        open ? `${Math.round(Math.min(window.innerHeight * 0.92, view.height - 12))}px` : '92dvh',
+      )
     }
     update()
     view.addEventListener('resize', update)
@@ -160,7 +166,7 @@ function DialogContent({
         className={cn(
           'bg-background max-h-[90vh] lg:max-h-[95vh] overflow-y-auto data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg',
           // Phones: every dialog is a bottom sheet, as tall as its content, over the tab bar.
-          'max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-[var(--kb,0px)] max-sm:max-h-[calc(92dvh-var(--kb,0px))] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:content-start max-sm:overscroll-contain max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:p-5 max-sm:pt-7 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:duration-300 max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=open]:slide-in-from-bottom',
+          'max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-[var(--kb,0px)] max-sm:max-h-[var(--sheet-h,92dvh)] max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:content-start max-sm:overscroll-contain max-sm:rounded-t-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:p-5 max-sm:pt-7 max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:duration-300 max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=open]:slide-in-from-bottom',
           className,
         )}
         {...props}

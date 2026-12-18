@@ -17,7 +17,7 @@ import { textDir } from '@/utilities/textDir'
 export const CREATE_DIALOG = cn('gap-0 overflow-hidden rounded-3xl sm:max-w-lg', DIALOG_FLUSH)
 
 /** On phones the form scrolls inside the bottom sheet (92dvh, less the handle's row). */
-export const CREATE_FORM = 'flex flex-col max-sm:max-h-[calc(92dvh-1.25rem-var(--kb,0px))] max-sm:overflow-y-auto'
+export const CREATE_FORM = 'flex flex-col max-sm:max-h-[calc(var(--sheet-h,92dvh)-1.25rem)] max-sm:overflow-y-auto'
 
 /** A chip-shaped control, as on the card form. */
 export const CREATE_CHIP =

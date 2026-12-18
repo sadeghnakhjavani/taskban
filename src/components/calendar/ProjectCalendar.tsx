@@ -45,6 +45,7 @@ import {
 import { localizeDigits } from '@/lib/i18n/digits'
 import type { PlannedRow } from '@/lib/series'
 import { useI18n } from '@/providers/I18n'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/utilities/cn'
 
 import { ScheduleList } from './CalendarRange'
@@ -379,14 +380,15 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
                 )}
               >
                 {canEdit && (
-                  <button
-                    className="flex h-14 w-fit cursor-pointer items-center gap-3 rounded-2xl bg-primary/10 ps-4 pe-6 text-sm font-semibold text-primary shadow-sm transition-shadow hover:shadow-md max-lg:hidden"
+                  <Button
+                    className="h-11 w-fit rounded-xl px-4 shadow-sm max-lg:hidden"
+
                     onClick={() => setAdding(today)}
                     type="button"
                   >
-                    <Plus aria-hidden className="size-6" />
+                    <Plus aria-hidden className="size-4" />
                     {t('mycal.create')}
-                  </button>
+                  </Button>
                 )}
                 <div className="max-lg:hidden">
                   <MiniMonth ctx={ctx} />

@@ -244,7 +244,6 @@ export const Workspaces: CollectionConfig = {
   fields: [
     { name: 'name', type: 'text', required: true, maxLength: 80 },
     { name: 'logo', type: 'upload', relationTo: 'media' },
-    { name: 'color', type: 'text', admin: { description: 'Hex, e.g. #6366f1' } },
     {
       name: 'owner',
       type: 'relationship',

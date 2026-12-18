@@ -43,8 +43,8 @@ export const PeoplePicker: React.FC<{
       >
         {chosen.length ? (
           <span className="flex items-center -space-x-1.5 rtl:space-x-reverse">
-            {chosen.slice(0, 6).map((p) => (
-              <Avatar className="size-8 ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} />
+            {chosen.slice(0, 6).map((p, i, all) => (
+              <Avatar className="size-8 ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} tone={[i, all.length]} />
             ))}
             {chosen.length > 6 && (
               <span className="grid size-8 place-items-center rounded-full bg-muted text-[0.65rem] font-medium ring-2 ring-card">

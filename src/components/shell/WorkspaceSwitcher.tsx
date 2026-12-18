@@ -24,7 +24,6 @@ import type { WorkspaceSummary } from '@/lib/workspace'
 import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
-import { ColorPicker, COLORS } from './CreateDialogs'
 import { type LogoValue, WorkspaceLogoField } from './WorkspaceLogoField'
 
 const initials = (name: string) => {
@@ -33,10 +32,10 @@ const initials = (name: string) => {
   return parts.length === 1 ? parts[0]!.slice(0, 2) : `${parts[0]![0]}${parts[1]![0]}`
 }
 
-/** A workspace's logo, else its initials on its colour. */
+/** A workspace's logo, else its initials on a neutral tile. */
 export const WorkspaceMark: React.FC<{
   className?: string
-  workspace: Pick<WorkspaceSummary, 'color' | 'logoUrl' | 'name'>
+  workspace: Pick<WorkspaceSummary, 'logoUrl' | 'name'>
 }> = ({ className, workspace }) =>
   workspace.logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
@@ -52,7 +51,6 @@ export const WorkspaceMark: React.FC<{
         'grid size-9 shrink-0 place-items-center rounded-xl bg-neutral-600 text-xs font-medium text-white uppercase',
         className,
       )}
-      style={workspace.color ? { background: workspace.color } : undefined}
     >
       {initials(workspace.name)}
     </span>
@@ -65,7 +63,6 @@ const CreateWorkspaceDialog: React.FC<{ onOpenChange: (open: boolean) => void; o
   const { dir, t } = useI18n()
   const router = useRouter()
   const [name, setName] = useState('')
-  const [color, setColor] = useState(COLORS[0]!)
   const [logo, setLogo] = useState<LogoValue>({ url: null })
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<null | string>(null)
@@ -75,11 +72,10 @@ const CreateWorkspaceDialog: React.FC<{ onOpenChange: (open: boolean) => void; o
     event.preventDefault()
     if (uploading) return
     start(async () => {
-      const result = await createWorkspace({ color, logo: logo.id, name })
+      const result = await createWorkspace({ logo: logo.id, name })
       if (result.error) return setError(result.error)
       toast.success(t('workspace.created'))
       setName('')
-      setColor(COLORS[0]!)
       setLogo({ url: null })
       setError(null)
       onOpenChange(false)
@@ -106,10 +102,6 @@ const CreateWorkspaceDialog: React.FC<{ onOpenChange: (open: boolean) => void; o
               required
               value={name}
             />
-          </div>
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-foreground/80">{t('workspace.color')}</span>
-            <ColorPicker onChange={setColor} value={color} />
           </div>
           <WorkspaceLogoField onChange={setLogo} onUploading={setUploading} value={logo} />
           {error && (

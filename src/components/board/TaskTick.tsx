@@ -79,7 +79,7 @@ export const TaskTick: React.FC<{
       aria-pressed={done}
       className={cn(
         'group/tick grid size-8 shrink-0 place-items-center rounded-full transition-colors',
-        canTick ? 'cursor-pointer hover:bg-emerald-500/10' : 'cursor-not-allowed',
+        canTick ? 'cursor-pointer hover:bg-success/10' : 'cursor-not-allowed',
         className,
       )}
       disabled={busy}
@@ -91,7 +91,7 @@ export const TaskTick: React.FC<{
       type="button"
     >
       {done ? (
-        <CircleCheck aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />
+        <CircleCheck aria-hidden className="size-4 text-success-foreground" />
       ) : (
         <>
           <Circle
@@ -100,7 +100,7 @@ export const TaskTick: React.FC<{
           />
           <CircleCheck
             aria-hidden
-            className="hidden size-4 text-emerald-600/70 group-hover/tick:block dark:text-emerald-400/70"
+            className="hidden size-4 text-success-foreground/70 group-hover/tick:block"
           />
         </>
       )}

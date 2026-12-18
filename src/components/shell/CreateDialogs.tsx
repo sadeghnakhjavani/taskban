@@ -106,7 +106,6 @@ export const CreateProject: React.FC<{ allowed: boolean; note?: boolean }> = ({ 
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [color, setColor] = useState(COLORS[0]!)
   const [avatar, setAvatar] = useState<AvatarValue>({ url: null })
   const [uploading, setUploading] = useState(false)
   const [pending, setPending] = useState(false)
@@ -122,7 +121,6 @@ export const CreateProject: React.FC<{ allowed: boolean; note?: boolean }> = ({ 
         'projects',
         {
           avatar: avatar.id ?? undefined,
-          color,
           description: description.trim() || undefined,
           name: name.trim(),
         },
@@ -183,12 +181,8 @@ export const CreateProject: React.FC<{ allowed: boolean; note?: boolean }> = ({ 
                 value={description}
               />
             </div>
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-foreground/80">{t('project.color')}</span>
-              <ColorPicker onChange={setColor} value={color} />
-            </div>
             <ProjectAvatarField
-              color={color}
+             
               name={name}
               onChange={setAvatar}
               onUploading={setUploading}
@@ -271,7 +265,7 @@ export const CreateNote: React.FC<{ allowed: boolean }> = ({ allowed }) => {
       <Dialog onOpenChange={setOpen} open={open}>
         <DialogContent className="rounded-3xl sm:max-w-md" dir={dir}>
           <DialogHeader>
-            <span className="mb-1 grid size-11 place-items-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+            <span className="mb-1 grid size-11 place-items-center rounded-2xl bg-muted text-muted-foreground">
               <NotebookPen aria-hidden className="size-5" />
             </span>
             <DialogTitle className="text-start">{t('note.create.title')}</DialogTitle>

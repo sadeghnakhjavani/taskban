@@ -63,7 +63,6 @@ export type CalendarProps = ProjectTaskData & {
   projectId: number
   projectName: string
   /** The project's colour, worn by its cards as on «My calendar». */
-  color: null | string
 }
 
 /** How far ahead the "upcoming" list looks. */
@@ -84,7 +83,6 @@ export const ProjectCalendar: React.FC<CalendarProps> = (props) => {
 const Calendar: React.FC<CalendarProps & { now: Date }> = ({
   birthdays,
   canEdit,
-  color,
   isAdmin,
   labels,
   meId,
@@ -132,9 +130,9 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
     !!task.dueDate && !done(task) && new Date(task.dueDate) < now
   const unscheduled = shown.filter((task) => !task.dueDate && !done(task))
 
-  /** A card as «My calendar» draws it: the project's colour, red once overdue. */
+  /** A card as «My calendar» draws it: the primary colour, red once overdue. */
   const itemOf = (task: ProjectTask): CalItem => ({
-    color: overdue(task) ? '#ef4444' : color,
+    color: overdue(task) ? 'var(--destructive)' : 'var(--primary)',
     done: done(task),
     key: `t${task.id}`,
     kind: 'task',
@@ -155,7 +153,7 @@ const Calendar: React.FC<CalendarProps & { now: Date }> = ({
           (!stage.length || stage.includes('todo')),
       )
       .map((p): CalItem => ({
-        color,
+        color: 'var(--primary)',
         key: `p${p.seriesId}@${p.at}`,
         kind: 'task',
         planned: true,

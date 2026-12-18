@@ -71,7 +71,6 @@ export const loadMeeting = async (user: User, id: number) => {
     projectMembers: (project?.members ?? []).map((m) => Number(relId(m.user))),
     projects: projects.docs.map((p) => ({
       avatarUrl: logos.get(String(relId(p.avatar))) ?? null,
-      color: p.color ?? null,
       id: p.id,
       name: p.name,
     })),

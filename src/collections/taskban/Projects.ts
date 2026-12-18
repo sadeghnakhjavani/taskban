@@ -216,7 +216,6 @@ export const Projects: CollectionConfig = {
     },
     { name: 'name', type: 'text', required: true },
     { name: 'avatar', type: 'upload', relationTo: 'media' },
-    { name: 'color', type: 'text', admin: { description: 'Hex, e.g. #3b82f6' } },
     { name: 'description', type: 'textarea' },
     {
       name: 'createdBy',

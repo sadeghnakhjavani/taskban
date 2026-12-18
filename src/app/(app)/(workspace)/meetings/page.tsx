@@ -61,9 +61,8 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
           id: p.id,
           name: p.name,
         }))}
-        projects={workspace.projects.map(({ avatarUrl, color, id, name }) => ({
+        projects={workspace.projects.map(({ avatarUrl, id, name }) => ({
           avatarUrl,
-          color,
           id,
           name,
         }))}

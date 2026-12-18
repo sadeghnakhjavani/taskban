@@ -122,7 +122,7 @@ export const TeamManager: React.FC<{
                     className={cn(
                       'ms-2 inline-block rounded-md px-2 py-0.5 text-xs font-medium',
                       inv.status === 'pending_owner'
-                        ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                        ? 'bg-warning/10 text-warning-foreground'
                         : 'bg-muted text-muted-foreground',
                     )}
                   >

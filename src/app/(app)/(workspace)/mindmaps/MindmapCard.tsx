@@ -189,13 +189,14 @@ export const MindmapCard: React.FC<{
           {faces.length > 0 ? (
             <>
               <span className="flex [&>*+*]:-ms-1.5">
-                {faces.map((p) => (
+                {faces.map((p, i, all) => (
                   <Avatar
                     className="size-6 rounded-full ring-2 ring-card"
                     id={p.id}
                     key={p.id}
                     name={p.name}
                     src={p.avatarUrl}
+                    tone={[i, all.length]}
                   />
                 ))}
               </span>

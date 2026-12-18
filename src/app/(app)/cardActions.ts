@@ -10,13 +10,13 @@ import { asStatus, type TaskStatus } from '@/components/board/status'
 import type { BoardLabel, BoardMember } from '@/components/board/CardDialog'
 import { getCurrentUser } from '@/lib/auth/currentUser'
 import { getI18n } from '@/lib/i18n/server'
-import { getActiveWorkspace, workspaceRoleOf } from '@/lib/workspace'
+import { getActiveWorkspace, mediaUrl, workspaceRoleOf } from '@/lib/workspace'
 import { byOrder } from '@/lib/order'
 import type { Project, User } from '@/payload-types'
 
 type Role = ProjectRole
 
-export type CardDestination = { color: null | string; id: number; name: string }
+export type CardDestination = { avatarUrl: null | string; id: number; name: string }
 
 /** Everything the card form needs to open a card outside its board (e.g. from a task list). */
 export type CardContext = {
@@ -166,7 +166,7 @@ export async function cardDestinations(): Promise<CardDestination[]> {
   const active = await getActiveWorkspace(user)
   const projects = await payload.find({
     collection: 'projects',
-    depth: 0,
+    depth: 1,
     pagination: false,
     sort: 'name',
     where: { workspace: { equals: active.id } },
@@ -175,7 +175,7 @@ export async function cardDestinations(): Promise<CardDestination[]> {
   const roles = await Promise.all(projects.docs.map((p) => roleIn(user, p)))
   return projects.docs
     .filter((_, i) => canWrite(roles[i]))
-    .map((p) => ({ color: p.color ?? null, id: p.id, name: p.name }))
+    .map((p) => ({ avatarUrl: mediaUrl(p.avatar), id: p.id, name: p.name }))
 }
 
 /**

@@ -304,7 +304,7 @@ export const CardFace: React.FC<{
         >
           {task.title}
           {lookup.drafts.has(task.id) && (
-            <span className="ms-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 align-[0.1em] text-[0.65rem] font-medium text-amber-700 dark:text-amber-300">
+            <span className="ms-1.5 inline-flex items-center gap-0.5 rounded-full bg-warning/15 px-1.5 align-[0.1em] text-[0.65rem] font-medium text-warning-foreground">
               <PencilLine aria-hidden className="size-3" />
               {t('draft.badge')}
             </span>
@@ -355,8 +355,8 @@ export const CardFace: React.FC<{
               className={cn(
                 'flex items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold tabular-nums',
                 task.approved
-                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+                  ? 'bg-success/10 text-success-foreground'
+                  : 'bg-warning/10 text-warning-foreground',
               )}
               title={t(task.approved ? 'card.approved' : 'card.awaitingApproval')}
             >
@@ -396,7 +396,7 @@ export const CardFace: React.FC<{
               className={cn(
                 'flex items-center gap-1 font-medium tabular-nums',
                 task.checklist.done === task.checklist.total &&
-                  'text-emerald-600 dark:text-emerald-400',
+                  'text-success-foreground',
               )}
             >
               <ListChecks aria-hidden className="size-3.5" />
@@ -417,13 +417,14 @@ export const CardFace: React.FC<{
           )}
           {people.length > 0 && (
             <span className="ms-auto flex shrink-0 -space-x-1.5">
-              {people.slice(0, 3).map((m) => (
+              {people.slice(0, 3).map((m, i, all) => (
                 <Avatar
                   key={m.id}
                   className="size-6 ring-2 ring-card dark:ring-muted"
                   id={m.id}
                   name={m.name}
                   src={m.avatarUrl}
+                  tone={[i, all.length]}
                 />
               ))}
             </span>
@@ -649,7 +650,7 @@ const StatusColumn: React.FC<{
           <Plus aria-hidden className="size-4" />
           {t('board.card.add')}
           {hasNewDraft && (
-            <span className="rounded-full bg-amber-500/15 px-1.5 text-[0.65rem] font-medium text-amber-700 dark:text-amber-300">
+            <span className="rounded-full bg-warning/15 px-1.5 text-[0.65rem] font-medium text-warning-foreground">
               {t('draft.badge')}
             </span>
           )}

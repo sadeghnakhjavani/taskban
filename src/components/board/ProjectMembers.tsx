@@ -153,7 +153,7 @@ export const ProjectMembers: React.FC<{
           <span className="flex justify-end">
             <button
               aria-label={t('projectMembers.remove')}
-              className="grid size-9 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive-foreground disabled:opacity-40"
+              className="grid size-9 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
               disabled={pending}
               onClick={() => change(p.id, null)}
               title={t('projectMembers.remove')}

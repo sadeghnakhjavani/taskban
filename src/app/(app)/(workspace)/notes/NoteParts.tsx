@@ -186,9 +186,9 @@ export const NoteChips: React.FC<{
       )}
       {avatars.length > 0 && (
         <div className="flex flex-wrap gap-1">
-          {avatars.map((p) => (
+          {avatars.map((p, i, all) => (
             <span key={p.id} title={p.name || p.mobile}>
-              <Avatar className="size-[30px] ring-2 ring-white/20" id={p.id} name={p.name} src={p.avatarUrl} />
+              <Avatar className="size-[30px] ring-2 ring-white/20" id={p.id} name={p.name} src={p.avatarUrl} tone={[i, all.length]} />
             </span>
           ))}
         </div>

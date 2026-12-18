@@ -93,7 +93,7 @@ export const TrashRowActions: React.FC<{ onDone?: () => void; size?: 'lg' | 'sm'
         </button>
         <button
           aria-label={t('list.deleteForever')}
-          className={cn(iconButton, 'hover:bg-destructive/10 hover:text-destructive')}
+          className={cn(iconButton, 'hover:bg-muted hover:text-foreground')}
           disabled={pending}
           onClick={purge}
           title={t('list.deleteForever')}
@@ -147,7 +147,7 @@ export const EmptyTaskTrashButton: React.FC<{ projectIds: number[] }> = ({ proje
   const [pending, start] = useTransition()
   return (
     <button
-      className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-wait"
+      className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-medium text-destructive transition-colors hover:bg-muted disabled:cursor-wait"
       disabled={pending}
       onClick={() =>
         window.confirm(t('list.trash.emptyConfirm')) &&

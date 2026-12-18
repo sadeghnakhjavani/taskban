@@ -79,7 +79,7 @@ export const ProjectCard: React.FC<{
       )}
     >
       <div className="flex items-center gap-3">
-        <ProjectAvatar className="size-12 shrink-0 rounded-xl text-base" color={project.color} name={project.name} src={project.avatarUrl} />
+        <ProjectAvatar className="size-12 shrink-0 rounded-xl text-base" name={project.name} src={project.avatarUrl} />
         {/* The whole card opens the project; the pin button and grip sit above this link. */}
         <Link
           dir="auto"
@@ -99,8 +99,8 @@ export const ProjectCard: React.FC<{
       <div className="flex items-center gap-2">
         {faces.length > 0 && (
           <span aria-hidden className="flex [&>*+*]:-ms-1">
-            {faces.map((p) => (
-              <Avatar className="size-6 rounded-full ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} />
+            {faces.map((p, i, all) => (
+              <Avatar className="size-6 rounded-full ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} tone={[i, all.length]} />
             ))}
           </span>
         )}

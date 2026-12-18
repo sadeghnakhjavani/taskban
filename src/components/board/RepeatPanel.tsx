@@ -176,7 +176,7 @@ export const RepeatPanel: React.FC<{
                       'grid size-9 cursor-pointer place-items-center rounded-full text-[0.7rem] font-medium transition-colors',
                       on
                         ? 'bg-primary text-primary-foreground shadow-sm'
-                        : cn('bg-muted/60 hover:bg-primary/10 hover:text-primary', w === 6 && 'text-rose-500/90'),
+                        : cn('bg-muted/60 hover:bg-primary/10 hover:text-primary', w === 6 && 'text-destructive-foreground/90'),
                     )}
                     onClick={() => toggleDay(w)}
                     title={locale === 'fa' ? WEEKDAYS_FA[w] : undefined}

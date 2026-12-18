@@ -12,9 +12,9 @@ export const AvatarStack: React.FC<{ people: Array<{ avatarUrl: null | string; i
   const rest = people.slice(MAX)
   return (
     <span className="flex items-center -space-x-1.5 rtl:space-x-reverse">
-      {people.slice(0, MAX).map((p) => (
+      {people.slice(0, MAX).map((p, i, all) => (
         <span className="flex rounded-full ring-2 ring-card" key={p.id} title={p.name ?? undefined}>
-          <Avatar className="size-7" id={p.id} name={p.name} src={p.avatarUrl} />
+          <Avatar className="size-7" id={p.id} name={p.name} src={p.avatarUrl} tone={[i, all.length]} />
         </span>
       ))}
       {rest.length > 0 && (

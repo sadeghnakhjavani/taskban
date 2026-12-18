@@ -12,7 +12,7 @@ import { maskMobile } from '@/lib/mobile/normalize'
 /** Someone in the history; `null` name when the account is gone. */
 export type HistoryPerson = { avatarUrl: null | string; id: number; name: null | string }
 /** A named thing (label, project, file); `null` name when it has been deleted since. */
-export type HistoryRef = { color?: null | string; id: number | string; name: null | string }
+export type HistoryRef = { avatarUrl?: null | string; color?: null | string; id: number | string; name: null | string }
 
 export type HistoryChange =
   | { from: null | string; to: null | string; type: 'title' }
@@ -173,8 +173,8 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
       name: true,
     }),
     find<{ filename?: null | string; id: number }>('media', want.media, { filename: true }),
-    find<{ color?: null | string; id: number; name: string }>('projects', want.projects, {
-      color: true,
+    find<{ avatar?: unknown; id: number; name: string }>('projects', want.projects, {
+      avatar: true,
       name: true,
     }),
   ])
@@ -198,12 +198,18 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
     rows: T[],
     name: (row: T) => string,
     color?: (row: T) => null | string,
+    avatarUrl?: (row: T) => null | string,
   ) => {
     const map = new Map(rows.map((r) => [r.id, r]))
     return (id: null | number): HistoryRef | null => {
       if (id === null) return null
       const row = map.get(id)
-      return { color: row && color ? color(row) : null, id, name: row ? name(row) : null }
+      return {
+        avatarUrl: row && avatarUrl ? avatarUrl(row) : null,
+        color: row && color ? color(row) : null,
+        id,
+        name: row ? name(row) : null,
+      }
     }
   }
   const labelRef = ref(
@@ -214,7 +220,8 @@ export async function taskHistory(taskId: number): Promise<HistoryEntry[] | null
   const projectRef = ref(
     projects,
     (p) => p.name,
-    (p) => p.color ?? null,
+    undefined,
+    (p) => (typeof p.avatar === 'object' && p.avatar ? ((p.avatar as { url?: string }).url ?? null) : null),
   )
 
   const setDiff = (from: number[], to: number[]) => ({

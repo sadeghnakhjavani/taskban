@@ -38,7 +38,6 @@ export const loadCreateContext = async (user: User) => {
   ])
   const logoOf = (p: (typeof projects.docs)[number]) => ({
     avatarUrl: logos.get(String(relId(p.avatar))) ?? null,
-    color: p.color ?? null,
   })
 
   // People of the user's workspaces and projects, so the forms can offer them.

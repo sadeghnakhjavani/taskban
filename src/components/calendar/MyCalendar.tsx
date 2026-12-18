@@ -55,7 +55,6 @@ export type MyCalendarItem = Omit<CalItem, 'onOpen'> & {
 /** What a reminder's dialog needs from its project. */
 export type ReminderProject = {
   avatarUrl: null | string
-  color: null | string
   id: number
   members: Person[]
   name: string

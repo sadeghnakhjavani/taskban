@@ -58,12 +58,12 @@ export const PhaseBadge: React.FC<{ meeting: MeetingRow; now: number }> = ({ mee
     <span
       className={cn(
         'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-semibold',
-        phase === 'live' && 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+        phase === 'live' && 'bg-success/12 text-success-foreground',
         phase === 'upcoming' && 'bg-muted text-foreground',
         phase === 'done' && 'bg-muted text-muted-foreground',
       )}
     >
-      {phase === 'live' && <span className="tb-online size-1.5 rounded-full bg-emerald-500" />}
+      {phase === 'live' && <span className="tb-online size-1.5 rounded-full bg-success" />}
       {t(`meetings.status.${phase}`)}
     </span>
   )
@@ -217,13 +217,14 @@ export const MeetingsView: React.FC<{
           return (
             <span className="flex items-center gap-2">
               <span className="flex [&>*+*]:-ms-1.5">
-                {faces.map(({ user }) => {
+                {faces.map(({ user }, i, all) => {
                   const p = peopleById.get(user)
                   return (
                     <Avatar
                       className="size-7 rounded-full ring-2 ring-card"
                       id={user}
                       key={user}
+                      tone={[i, all.length]}
                       name={p?.name ?? p?.display ?? null}
                       src={p?.avatarUrl ?? null}
                     />
@@ -265,7 +266,7 @@ export const MeetingsView: React.FC<{
                 </span>
               )}
               {m.minutes.trim() && (
-                <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-400">
+                <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-muted-foreground">
                   {t('meetings.hasMinutes')}
                 </span>
               )}
@@ -381,13 +382,14 @@ export const MeetingsView: React.FC<{
         {faces.length > 0 && (
           <div className="flex items-center gap-2">
             <span className="flex [&>*+*]:-ms-1.5">
-              {faces.map(({ user }) => {
+              {faces.map(({ user }, i, all) => {
                 const p = peopleById.get(user)
                 return (
                   <Avatar
                     className="size-6 rounded-full ring-2 ring-card"
                     id={user}
                     key={user}
+                    tone={[i, all.length]}
                     name={p?.name ?? p?.display ?? null}
                     src={p?.avatarUrl ?? null}
                   />
@@ -517,7 +519,7 @@ export const MeetingsView: React.FC<{
           icon: (
             <ProjectAvatar
               className="size-5 rounded-md text-[0.55rem]"
-              color={p.color ?? null}
+             
               name={p.name}
               src={p.avatarUrl}
             />

@@ -7,7 +7,6 @@ import { toast } from 'sonner'
 
 import { deleteWorkspace, updateWorkspace } from '@/app/(app)/workspaceActions'
 import { Avatar } from '@/components/shell/Avatar'
-import { ColorPicker, COLORS } from '@/components/shell/CreateDialogs'
 import { Card } from '@/components/shell/Page'
 import { type LogoValue, WorkspaceLogoField } from '@/components/shell/WorkspaceLogoField'
 import { WorkspaceMark } from '@/components/shell/WorkspaceSwitcher'
@@ -59,7 +58,6 @@ export const WorkspaceSettings: React.FC<{
   const { digits, dir, t } = useI18n()
   const router = useRouter()
   const [name, setName] = useState(workspace.name)
-  const [color, setColor] = useState(workspace.color ?? COLORS[0]!)
   const [logo, setLogo] = useState<LogoValue>({ url: workspace.logoUrl })
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<null | string>(null)
@@ -70,7 +68,7 @@ export const WorkspaceSettings: React.FC<{
   const [saving, startSave] = useTransition()
   const isOwner = workspace.role === 'owner'
   const dirty =
-    name.trim() !== workspace.name || color !== (workspace.color ?? COLORS[0]) || logo.id !== undefined
+    name.trim() !== workspace.name || logo.id !== undefined
 
   const phone = (m: Member) => digits(m.mobile.replace(/^\+98/, '0'))
   const q = normalize(query)
@@ -80,7 +78,7 @@ export const WorkspaceSettings: React.FC<{
     event.preventDefault()
     if (uploading || saving) return
     startSave(async () => {
-      const result = await updateWorkspace(workspace.id, { color, logo: logo.id, name })
+      const result = await updateWorkspace(workspace.id, { logo: logo.id, name })
       setError(result.error ?? null)
       if (result.error) return
       setLogo((l) => ({ url: l.url }))
@@ -148,7 +146,7 @@ export const WorkspaceSettings: React.FC<{
               className="flex items-center gap-4 border-b p-5 sm:px-6"
               style={{ background: 'var(--muted)' }}
             >
-              <WorkspaceMark className="size-14 rounded-2xl text-lg" workspace={{ color, logoUrl: logo.url, name }} />
+              <WorkspaceMark className="size-14 rounded-2xl text-lg" workspace={{ logoUrl: logo.url, name }} />
               <div className="min-w-0">
                 <h2 className="truncate text-lg font-semibold">{name || t('workspace.name')}</h2>
                 <p className="text-sm text-muted-foreground">{t(`role.${workspace.role}`)}</p>
@@ -168,10 +166,6 @@ export const WorkspaceSettings: React.FC<{
                 />
               </div>
               <WorkspaceLogoField onChange={setLogo} onUploading={setUploading} value={logo} />
-              <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-foreground/80">{t('workspace.color')}</span>
-                <ColorPicker onChange={setColor} value={color} />
-              </div>
               {error && (
                 <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground" role="alert">
                   {error}
@@ -210,7 +204,7 @@ export const WorkspaceSettings: React.FC<{
                   </Button>
                 }
                 hint={members.length ? t('workspace.transfer.hint') : t('workspace.transfer.noMembers')}
-                icon={<Crown aria-hidden className="size-4 text-amber-500" />}
+                icon={<Crown aria-hidden className="size-4 text-muted-foreground" />}
                 title={t('workspace.transfer.title')}
               />
               <Row

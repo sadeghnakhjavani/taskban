@@ -36,6 +36,7 @@ import type {
 } from '@/app/(app)/taskHistory'
 import { taskHistory } from '@/app/(app)/taskHistory'
 import { Avatar } from '@/components/shell/Avatar'
+import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import {
   Dialog,
   DIALOG_FLUSH,
@@ -49,7 +50,7 @@ import { useI18n } from '@/providers/I18n'
 import { cn } from '@/utilities/cn'
 
 import { dueLabel } from './DuePicker'
-import { LabelIcon, ProjectIcon } from './entityIcons'
+import { LabelIcon } from './entityIcons'
 import { PriorityBadge } from './PriorityBadge'
 import { PRIORITY_LABEL } from './priority'
 import { STATUS_COLOR, STATUS_LABEL, type TaskStatus } from './status'
@@ -68,12 +69,13 @@ const StatusPill: React.FC<{ status: TaskStatus }> = ({ status }) => {
   )
 }
 
-/** A label or project as a small coloured pill; struck through when deleted since. */
+/** A label or project as a small pill; a project shows its own picture, struck through when deleted since. */
 const Pill: React.FC<{
-  icon?: typeof ProjectIcon
+  icon?: typeof LabelIcon
   item: HistoryRef | null
+  project?: boolean
   removed?: boolean
-}> = ({ icon: Icon, item, removed }) => {
+}> = ({ icon: Icon, item, project, removed }) => {
   const { t } = useI18n()
   if (!item) return <span className="text-muted-foreground">—</span>
   return (
@@ -83,7 +85,13 @@ const Pill: React.FC<{
         removed && 'line-through decoration-foreground/40 opacity-70',
       )}
     >
-      {Icon ? (
+      {project ? (
+        <ProjectAvatar
+          className="size-4 rounded-[5px] text-[0.5rem]"
+          name={item.name ?? ''}
+          src={item.avatarUrl}
+        />
+      ) : Icon ? (
         <Icon aria-hidden className="size-3.5 shrink-0" style={{ color: colorOf(item.color) }} />
       ) : (
         <span
@@ -144,13 +152,13 @@ const AddedRemoved = <T,>({
   <>
     {added.map((item, i) => (
       <span key={`a${i}`} className="inline-flex items-center gap-1">
-        <Plus aria-hidden className="size-3 text-emerald-600 dark:text-emerald-400" />
+        <Plus aria-hidden className="size-3 text-muted-foreground" />
         {render(item, false)}
       </span>
     ))}
     {removed.map((item, i) => (
       <span key={`r${i}`} className="inline-flex items-center gap-1">
-        <X aria-hidden className="size-3 text-destructive" />
+        <X aria-hidden className="size-3 text-muted-foreground" />
         {render(item, true)}
       </span>
     ))}
@@ -293,7 +301,7 @@ const Change: React.FC<{ change: HistoryChange }> = ({ change }) => {
             className={cn(
               'rounded-md px-1.5 py-0.5 text-xs font-semibold',
               change.to
-                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                ? 'bg-success/12 text-success-foreground'
                 : 'bg-muted text-foreground/80',
             )}
           >
@@ -304,9 +312,9 @@ const Change: React.FC<{ change: HistoryChange }> = ({ change }) => {
     case 'project':
       return (
         <Row icon={FolderInput} label="history.project">
-          <Pill icon={ProjectIcon} item={change.from} />
+          <Pill item={change.from} project />
           <Arrow />
-          <Pill icon={ProjectIcon} item={change.to} />
+          <Pill item={change.to} project />
         </Row>
       )
     case 'completed':
@@ -316,7 +324,7 @@ const Change: React.FC<{ change: HistoryChange }> = ({ change }) => {
             className={cn(
               'rounded-md px-1.5 py-0.5 text-xs font-semibold',
               change.to
-                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                ? 'bg-success/12 text-success-foreground'
                 : 'bg-muted text-foreground/80',
             )}
           >
@@ -356,8 +364,8 @@ const Change: React.FC<{ change: HistoryChange }> = ({ change }) => {
                     className={cn(
                       'shrink-0 rounded px-1 text-[0.7rem] font-medium',
                       kind === 'added' && 'bg-muted text-foreground',
-                      kind === 'done' && 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
-                      kind === 'undone' && 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
+                      kind === 'done' && 'bg-success/12 text-success-foreground',
+                      kind === 'undone' && 'bg-warning/12 text-warning-foreground',
                       kind === 'removed' && 'bg-destructive/10 text-destructive',
                     )}
                   >
@@ -487,10 +495,10 @@ export const TaskHistoryDialog: React.FC<{
                           <p className="flex flex-wrap items-center gap-1.5 text-sm leading-7">
                             <Plus
                               aria-hidden
-                              className="size-4 text-emerald-600 dark:text-emerald-400"
+                              className="size-4 text-muted-foreground"
                             />
                             <span className="text-muted-foreground">{t('history.created')}</span>
-                            {entry.project && <Pill item={entry.project} />}
+                            {entry.project && <Pill item={entry.project} project />}
                           </p>
                         )}
                         {entry.kind === 'comment' && (

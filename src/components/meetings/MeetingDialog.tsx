@@ -47,7 +47,6 @@ const DURATIONS = [15, 30, 45, 60, 90, 120, 180]
 
 export type MeetingProject = {
   avatarUrl?: null | string
-  color?: null | string
   id: number
   name: string
 }

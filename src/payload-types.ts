@@ -1023,10 +1023,6 @@ export interface Project {
   workspace?: (number | null) | Workspace;
   name: string;
   avatar?: (number | null) | Media;
-  /**
-   * Hex, e.g. #3b82f6
-   */
-  color?: string | null;
   description?: string | null;
   createdBy?: (number | null) | User;
   members?:
@@ -1052,10 +1048,6 @@ export interface Workspace {
   id: number;
   name: string;
   logo?: (number | null) | Media;
-  /**
-   * Hex, e.g. #6366f1
-   */
-  color?: string | null;
   /**
    * Changed only by transferring ownership.
    */
@@ -2357,7 +2349,6 @@ export interface UsersSelect<T extends boolean = true> {
 export interface WorkspacesSelect<T extends boolean = true> {
   name?: T;
   logo?: T;
-  color?: T;
   owner?: T;
   members?:
     | T
@@ -2392,7 +2383,6 @@ export interface ProjectsSelect<T extends boolean = true> {
   workspace?: T;
   name?: T;
   avatar?: T;
-  color?: T;
   description?: T;
   createdBy?: T;
   members?:

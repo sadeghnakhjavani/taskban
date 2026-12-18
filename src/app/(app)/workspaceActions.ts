@@ -14,11 +14,9 @@ import { getMemberships } from '@/lib/workspace'
 type Result = { error?: string; id?: number; ok?: boolean }
 
 /** `logo`: a media id (uploaded by the form), null to remove it, undefined to leave it. */
-type WorkspaceForm = { color?: string; logo?: null | number; name: string }
+type WorkspaceForm = { logo?: null | number; name: string }
 
 const cleanName = (name: unknown) => String(name ?? '').trim().replace(/\s+/g, ' ')
-const cleanColor = (color: unknown) =>
-  /^#[0-9a-f]{6}$/i.test(String(color ?? '')) ? String(color).toLowerCase() : null
 const logoData = (logo: unknown) => (logo === null || Number.isInteger(logo) ? { logo: logo as null | number } : {})
 
 const failure = (err: unknown, t: (key: MessageKey) => string): Result => {
@@ -59,7 +57,7 @@ export async function createWorkspace(form: WorkspaceForm): Promise<Result> {
   try {
     const ws = await payload.create({
       collection: 'workspaces',
-      data: { color: cleanColor(form.color), members: [], name: clean, owner: user.id, ...logoData(form.logo) },
+      data: { members: [], name: clean, owner: user.id, ...logoData(form.logo) },
       overrideAccess: false,
       user,
     })
@@ -92,7 +90,7 @@ export async function updateWorkspace(id: number, form: WorkspaceForm): Promise<
     await payload.update({
       collection: 'workspaces',
       id,
-      data: { color: cleanColor(form.color), name, ...logoData(form.logo) },
+      data: { name, ...logoData(form.logo) },
       overrideAccess: false,
       user,
     })

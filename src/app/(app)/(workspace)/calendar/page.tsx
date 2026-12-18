@@ -135,10 +135,10 @@ export default async function MyCalendarPage() {
     ...projects
       .filter((p) => !p.archived || used.has(`p${p.id}`))
       .sort((a, b) => a.name.localeCompare(b.name, 'fa'))
-      .map((p) => ({ color: p.color ?? null, key: `p${p.id}`, name: p.name })),
+      .map((p) => ({ color: null, key: `p${p.id}`, name: p.name })),
     ...workspaces
       .filter((w) => used.has(`w${w.id}`))
-      .map((w) => ({ color: w.color, key: `w${w.id}`, name: t('mycal.workspaceMeetings', { name: w.name }) })),
+      .map((w) => ({ color: null, key: `w${w.id}`, name: t('mycal.workspaceMeetings', { name: w.name }) })),
   ]
   // Every calendar gets a colour (its own, else one from the palette), and its items wear it.
   const calendars = listed.map((cal, i) => ({ ...cal, color: cal.color || PALETTE[i % PALETTE.length]! }))

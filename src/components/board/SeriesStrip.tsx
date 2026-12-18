@@ -87,9 +87,9 @@ export const SeriesStrip: React.FC<{
                 key={o.id}
                 className={cn(
                   'grid size-6 place-items-center rounded-full text-white transition-transform',
-                  state === 'ok' && 'bg-emerald-500',
-                  state === 'late' && 'bg-amber-500',
-                  state === 'missed' && 'bg-rose-500',
+                  state === 'ok' && 'bg-success',
+                  state === 'late' && 'bg-warning',
+                  state === 'missed' && 'bg-destructive',
                   state === 'open' && 'bg-background text-muted-foreground ring-1 ring-border',
                   o.id === currentId && 'ring-2 ring-primary ring-offset-1 ring-offset-background',
                 )}
@@ -106,7 +106,7 @@ export const SeriesStrip: React.FC<{
             )
           })}
           {isTask && percent !== null && (
-            <span className="ms-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="ms-1 text-xs font-semibold text-success-foreground">
               {t('repeat.series.onTime', { p: percent })}
             </span>
           )}

@@ -117,7 +117,6 @@ export type ProjectTask = {
 
 export type ProjectTaskProject = {
   avatarUrl?: null | string
-  color: null | string
   id: number
   name: string
 }
@@ -142,8 +141,6 @@ const sameSet = (a: unknown, b: unknown) =>
 /** Labels are per project; across projects the filter goes by name ("Bug" in any project). */
 const labelKey = (name: string) => name.trim().toLocaleLowerCase()
 
-const listColor = (color: null | string) =>
-  color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : 'var(--primary)'
 const DAY = 24 * 3600 * 1000
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() &&
@@ -194,7 +191,7 @@ const ListCard: React.FC<{
             >
               <ProjectAvatar
                 className="size-5 rounded-md text-[0.55rem]"
-                color={project.color}
+               
                 name={project.name}
                 src={project.avatarUrl}
               />
@@ -496,7 +493,7 @@ export const ProjectTasks: React.FC<
                   >
                     <ProjectAvatar
                       className="size-6 rounded-lg text-[0.6rem]"
-                      color={project.color}
+                     
                       name={project.name}
                       src={project.avatarUrl}
                     />
@@ -604,7 +601,7 @@ export const ProjectTasks: React.FC<
                 className={cn(
                   'flex items-center gap-1',
                   task.checklist.done === task.checklist.total &&
-                    'text-emerald-600 dark:text-emerald-400',
+                    'text-success-foreground',
                 )}
               >
                 <ListChecks aria-hidden className="size-3.5" />
@@ -755,9 +752,7 @@ export const ProjectTasks: React.FC<
           label={t('ptasks.project')}
           onChange={(v) => set('project', v)}
           options={projects.map((p) => ({
-            icon: (
-              <ProjectIcon aria-hidden className="size-4" style={{ color: listColor(p.color) }} />
-            ),
+            icon: <ProjectAvatar className="size-4 rounded-[5px] text-[0.5rem]" name={p.name} src={p.avatarUrl} />,
             label: p.name,
             value: String(p.id),
           }))}

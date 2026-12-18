@@ -312,8 +312,8 @@ const TimeButton: React.FC<{
  * Due date and time. The chip opens quick choices — today, tomorrow, the day after, each with its
  * own time button — and a last row that opens a calendar (Jalali in Persian, Gregorian in English)
  * with a time wheel. Choosing sets the chip's caption; only a choice, "Done" or "Cancel" closes it.
- * `kind="start"` picks a card's start instead: its own captions, and no "clear" (the server puts
- * the card's creation time back on an empty start).
+ * `kind="start"` picks a card's start instead: its own captions, and its "clear" resets to the card's
+ * creation time (the server puts it back on an empty start).
  */
 export const DuePicker: React.FC<{
   /** Caption of the "clear" button instead of "Clear due date". */
@@ -568,11 +568,11 @@ export const DuePicker: React.FC<{
             {repeatRow}
 
             <div className="mt-1 flex items-center justify-between gap-2">
-              {current && !isStart ? (
+              {current ? (
                 <button
                   className={cn(
                     footButton,
-                    'flex items-center gap-1 px-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
+                    'flex items-center gap-1 px-3 text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                   onClick={() => {
                     if (repeat?.value) repeat.onChange(null)
@@ -582,7 +582,7 @@ export const DuePicker: React.FC<{
                   type="button"
                 >
                   <X aria-hidden className="size-4" />
-                  {clearLabel ?? t('card.new.clearDue')}
+                  {clearLabel ?? t(isStart ? 'card.start.reset' : 'card.new.clearDue')}
                 </button>
               ) : (
                 <span />

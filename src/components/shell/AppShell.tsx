@@ -80,7 +80,7 @@ const PlanMeter: React.FC<{ label: string; limit: number; used: number }> = ({
         <span
           className={cn(
             'tabular-nums',
-            full ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-muted-foreground',
+            full ? 'font-medium text-warning-foreground' : 'text-muted-foreground',
           )}
         >
           {t('plan.usage', { limit, used: Math.min(used, limit) })}
@@ -88,7 +88,7 @@ const PlanMeter: React.FC<{ label: string; limit: number; used: number }> = ({
       </div>
       <div className="h-1 overflow-hidden rounded-full bg-muted">
         <div
-          className={cn('h-full rounded-full', full ? 'bg-amber-500' : 'bg-foreground/50')}
+          className={cn('h-full rounded-full', full ? 'bg-warning' : 'bg-foreground/50')}
           style={{ width: `${Math.min(100, (used / limit) * 100)}%` }}
         />
       </div>
@@ -308,7 +308,7 @@ const SidebarContent: React.FC<{
           </Link>
           <Link
             aria-label={t('user.logout')}
-            className="grid size-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+            className="grid size-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             href="/logout"
             prefetch={false}
             title={t('user.logout')}

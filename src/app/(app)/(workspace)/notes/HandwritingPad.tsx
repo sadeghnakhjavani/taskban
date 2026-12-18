@@ -870,7 +870,7 @@ export const HandwritingPad: React.FC<{
     ) : saveState === 'error' ? (
       <CloudOff aria-hidden className="size-3.5 text-destructive" />
     ) : (
-      <Check aria-hidden className="size-3.5 text-emerald-500" />
+      <Check aria-hidden className="size-3.5 text-success-foreground" />
     )
 
   return createPortal(
@@ -890,7 +890,7 @@ export const HandwritingPad: React.FC<{
               {dir === 'rtl' ? <ArrowRight aria-hidden className="size-[18px]" /> : <ArrowLeft aria-hidden className="size-[18px]" />}
               {/* Autosave state, as a dot on the button: amber saving, red failed. */}
               {onSave && saveState !== 'saved' && (
-                <span aria-hidden className={cn('absolute -end-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-popover', saveState === 'saving' ? 'animate-pulse bg-amber-400' : 'bg-destructive')} />
+                <span aria-hidden className={cn('absolute -end-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-popover', saveState === 'saving' ? 'animate-pulse bg-warning' : 'bg-destructive')} />
               )}
             </button>
             <span className="sr-only" role="status">
@@ -988,7 +988,7 @@ export const HandwritingPad: React.FC<{
                   )}
                   <button
                     aria-label={t('draw.clear')}
-                    className={cn(btn, 'hover:bg-destructive/10 hover:text-destructive')}
+                    className={cn(btn, 'hover:bg-muted hover:text-foreground')}
                     disabled={!strokes.length}
                     onClick={() => (select([]), commit([]))}
                     title={t('draw.clear')}

@@ -132,7 +132,6 @@ const POPULATE = { labels: { name: true }, projects: { name: true }, users: { na
 
 const projectOut = (p: Doc, ws?: string) => ({
   archived: Boolean(p.archived),
-  color: p.color ?? null,
   description: p.description ?? null,
   id: p.id,
   name: p.name,
@@ -200,7 +199,6 @@ const projectTools: ToolDef[] = [
     action: 'create',
     description: 'Create a project in a workspace you own (your plan limits apply).',
     input: {
-      color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
       description: z.string().max(2000).optional(),
       name: z.string().min(1).max(120),
       workspaceId: id,
@@ -212,7 +210,7 @@ const projectTools: ToolDef[] = [
       await ctx.scope.workspace(args.workspaceId)
       const p = await ctx.payload.create({
         collection: 'projects',
-        data: defined({ color: args.color, description: args.description, name: args.name, workspace: args.workspaceId }) as never,
+        data: defined({ description: args.description, name: args.name, workspace: args.workspaceId }) as never,
         ...asUser(ctx),
       })
       return { result: projectOut(p), target: `projects:${p.id}` }
@@ -221,10 +219,9 @@ const projectTools: ToolDef[] = [
   },
   {
     action: 'update',
-    description: 'Rename, describe, recolor or archive a project (project admins only).',
+    description: 'Rename, describe or archive a project (project admins only).',
     input: {
       archived: z.boolean().optional(),
-      color: z.string().regex(/^#[0-9a-f]{6}$/i).optional(),
       description: z.string().max(2000).optional(),
       id,
       name: z.string().min(1).max(120).optional(),
@@ -236,7 +233,7 @@ const projectTools: ToolDef[] = [
       await ctx.scope.project(args.id)
       const p = await ctx.payload.update({
         collection: 'projects',
-        data: defined({ archived: args.archived, color: args.color, description: args.description, name: args.name }),
+        data: defined({ archived: args.archived, description: args.description, name: args.name }),
         id: args.id,
         ...asUser(ctx),
       })

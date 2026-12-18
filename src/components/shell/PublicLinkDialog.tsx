@@ -28,8 +28,8 @@ const XLogo: React.FC<{ className?: string }> = ({ className }) => (
 const TARGETS = [
   { className: 'bg-[#229ED9]', href: (url: string, text: string) => `https://t.me/share/url?url=${url}&text=${text}`, icon: Send, key: 'publicLink.telegram' },
   { className: 'bg-[#1faf54]', href: (url: string, text: string) => `https://wa.me/?text=${text}%0A${url}`, icon: WhatsApp, key: 'publicLink.whatsapp' },
-  { className: 'bg-[#c2410c]', href: (url: string, text: string) => `mailto:?subject=${text}&body=${text}%0A${url}`, icon: Mail, key: 'publicLink.email' },
-  { className: 'bg-[#6d28d9]', href: (url: string, text: string) => `sms:?&body=${text}%0A${url}`, icon: MessageSquare, key: 'publicLink.sms' },
+  { className: 'bg-neutral-600', href: (url: string, text: string) => `mailto:?subject=${text}&body=${text}%0A${url}`, icon: Mail, key: 'publicLink.email' },
+  { className: 'bg-neutral-600', href: (url: string, text: string) => `sms:?&body=${text}%0A${url}`, icon: MessageSquare, key: 'publicLink.sms' },
   { className: 'bg-black ring-1 ring-white/20', href: (url: string, text: string) => `https://x.com/intent/post?url=${url}&text=${text}`, icon: XLogo, key: 'publicLink.x' },
 ] as const
 
@@ -122,13 +122,13 @@ export const PublicLinkDialog: React.FC<{
         <div
           className={cn(
             'flex items-center gap-3 rounded-2xl border p-3 transition-colors',
-            url ? 'border-emerald-500/30 bg-emerald-500/5' : 'bg-muted/40',
+            url ? 'border-success/30 bg-success/5' : 'bg-muted/40',
           )}
         >
           <span
             className={cn(
               'grid size-10 shrink-0 place-items-center rounded-xl transition-colors',
-              url ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-muted text-muted-foreground',
+              url ? 'bg-success/15 text-success-foreground' : 'bg-muted text-muted-foreground',
             )}
           >
             <Globe aria-hidden className="size-5" />

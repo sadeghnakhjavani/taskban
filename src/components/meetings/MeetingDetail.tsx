@@ -260,7 +260,7 @@ export const MeetingDetail: React.FC<{
     </section>
   )
   const minutes = (
-    <section className={cn(card, phase !== 'upcoming' && 'border-emerald-500/30')} key="minutes">
+    <section className={cn(card, phase !== 'upcoming' && 'border-foreground/20')} key="minutes">
       {heading(FileText, t('meetings.minutes'))}
       <NoteText
         onChange={setMinutesText}
@@ -291,7 +291,7 @@ export const MeetingDetail: React.FC<{
           aria-valuenow={doneCount}
         >
           <div
-            className="h-full rounded-full bg-emerald-500 transition-[width] duration-500"
+            className="h-full rounded-full bg-primary transition-[width] duration-500"
             style={{ width: `${(doneCount / items.length) * 100}%` }}
           />
         </div>
@@ -398,7 +398,7 @@ export const MeetingDetail: React.FC<{
               )}
               <button
                 aria-label={t('meetings.actions.remove')}
-                className="grid size-8 cursor-pointer place-items-center rounded-full text-muted-foreground opacity-60 hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
+                className="grid size-8 cursor-pointer place-items-center rounded-full text-muted-foreground opacity-60 hover:bg-muted hover:text-foreground group-hover:opacity-100"
                 onClick={() => saveItems(items.filter((_, i) => i !== index))}
                 type="button"
               >
@@ -585,7 +585,7 @@ export const MeetingDetail: React.FC<{
                         className={cn(
                           'h-7 cursor-pointer rounded-full px-2.5 text-xs font-semibold transition-colors',
                           present
-                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                            ? 'bg-success/12 text-success-foreground'
                             : 'bg-muted text-muted-foreground hover:bg-muted/70',
                         )}
                         onClick={() => togglePresent(user)}
@@ -649,7 +649,7 @@ export const MeetingDetail: React.FC<{
       {dirty && (
         <div className="tb-rise sticky bottom-4 z-10 mx-auto flex w-full max-w-xl flex-wrap items-center gap-3 rounded-2xl border bg-card/95 p-3 shadow-lg backdrop-blur">
           <span className="flex items-center gap-2 text-sm font-medium">
-            <span className="size-2 rounded-full bg-amber-500" />
+            <span className="size-2 rounded-full bg-warning" />
             {t('meetings.unsaved')}
           </span>
           <span className="grow" />

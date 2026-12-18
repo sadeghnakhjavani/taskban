@@ -158,7 +158,7 @@ export default async function PublicMeetingPage({ params }: { params: Promise<{ 
                   {meeting.actionItems.map((item, i) => (
                     <li className="flex items-center gap-2.5 rounded-xl border bg-background/60 px-3 py-2" key={item.id ?? i}>
                       {item.done ? (
-                        <CheckCircle2 aria-hidden className="size-4 shrink-0 text-emerald-500" />
+                        <CheckCircle2 aria-hidden className="size-4 shrink-0 text-success-foreground" />
                       ) : (
                         <Circle aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                       )}
@@ -188,7 +188,7 @@ export default async function PublicMeetingPage({ params }: { params: Promise<{ 
                       {nameOf(user)}
                     </span>
                     {held && (
-                      <span className={cn('text-xs', present ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground')}>
+                      <span className={cn('text-xs', present ? 'text-success-foreground' : 'text-muted-foreground')}>
                         {t(present ? 'meetings.present' : 'meetings.absent')}
                       </span>
                     )}

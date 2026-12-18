@@ -61,7 +61,7 @@ export const MonthGrid: React.FC<{
             className={cn(
               'py-1 text-[0.7rem] font-semibold text-muted-foreground',
               // Friday (Persian) is the weekend.
-              locale === 'fa' && i === 6 && 'text-rose-500/80',
+              locale === 'fa' && i === 6 && 'text-destructive-foreground/80',
             )}
           >
             {d}
@@ -86,7 +86,7 @@ export const MonthGrid: React.FC<{
                       past && 'text-muted-foreground/50',
                       isToday && 'font-semibold text-primary',
                     ),
-                !selected && locale === 'fa' && day.getDay() === 5 && !past && 'text-rose-500/90',
+                !selected && locale === 'fa' && day.getDay() === 5 && !past && 'text-destructive-foreground/90',
               )}
               onClick={() => onPick(day)}
               type="button"

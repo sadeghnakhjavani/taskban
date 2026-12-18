@@ -27,7 +27,6 @@ import { cn } from '@/utilities/cn'
 export const ProjectSwitcher: React.FC<{
   current: {
     avatarUrl: null | string
-    color: null | string
     description: null | string
     id: number
     name: string
@@ -57,7 +56,7 @@ export const ProjectSwitcher: React.FC<{
       >
         <ProjectAvatar
           className="size-10 rounded-2xl text-base max-sm:size-8 max-sm:rounded-xl max-sm:text-sm"
-          color={current.color}
+         
           name={current.name}
           src={current.avatarUrl}
         />
@@ -110,7 +109,7 @@ export const ProjectSwitcher: React.FC<{
               >
                 <ProjectAvatar
                   className="size-8 rounded-xl"
-                  color={p.color}
+                 
                   name={p.name}
                   src={p.avatarUrl}
                 />

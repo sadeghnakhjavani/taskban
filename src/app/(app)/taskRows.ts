@@ -177,7 +177,6 @@ export const loadTaskRows = async (
     members,
     projects: projects.docs.map((p) => ({
       avatarUrl: avatars.get(String(relId(p.avatar))) ?? null,
-      color: p.color ?? null,
       id: p.id,
       name: p.name,
     })),

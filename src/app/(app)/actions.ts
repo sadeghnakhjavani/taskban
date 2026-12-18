@@ -134,7 +134,6 @@ export async function copyProject(projectId: number): Promise<{ error?: string; 
     const copy = await payload.create({
       collection: 'projects',
       data: {
-        color: source.color,
         description: source.description,
         name: t('project.copy.name', { name: source.name }),
       },

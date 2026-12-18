@@ -208,7 +208,7 @@ export const McpConnections: React.FC<{
                   {t('mcp.disconnect')}
                 </Button>
                 <Button
-                  className="ms-auto text-destructive hover:text-destructive"
+                  className="ms-auto text-destructive"
                   onClick={() => setRemoving(c)}
                   size="sm"
                   type="button"

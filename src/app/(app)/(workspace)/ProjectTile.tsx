@@ -36,7 +36,7 @@ export const ProjectTile: React.FC<{
   return (
     <article className="relative isolate flex flex-col gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/20">
       <div className="flex items-center gap-3">
-        <ProjectAvatar className="size-10 shrink-0 rounded-[10px] text-sm" color={project.color} name={project.name} src={project.avatarUrl} />
+        <ProjectAvatar className="size-10 shrink-0 rounded-[10px] text-sm" name={project.name} src={project.avatarUrl} />
         {/* The whole row opens the project; the buttons and links sit above this link. */}
         <Link
           className="min-w-0 flex-1 text-sm font-medium leading-6 outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
@@ -74,8 +74,8 @@ export const ProjectTile: React.FC<{
           )}
         </p>
         <span aria-label={t('projects.members', { n: project.members })} className="flex shrink-0 [&>*+*]:-ms-1.5" role="img">
-          {faces.map((p) => (
-            <Avatar className="size-6 rounded-full ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} />
+          {faces.map((p, i, all) => (
+            <Avatar className="size-6 rounded-full ring-2 ring-card" id={p.id} key={p.id} name={p.name} src={p.avatarUrl} tone={[i, all.length]} />
           ))}
         </span>
       </div>

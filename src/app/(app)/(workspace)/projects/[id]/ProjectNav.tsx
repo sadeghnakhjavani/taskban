@@ -26,7 +26,6 @@ import { toast } from 'sonner'
 
 import { copyProject, deleteProject } from '@/app/(app)/actions'
 import { useShowCovers, useShowProgress, useShowTagNames } from '@/components/board/boardPrefs'
-import { COLORS, ColorPicker } from '@/components/shell/CreateDialogs'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
 import { type AvatarValue, ProjectAvatarField } from '@/components/shell/ProjectAvatarField'
 import { Button } from '@/components/ui/button'
@@ -51,7 +50,6 @@ import { cn } from '@/utilities/cn'
 
 export type NavProject = {
   avatarUrl: null | string
-  color: null | string
   description: null | string
   id: number
   name: string
@@ -60,7 +58,7 @@ export type NavProject = {
 const toolButton =
   'flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
 
-/** Name, description, colour and picture; project admins only (the server checks too). */
+/** Name, description and picture; project admins only (the server checks too). */
 export const SettingsDialog: React.FC<{
   onOpenChange: (open: boolean) => void // eslint-disable-line no-unused-vars
   open: boolean
@@ -70,7 +68,6 @@ export const SettingsDialog: React.FC<{
   const router = useRouter()
   const [name, setName] = useState(project.name)
   const [description, setDescription] = useState(project.description ?? '')
-  const [color, setColor] = useState(project.color ?? COLORS[0]!)
   const [avatar, setAvatar] = useState<AvatarValue>({ url: project.avatarUrl })
   const [uploading, setUploading] = useState(false)
   const [pending, setPending] = useState(false)
@@ -80,7 +77,6 @@ export const SettingsDialog: React.FC<{
     if (!open) return
     setName(project.name)
     setDescription(project.description ?? '')
-    setColor(project.color ?? COLORS[0]!)
     setAvatar({ url: project.avatarUrl })
     setError(null)
   }, [open, project])
@@ -95,7 +91,6 @@ export const SettingsDialog: React.FC<{
         // `avatar.id` stays undefined (left as it is) unless it was changed here.
         body: JSON.stringify({
           avatar: avatar.id,
-          color,
           description: description.trim(),
           name: name.trim(),
         }),
@@ -144,12 +139,7 @@ export const SettingsDialog: React.FC<{
               value={description}
             />
           </div>
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-foreground/80">{t('project.color')}</span>
-            <ColorPicker onChange={setColor} value={color} />
-          </div>
           <ProjectAvatarField
-            color={color}
             name={name}
             onChange={setAvatar}
             onUploading={setUploading}
@@ -411,7 +401,7 @@ export const ProjectNav: React.FC<{
           >
             <ProjectAvatar
               className="size-7 rounded-lg text-xs"
-              color={project.color}
+             
               name={project.name}
               src={project.avatarUrl}
             />
@@ -525,7 +515,7 @@ export const ProjectNav: React.FC<{
             aria-label={t('project.delete')}
             className={cn(
               toolButton,
-              'size-9 justify-center px-0 hover:text-destructive max-sm:hidden',
+              'size-9 justify-center px-0 hover:text-foreground max-sm:hidden',
             )}
             onClick={() => setDeleting(true)}
             title={t('project.delete')}

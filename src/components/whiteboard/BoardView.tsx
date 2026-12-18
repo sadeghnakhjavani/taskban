@@ -38,14 +38,14 @@ export const Presence: React.FC<{ presence: EditorPresence | null }> = ({ presen
       <span
         className={cn(
           'size-2 rounded-full',
-          presence.status === 'open' ? 'tb-online bg-emerald-500' : presence.status === 'connecting' ? 'bg-amber-400' : 'bg-muted-foreground/40',
+          presence.status === 'open' ? 'tb-online bg-success' : presence.status === 'connecting' ? 'bg-warning' : 'bg-muted-foreground/40',
         )}
         title={t(`whiteboard.live.${presence.status}`)}
       />
       <div className="flex -space-x-2 rtl:space-x-reverse">
-        {shown.map((m) => (
+        {shown.map((m, i, all) => (
           <span className="rounded-full ring-2" key={m.userId} style={{ ['--tw-ring-color' as string]: m.color }} title={m.name}>
-            <Avatar className="size-7" id={m.userId} name={m.name} src={m.avatar} />
+            <Avatar className="size-7" id={m.userId} name={m.name} src={m.avatar} tone={[i, all.length]} />
           </span>
         ))}
         {list.length > shown.length && (
@@ -133,7 +133,7 @@ export const BoardView: React.FC<{
     <>
           <button aria-label={t('whiteboard.link.title')} className={btn} onClick={() => setLinkOpen(true)} title={t('whiteboard.link.title')} type="button">
             <Link2 aria-hidden className="size-[18px]" />
-            {token && <span aria-hidden className="absolute end-1 top-1 size-2 rounded-full bg-emerald-500 ring-2 ring-popover" />}
+            {token && <span aria-hidden className="absolute end-1 top-1 size-2 rounded-full bg-success ring-2 ring-popover" />}
           </button>
           <ShareButton
             collection="whiteboards"
@@ -164,7 +164,7 @@ export const BoardView: React.FC<{
         {dir === 'rtl' ? <ArrowRight aria-hidden className="size-[18px]" /> : <ArrowLeft aria-hidden className="size-[18px]" />}
         {/* Autosave state, as a dot on the button: amber saving, red failed. */}
         {saving !== 'saved' && (
-          <span aria-hidden className={cn('absolute -end-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-popover', saving === 'error' ? 'bg-destructive' : 'animate-pulse bg-amber-400')} />
+          <span aria-hidden className={cn('absolute -end-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-popover', saving === 'error' ? 'bg-destructive' : 'animate-pulse bg-warning')} />
         )}
       </button>
       <span className="sr-only" role="status">
@@ -184,7 +184,7 @@ export const BoardView: React.FC<{
       />
       {unsaved && (
         <button
-          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-destructive/10 px-2 py-1 text-xs font-semibold whitespace-nowrap text-destructive hover:bg-destructive/20"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-destructive/10 px-2 py-1 text-xs font-semibold whitespace-nowrap text-destructive hover:bg-muted"
           onClick={() => setWarn(true)}
           type="button"
         >

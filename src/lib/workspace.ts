@@ -29,7 +29,6 @@ export type Teammate = {
 }
 
 export type WorkspaceSummary = {
-  color: null | string
   id: number
   logoUrl: null | string
   name: string
@@ -38,7 +37,6 @@ export type WorkspaceSummary = {
 
 export type WorkspaceProject = {
   avatarUrl: null | string
-  color: null | string
   description: null | string
   id: number
   pinned: boolean
@@ -53,7 +51,6 @@ export type WorkspaceProject = {
 
 const toProject = (p: Project, pinned: Set<string>, avatars: Map<string, string>): WorkspaceProject => ({
   avatarUrl: avatars.get(String(relId(p.avatar))) ?? null,
-  color: p.color ?? null,
   description: p.description ?? null,
   id: p.id,
   pinned: pinned.has(String(p.id)),
@@ -69,7 +66,6 @@ export const mediaUrl = (value: unknown) =>
   typeof value === 'object' && value ? ((value as Media).url ?? null) : null
 
 const toSummary = (ws: WorkspaceDoc, role: WorkspaceRole): WorkspaceSummary => ({
-  color: ws.color ?? null,
   id: ws.id,
   logoUrl: mediaUrl(ws.logo),
   name: ws.name,

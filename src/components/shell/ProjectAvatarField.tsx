@@ -16,12 +16,11 @@ export type AvatarValue = { id?: null | number; url: null | string }
 /* eslint-disable no-unused-vars */
 /** Picks a project's picture; it is uploaded at once and saved with the form. */
 export const ProjectAvatarField: React.FC<{
-  color: string
   name: string
   onChange: (value: AvatarValue) => void
   onUploading: (uploading: boolean) => void
   value: AvatarValue
-}> = ({ color, name, onChange, onUploading, value }) => {
+}> = ({ name, onChange, onUploading, value }) => {
   /* eslint-enable no-unused-vars */
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
@@ -44,7 +43,7 @@ export const ProjectAvatarField: React.FC<{
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium text-foreground/80">{t('project.avatar')}</span>
       <div className="flex items-center gap-3">
-        <ProjectAvatar className="size-14 rounded-2xl text-lg" color={color} name={name || '?'} src={value.url} />
+        <ProjectAvatar className="size-14 rounded-2xl text-lg" name={name || '?'} src={value.url} />
         <Button asChild className="h-10 rounded-xl" variant="outline">
           <label className="cursor-pointer">
             {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <ImageUp aria-hidden className="size-4" />}

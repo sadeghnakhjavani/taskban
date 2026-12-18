@@ -170,7 +170,7 @@ export const ConnectionForm: React.FC<{
             })}
           </div>
         )}
-        {needsWorkspace && <p className="text-xs leading-5 text-amber-600 dark:text-amber-400">{t('mcp.workspaces.none')}</p>}
+        {needsWorkspace && <p className="text-xs leading-5 text-warning-foreground">{t('mcp.workspaces.none')}</p>}
       </Field>
 
       <Field

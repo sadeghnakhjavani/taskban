@@ -91,7 +91,7 @@ export default async function WhiteboardsPage({
       preview: board.preview ?? null,
       project: (() => {
         const p = workspace.projects.find((x) => sameId(x.id, relId(board.project)))
-        return p ? { avatarUrl: p.avatarUrl, color: p.color, name: p.name } : null
+        return p ? { avatarUrl: p.avatarUrl, name: p.name } : null
       })(),
       shareToken: board.shareToken ?? null,
       shares: (board.shares ?? []).map((s) => ({

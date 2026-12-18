@@ -43,7 +43,7 @@ import {
   projectCards,
 } from '@/app/(app)/cardActions'
 import { Avatar } from '@/components/shell/Avatar'
-import { ProjectLabel } from '@/components/shell/ProjectAvatar'
+import { ProjectAvatar, ProjectLabel } from '@/components/shell/ProjectAvatar'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -271,9 +271,6 @@ const Section: React.FC<{
   </section>
 )
 
-const projectColor = (color: null | string) =>
-  color && /^#[0-9a-f]{3,8}$/i.test(color) ? color : 'var(--primary)'
-
 /** Where a card is moved: another project of the same workspace (its status is kept). */
 type MoveTarget = { label: string; projectId: number }
 
@@ -342,10 +339,10 @@ const MoveDialog: React.FC<{
                 <SelectContent>
                   {destinations.map((p) => (
                     <SelectItem key={p.id} value={String(p.id)}>
-                      <ProjectIcon
-                        aria-hidden
-                        className="size-4 shrink-0"
-                        style={{ color: projectColor(p.color) }}
+                      <ProjectAvatar
+                        className="size-5 rounded-md text-[0.55rem]"
+                        name={p.name}
+                        src={p.avatarUrl}
                       />
                       <span dir="auto">{p.name}</span>
                       {p.id === currentProjectId && (
@@ -359,7 +356,7 @@ const MoveDialog: React.FC<{
               </Select>
             </div>
             {!unchanged && (
-              <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs leading-6 text-amber-700 dark:text-amber-300">
+              <p className="rounded-xl bg-warning/10 px-3 py-2 text-xs leading-6 text-warning-foreground">
                 {t('card.move.otherProject')}
               </p>
             )}
@@ -474,7 +471,7 @@ export const CardDialog: React.FC<{
    */
   projectChoice?: {
     onChange: (id: number) => void // eslint-disable-line no-unused-vars
-    projects: { avatarUrl?: null | string; color?: null | string; id: number; name: string }[]
+    projects: { avatarUrl?: null | string; id: number; name: string }[]
   }
 }> = ({
   canEdit,
@@ -510,6 +507,8 @@ export const CardDialog: React.FC<{
   const [checklist, setChecklist] = useState<{ id?: string; title: string } | null>(null)
   const [items, setItems] = useState<Item[]>([])
   const [draft, setDraft] = useState('')
+  /** The checklist item being edited in place, and its text so far. */
+  const [editItem, setEditItem] = useState<{ key: number; text: string } | null>(null)
   const [assignees, setAssignees] = useState<number[]>(editing || !amMember ? [] : [meId])
   const [labels, setLabels] = useState<number[]>([])
   const [status, setStatus] = useState<TaskStatus>(initialStatus)
@@ -714,6 +713,13 @@ export const CardDialog: React.FC<{
     if (!text) return
     setItems((all) => [...all, { done: false, key: nextKey.current++, text }])
     setDraft('')
+  }
+
+  const commitEdit = () => {
+    if (!editItem) return
+    const text = editItem.text.trim()
+    if (text) setItems((all) => all.map((x) => (x.key === editItem.key ? { ...x, text } : x)))
+    setEditItem(null)
   }
 
   const takenLabel = (name: string) =>
@@ -1142,8 +1148,8 @@ export const CardDialog: React.FC<{
           className={cn(
             'flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.7rem] font-medium',
             approved
-              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+              ? 'bg-success/15 text-success-foreground'
+              : 'bg-warning/15 text-warning-foreground',
           )}
         >
           <BadgeCheck aria-hidden className="size-3.5" />
@@ -1289,7 +1295,7 @@ export const CardDialog: React.FC<{
                   {t('draft.back')}
                 </Button>
                 <Button
-                  className="h-10 rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  className="h-10 rounded-xl text-destructive hover:bg-muted"
                   onClick={discardDraft}
                   type="button"
                   variant="ghost"
@@ -1414,12 +1420,12 @@ export const CardDialog: React.FC<{
                 </div>
                 {offer && !readOnly && !loading && (
                   <div
-                    className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3 py-2"
+                    className="flex flex-wrap items-center gap-2 rounded-2xl border border-warning/30 bg-warning/10 px-3 py-2"
                     role="status"
                   >
                     <PencilLine
                       aria-hidden
-                      className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                      className="size-4 shrink-0 text-warning-foreground"
                     />
                     <span className="min-w-0 flex-1 text-xs font-medium max-sm:basis-[calc(100%-1.75rem)]">
                       {t(editing ? 'draft.found' : 'draft.foundNew', {
@@ -1459,10 +1465,10 @@ export const CardDialog: React.FC<{
                   </p>
                 )}
                 {amApprover && status === 'done' && !loading && (
-                  <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-500/10 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-success/10 px-4 py-3">
                     <BadgeCheck
                       aria-hidden
-                      className="size-5 text-emerald-600 dark:text-emerald-400"
+                      className="size-5 text-success-foreground"
                     />
                     <span className="min-w-0 flex-1 text-sm leading-6">
                       {t(
@@ -1708,6 +1714,12 @@ export const CardDialog: React.FC<{
                                   </DropdownMenuCheckboxItem>
                                 ))
                               )}
+                              {deps.length > 0 && (
+                                <DropdownMenuItem className="mt-1 border-t rounded-t-none text-muted-foreground" onSelect={() => setDeps([])}>
+                                  <X aria-hidden className="size-4" />
+                                  {t('card.clearAll')}
+                                </DropdownMenuItem>
+                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </Field>
@@ -1840,13 +1852,14 @@ export const CardDialog: React.FC<{
                         >
                           {chosenMembers.length ? (
                             <span className="flex items-center -space-x-1.5">
-                              {chosenMembers.slice(0, 5).map((m) => (
+                              {chosenMembers.slice(0, 5).map((m, i, all) => (
                                 <Avatar
                                   key={m.id}
                                   className="size-8"
                                   id={m.id}
                                   name={m.name}
                                   src={m.avatarUrl}
+                                  tone={[i, all.length]}
                                 />
                               ))}
                               {chosenMembers.length > 5 && (
@@ -1892,6 +1905,12 @@ export const CardDialog: React.FC<{
                               )}
                             </DropdownMenuCheckboxItem>
                           ))}
+                          {assignees.length > 0 && (
+                            <DropdownMenuItem className="mt-1 border-t rounded-t-none text-muted-foreground" onSelect={() => setAssignees([])}>
+                              <X aria-hidden className="size-4" />
+                              {t('card.clearAll')}
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </Field>
@@ -1914,16 +1933,17 @@ export const CardDialog: React.FC<{
                         >
                           {chosenApprovers.length ? (
                             <span className="flex items-center -space-x-1.5">
-                              {chosenApprovers.slice(0, 5).map((m) => (
+                              {chosenApprovers.slice(0, 5).map((m, i, all) => (
                                 <span key={m.id} className="relative">
                                   <Avatar
                                     className="size-8"
                                     id={m.id}
                                     name={m.name}
                                     src={m.avatarUrl}
+                                    tone={[i, all.length]}
                                   />
                                   {approvals.includes(m.id) && (
-                                    <span className="absolute -end-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-emerald-500 text-white ring-2 ring-background">
+                                    <span className="absolute -end-0.5 -bottom-0.5 grid size-4 place-items-center rounded-full bg-success text-white ring-2 ring-background">
                                       <Check aria-hidden className="size-2.5" strokeWidth={3} />
                                     </span>
                                   )}
@@ -1962,6 +1982,12 @@ export const CardDialog: React.FC<{
                               )}
                             </DropdownMenuCheckboxItem>
                           ))}
+                          {approvers.length > 0 && (
+                            <DropdownMenuItem className="mt-1 border-t rounded-t-none text-muted-foreground" onSelect={() => setApprovers([])}>
+                              <X aria-hidden className="size-4" />
+                              {t('card.clearAll')}
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </Field>
@@ -2026,7 +2052,7 @@ export const CardDialog: React.FC<{
                       {items.length > 0 && (
                         <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                           <div
-                            className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
+                            className="h-full rounded-full bg-primary transition-[width] duration-300"
                             style={{ width: `${(doneItems / items.length) * 100}%` }}
                           />
                         </div>
@@ -2043,8 +2069,8 @@ export const CardDialog: React.FC<{
                                 className={cn(
                                   'grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border-2 transition-colors disabled:cursor-default',
                                   item.done
-                                    ? 'border-emerald-500 bg-emerald-500 text-white'
-                                    : 'border-muted-foreground/40 hover:border-emerald-500',
+                                    ? 'border-success bg-success text-white'
+                                    : 'border-muted-foreground/40 hover:border-success',
                                 )}
                                 disabled={readOnly}
                                 onClick={() =>
@@ -2060,19 +2086,54 @@ export const CardDialog: React.FC<{
                                   <Check aria-hidden className="size-3.5" strokeWidth={3} />
                                 )}
                               </button>
-                              <span
-                                className={cn(
-                                  'min-w-0 flex-1 [overflow-wrap:anywhere]',
-                                  item.done &&
-                                    'text-muted-foreground line-through decoration-foreground/30',
-                                )}
-                              >
-                                {item.text}
-                              </span>
+                              {editItem?.key === item.key ? (
+                                <input
+                                  aria-label={t('card.new.editItem')}
+                                  autoFocus
+                                  className="min-h-8 min-w-0 flex-1 rounded-lg bg-background px-2 text-sm outline-none ring-1 ring-border focus:ring-ring"
+                                  dir="auto"
+                                  maxLength={300}
+                                  onBlur={commitEdit}
+                                  onChange={(e) => setEditItem({ key: item.key, text: e.target.value })}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault()
+                                      commitEdit()
+                                    } else if (e.key === 'Escape') {
+                                      e.preventDefault()
+                                      e.stopPropagation()
+                                      setEditItem(null)
+                                    }
+                                  }}
+                                  value={editItem.text}
+                                />
+                              ) : (
+                                <span
+                                  className={cn(
+                                    'min-w-0 flex-1 [overflow-wrap:anywhere]',
+                                    !readOnly && 'cursor-text',
+                                    item.done &&
+                                      'text-muted-foreground line-through decoration-foreground/30',
+                                  )}
+                                  onClick={() => !readOnly && setEditItem({ key: item.key, text: item.text })}
+                                >
+                                  {item.text}
+                                </span>
+                              )}
+                              {!readOnly && editItem?.key !== item.key && (
+                                <button
+                                  aria-label={t('card.new.editItem')}
+                                  className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                                  onClick={() => setEditItem({ key: item.key, text: item.text })}
+                                  type="button"
+                                >
+                                  <Pencil aria-hidden className="size-4" />
+                                </button>
+                              )}
                               {!readOnly && (
                                 <button
                                   aria-label={t('card.new.removeItem')}
-                                  className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-destructive/10 [@media(hover:none)]:opacity-100 hover:text-destructive focus-visible:opacity-100"
+                                  className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted [@media(hover:none)]:opacity-100 hover:text-foreground focus-visible:opacity-100"
                                   onClick={() =>
                                     setItems((all) => all.filter((x) => x.key !== item.key))
                                   }
@@ -2369,7 +2430,7 @@ export const CardDialog: React.FC<{
                   >
                     <Button
                       aria-label={t('card.delete')}
-                      className="h-11 w-full rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40 sm:w-auto"
+                      className="h-11 w-full rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 sm:w-auto"
                       disabled={!canDelete || pending}
                       onClick={() => setConfirmDelete(true)}
                       type="button"

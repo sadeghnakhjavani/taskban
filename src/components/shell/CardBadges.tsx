@@ -31,7 +31,7 @@ export const ProjectFoot: React.FC<{
   >
     <ProjectAvatar
       className="size-5 rounded-md text-[0.55rem]"
-      color={project.color ?? null}
+     
       name={project.name}
       src={project.avatarUrl}
     />

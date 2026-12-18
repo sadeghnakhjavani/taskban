@@ -27,9 +27,9 @@ const SCALE: Record<Zoom, { cap: number; day: number; pad: number }> = {
 }
 
 const DAY_MS = 86_400_000
-const OVERDUE_COLOR = '#ef4444'
+const OVERDUE_COLOR = 'var(--destructive)'
 /** Cards with no due day: their group and markers, apart from every status colour. */
-const NO_DUE_COLOR = '#a3a3a3'
+const NO_DUE_COLOR = 'var(--muted-foreground)'
 const addDays = (date: Date, n: number) => {
   const d = new Date(date)
   d.setDate(d.getDate() + n)

@@ -196,7 +196,7 @@ export const ProjectsTable: React.FC<{
             className="flex min-w-48 items-center gap-3 font-medium hover:underline"
             href={`/projects/${p.id}`}
           >
-            <ProjectAvatar color={p.color} name={p.name} src={p.avatarUrl} />
+            <ProjectAvatar name={p.name} src={p.avatarUrl} />
             <span className="[overflow-wrap:anywhere]" dir={dir}>
               {p.name}
             </span>
@@ -218,13 +218,14 @@ export const ProjectsTable: React.FC<{
               title={t('projects.members', { n: p.members })}
             >
               <span className="flex [&>*+*]:-ms-1.5">
-                {faces.map((person) => (
+                {faces.map((person, i, all) => (
                   <Avatar
                     className="size-7 rounded-full ring-2 ring-card"
                     id={person.id}
                     key={person.id}
                     name={person.name}
                     src={person.avatarUrl}
+                    tone={[i, all.length]}
                   />
                 ))}
               </span>

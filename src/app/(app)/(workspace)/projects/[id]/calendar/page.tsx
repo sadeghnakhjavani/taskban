@@ -64,7 +64,6 @@ export default async function ProjectCalendarPage({ params }: { params: Promise<
       isAdmin={role === 'admin'}
       projectId={id}
       projectName={project.name}
-      color={project.color ?? null}
     />
   )
 }

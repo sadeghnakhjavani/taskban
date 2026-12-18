@@ -9,26 +9,26 @@ export const PRIORITY_RANK: Record<Priority, number> = { high: 1, low: 3, medium
 
 /** Dot colour (lists, filters). */
 export const PRIORITY_DOT: Record<Priority, string> = {
-  high: 'bg-orange-500',
-  low: 'bg-neutral-300 dark:bg-neutral-600',
-  medium: 'bg-neutral-500',
-  urgent: 'bg-rose-500',
+  high: 'bg-warning',
+  low: 'bg-foreground/20',
+  medium: 'bg-foreground/40',
+  urgent: 'bg-destructive',
 }
 
 /** Chip colours (card face, card form): tinted background and matching text. */
 export const PRIORITY_CHIP: Record<Priority, string> = {
-  high: 'bg-orange-500/12 text-orange-700 dark:text-orange-300',
+  high: 'bg-warning/12 text-warning-foreground',
   low: 'bg-muted text-muted-foreground',
   medium: 'bg-muted text-foreground',
-  urgent: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
+  urgent: 'bg-destructive/12 text-destructive-foreground',
 }
 
 /** Flag colours (the flag before a board card's title). */
 export const PRIORITY_FLAG: Record<Priority, string> = {
-  high: 'fill-orange-500 text-orange-500',
-  low: 'fill-neutral-300 text-neutral-300 dark:fill-neutral-600 dark:text-neutral-600',
-  medium: 'fill-neutral-500 text-neutral-500',
-  urgent: 'fill-rose-500 text-rose-500',
+  high: 'fill-warning text-warning',
+  low: 'fill-foreground/20 text-foreground/20',
+  medium: 'fill-foreground/40 text-foreground/40',
+  urgent: 'fill-destructive text-destructive',
 }
 
 export const PRIORITY_LABEL: Record<Priority, MessageKey> = {

@@ -228,7 +228,7 @@ export const LoginForm: React.FC = () => {
                       focused && 'border-ring ring-2 ring-ring/50',
                       status === 'error' && 'border-destructive bg-destructive/10 text-destructive',
                       status === 'success' &&
-                        'border-emerald-500 bg-emerald-500/10 text-emerald-500 motion-safe:animate-[otp-pop_300ms_ease-out_both]',
+                        'border-success bg-success/10 text-success-foreground motion-safe:animate-[otp-pop_300ms_ease-out_both]',
                     )}
                     style={status === 'success' ? { animationDelay: `${index * 40}ms` } : undefined}
                   >
@@ -265,7 +265,7 @@ export const LoginForm: React.FC = () => {
               </>
             )}
             {status === 'success' && (
-              <span className="flex items-center gap-2 font-medium text-emerald-500">
+              <span className="flex items-center gap-2 font-medium text-success-foreground">
                 <Check aria-hidden className="size-5" strokeWidth={3} />
                 {t('login.verified')}
               </span>
@@ -285,7 +285,7 @@ export const LoginForm: React.FC = () => {
                 type="button"
               >
                 {copied ? (
-                  <Check aria-hidden className="size-4 text-emerald-600" />
+                  <Check aria-hidden className="size-4 text-success-foreground" />
                 ) : (
                   <Copy aria-hidden className="size-4" />
                 )}

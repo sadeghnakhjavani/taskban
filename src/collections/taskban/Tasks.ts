@@ -340,15 +340,18 @@ export const Tasks: CollectionConfig = {
       fields: [
         {
           // When work on the card starts (the Gantt bar's left end). Never empty: it is the
-          // moment the card was made unless someone picks another. An empty value keeps the
-          // start the card had (or its creation time).
+          // moment the card was made unless someone picks another. An explicit null resets it to
+          // the creation time; a missing value keeps the start the card had.
           name: 'startDate',
           type: 'date',
           index: true,
           hooks: {
             beforeChange: [
               ({ originalDoc, value }) =>
-                value || originalDoc?.startDate || originalDoc?.createdAt || new Date().toISOString(),
+                value ||
+                (value === null ? undefined : originalDoc?.startDate) ||
+                originalDoc?.createdAt ||
+                new Date().toISOString(),
             ],
           },
         },

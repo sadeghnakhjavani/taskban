@@ -202,7 +202,7 @@ export const MindmapScreen: React.FC<{
             aria-hidden
             className={cn(
               'absolute -end-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-popover',
-              state === 'error' ? 'bg-destructive' : 'animate-pulse bg-amber-400',
+              state === 'error' ? 'bg-destructive' : 'animate-pulse bg-warning',
             )}
           />
         )}
@@ -268,7 +268,7 @@ export const MindmapScreen: React.FC<{
               <MindmapLinkButton id={id} title={title} token={shareToken} />
               <button
                 aria-label={t('list.trash.move')}
-                className={cn(btn, 'hover:bg-destructive/10 hover:text-destructive')}
+                className={cn(btn, 'hover:bg-muted hover:text-foreground')}
                 disabled={leaving}
                 onClick={remove}
                 title={t('list.trash.move')}

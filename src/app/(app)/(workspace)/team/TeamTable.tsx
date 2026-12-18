@@ -58,7 +58,7 @@ const ProjectChip: React.FC<{ project: WorkspaceProject }> = ({ project }) => (
   >
     <ProjectAvatar
       className="size-5 rounded-md text-[0.55rem]"
-      color={project.color}
+     
       name={project.name}
       src={project.avatarUrl}
     />
@@ -97,7 +97,7 @@ const AssignList: React.FC<{ person: Teammate; projects: WorkspaceProject[] }> =
           />
           <ProjectAvatar
             className="size-5 rounded-md text-[0.55rem]"
-            color={project.color}
+           
             name={project.name}
             src={project.avatarUrl}
           />
@@ -168,7 +168,7 @@ const PersonCard: React.FC<{
           aria-label={t('team.call', { name: who })}
           className={cn(
             iconButton,
-            'hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400',
+            'hover:bg-success/10 hover:text-success-foreground',
           )}
           href={`tel:${p.mobile}`}
         >
@@ -365,7 +365,7 @@ export const TeamTable: React.FC<{
                 aria-label={t('team.call', { name: p.name || digits(localMobile(p.mobile)) })}
                 className={cn(
                   iconButton,
-                  'hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400',
+                  'hover:bg-success/10 hover:text-success-foreground',
                 )}
                 href={`tel:${p.mobile}`}
                 title={t('team.call', { name: p.name || digits(localMobile(p.mobile)) })}
@@ -378,7 +378,7 @@ export const TeamTable: React.FC<{
                 aria-label={t('team.remove')}
                 className={cn(
                   iconButton,
-                  'hover:bg-destructive/10 hover:text-destructive-foreground',
+                  'hover:bg-muted hover:text-foreground',
                 )}
                 disabled={pending}
                 onClick={() => onRemove(p.id)}
@@ -426,7 +426,7 @@ export const TeamTable: React.FC<{
           icon: (
             <ProjectAvatar
               className="size-5 rounded-md text-[0.55rem]"
-              color={p.color}
+             
               name={p.name}
               src={p.avatarUrl}
             />

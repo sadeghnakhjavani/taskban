@@ -8,6 +8,7 @@ import React from 'react'
 import { isWorkspaceOwner } from '@/access/taskban/roles'
 import { TRASH_DAYS } from '@/collections/taskban/Projects'
 import { EmptyState, PageHeader } from '@/components/shell/Page'
+import { mediaUrl } from '@/lib/workspace'
 
 import { pageContext } from '../session'
 import { TrashList } from './TrashList'
@@ -36,14 +37,14 @@ export default async function TrashPage() {
 
   const { docs } = await payload.find({
     collection: 'projects',
-    depth: 0,
+    depth: 1,
     overrideAccess: true,
     pagination: false,
     sort: '-trashedAt',
     where: { and: [{ workspace: { equals: workspace.active.id } }, { trashedAt: { exists: true } }] },
   })
   const projects = docs.map((p) => ({
-    color: p.color ?? null,
+    avatarUrl: mediaUrl(p.avatar),
     daysLeft: Math.max(0, Math.ceil((new Date(p.trashedAt!).getTime() + TRASH_DAYS * DAY - Date.now()) / DAY)),
     id: p.id,
     name: p.name,

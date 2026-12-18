@@ -22,8 +22,8 @@ import { getPayload, type Where } from 'payload'
 import React from 'react'
 
 import { relId } from '@/access/taskban/roles'
-import { type Priority, PRIORITIES, PRIORITY_LABEL } from '@/components/board/priority'
-import { STATUS_LABEL, STATUSES, type TaskStatus } from '@/components/board/status'
+import { PRIORITIES, PRIORITY_DOT, PRIORITY_LABEL } from '@/components/board/priority'
+import { STATUS_COLOR, STATUS_LABEL, STATUSES } from '@/components/board/status'
 import { Avatar } from '@/components/shell/Avatar'
 import { Card, EmptyState, PageHeader } from '@/components/shell/Page'
 import { ProjectAvatar } from '@/components/shell/ProjectAvatar'
@@ -49,21 +49,6 @@ const ACTION_ICON: Record<string, { icon: LucideIcon; tone: string }> = {
   create: { icon: Plus, tone: 'bg-muted text-muted-foreground' },
   delete: { icon: Trash2, tone: 'bg-muted text-destructive-foreground' },
   update: { icon: Pencil, tone: 'bg-muted text-muted-foreground' },
-}
-
-/** Status shares in the dashboard's monochrome scale; done is the strongest. */
-const STATUS_TONE: Record<TaskStatus, string> = {
-  doing: 'color-mix(in oklab, var(--foreground) 55%, transparent)',
-  done: 'var(--primary)',
-  todo: 'color-mix(in oklab, var(--foreground) 25%, transparent)',
-}
-
-/** Priority bars in the dashboard's monochrome scale: the more pressing, the stronger. */
-const PRIORITY_BAR: Record<Priority, string> = {
-  high: 'bg-foreground/60',
-  low: 'bg-foreground/20',
-  medium: 'bg-foreground/40',
-  urgent: 'bg-primary',
 }
 
 const Widget: React.FC<{ children: React.ReactNode; className?: string; hint?: string; title: string }> = ({
@@ -335,7 +320,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
               <>
                 <div aria-hidden className="tb-grow-x flex h-3 gap-[2px] overflow-hidden rounded-full">
                   {STATUSES.filter((s) => report.status[s]).map((s) => (
-                    <span key={s} style={{ background: STATUS_TONE[s], flexGrow: report.status[s] }} title={`${t(STATUS_LABEL[s])}: ${num(report.status[s])}`} />
+                    <span key={s} style={{ background: STATUS_COLOR[s], flexGrow: report.status[s] }} title={`${t(STATUS_LABEL[s])}: ${num(report.status[s])}`} />
                   ))}
                 </div>
                 <ul className="mt-3 flex flex-col gap-1.5 text-sm">
@@ -345,7 +330,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                         className="-mx-1.5 flex items-center gap-2 rounded-lg px-1.5 hover:bg-accent"
                         href={open({ stage: [s], status: s === 'done' ? [] : ['open'] })}
                       >
-                      <span aria-hidden className="size-2.5 rounded-full" style={{ background: STATUS_TONE[s] }} />
+                      <span aria-hidden className="size-2.5 rounded-full" style={{ background: STATUS_COLOR[s] }} />
                       <span className="flex-1">{t(STATUS_LABEL[s])}</span>
                       <span className="font-semibold tabular-nums">{num(report.status[s])}</span>
                       <span className="w-10 text-end text-xs text-muted-foreground tabular-nums">{asPercent.format(percent(report.status[s], statusTotal) / 100)}</span>
@@ -363,7 +348,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                       >
                       <span className="w-14 shrink-0">{t(PRIORITY_LABEL[p])}</span>
                       <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                        <span className={cn('tb-grow-x block h-full rounded-full', PRIORITY_BAR[p])} style={{ width: `${(report.priority[p] / priorityPeak) * 100}%` }} />
+                        <span className={cn('tb-grow-x block h-full rounded-full', PRIORITY_DOT[p])} style={{ width: `${(report.priority[p] / priorityPeak) * 100}%` }} />
                       </span>
                       <span className="w-7 text-end font-semibold tabular-nums">{num(report.priority[p])}</span>
                       </Link>
@@ -399,9 +384,9 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                           <span className="block truncate text-xs text-muted-foreground">{project?.name}</span>
                         </span>
                         <span className="flex shrink-0 -space-x-1.5">
-                          {(task.assignees ?? []).slice(0, 2).map((a) => {
+                          {(task.assignees ?? []).slice(0, 2).map((a, i, all) => {
                             const id = Number(relId(a))
-                            return <Avatar className="size-6 ring-2 ring-card" id={id} key={id} name={personName(id)} src={people.get(id)?.avatarUrl} />
+                            return <Avatar className="size-6 ring-2 ring-card" id={id} key={id} name={personName(id)} src={people.get(id)?.avatarUrl} tone={[i, all.length]} />
                           })}
                         </span>
                         <span className={cn('shrink-0 text-sm tabular-nums', late && 'text-destructive-foreground')}>
@@ -478,7 +463,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                         </span>
                         <span aria-hidden className="block h-2 overflow-hidden rounded-full bg-muted">
                         <span className="tb-grow-x flex h-full gap-[2px]">
-                          <span className="rounded-full bg-destructive" style={{ width: `${(l.overdue / loadPeak) * 100}%` }} />
+                          <span className="rounded-full bg-foreground/40" style={{ width: `${(l.overdue / loadPeak) * 100}%` }} />
                           <span className="rounded-full bg-primary" style={{ width: `${((l.open - l.overdue) / loadPeak) * 100}%` }} />
                         </span>
                         </span>
@@ -493,7 +478,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
             </Widget>
           )}
 
-          <Widget className="col-span-full" hint={rangeHint} title={own('projects')}>
+          <Widget className="col-span-full lg:col-span-3" hint={rangeHint} title={own('projects')}>
             <div className="-mx-5 overflow-x-auto sm:-mx-6">
               <table className="w-full min-w-[40rem] text-sm">
                 <thead className="border-b text-xs text-muted-foreground">
@@ -516,7 +501,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
                         <tr className="border-b last:border-0 hover:bg-muted/40" key={p.id}>
                           <td className="py-2.5 ps-6 pe-3">
                             <Link className="flex items-center gap-2 font-medium hover:text-primary" href={`/projects/${p.id}`}>
-                              <ProjectAvatar className="size-7 rounded-lg text-[0.6rem]" color={p.color} name={p.name} src={p.avatarUrl} />
+                              <ProjectAvatar className="size-7 rounded-lg text-[0.6rem]" name={p.name} src={p.avatarUrl} />
                               <span className="max-w-56 truncate">{p.name}</span>
                             </Link>
                           </td>
@@ -548,9 +533,9 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
             </div>
           </Widget>
 
-          <Widget className="col-span-full" title={own('activity')}>
+          <Widget className="col-span-full lg:col-span-3" title={own('activity')}>
             {feed.docs.length ? (
-              <ul className="grid grid-cols-[minmax(0,1fr)] gap-x-8 md:grid-cols-2">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-x-8">
                 {feed.docs.map((a) => {
                   const action = ACTION_ICON[a.action] ?? ACTION_ICON.update!
                   const EntityIcon = ENTITY_ICON[a.entityType] ?? ListPlus

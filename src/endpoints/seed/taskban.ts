@@ -37,22 +37,22 @@ const PEOPLE: [mobile: string, name: string][] = [
 
 type Kind = 'app' | 'data' | 'ops' | 'site'
 
-const PROJECTS: { aliases?: string[]; color: string; kind: Kind; name: string }[] = [
-  { name: 'اپ تلویزیون اکوایران', aliases: ['اپلیکیشن تلویزیون اکوایران'], color: '#ef4444', kind: 'app' },
-  { name: 'باز طراحی سایت دنیای اقتصاد', color: '#3b82f6', kind: 'site' },
-  { name: 'باز طراحی سایت اقتصادنیوز', color: '#f97316', kind: 'site' },
-  { name: 'داشبورد تحلیل شبکه های اجتماعی', color: '#8b5cf6', kind: 'data' },
-  { name: 'امور روزانه مدیریت تکنولوژی', color: '#64748b', kind: 'ops' },
-  { name: 'باز طراحی سوپر اپ دنیای اقتصاد', color: '#0ea5e9', kind: 'app' },
-  { name: 'چی چند کجا', color: '#10b981', kind: 'app' },
-  { name: 'باز طراحی سایت انتشارات دنیای اقتصاد', color: '#a16207', kind: 'site' },
-  { name: 'باز طراحی سایت مرکز همایش ها', color: '#ec4899', kind: 'site' },
-  { name: 'سامانه اشتراک و پرداخت', color: '#14b8a6', kind: 'data' },
-  { name: 'پادکست دنیای اقتصاد', color: '#d946ef', kind: 'app' },
-  { name: 'آرشیو دیجیتال روزنامه', color: '#78716c', kind: 'data' },
-  { name: 'کمپین نمایشگاه رسانه', color: '#f59e0b', kind: 'ops' },
-  { name: 'سامانه تبلیغات و آگهی', color: '#6366f1', kind: 'data' },
-  { name: 'زیرساخت و امنیت', color: '#dc2626', kind: 'ops' },
+const PROJECTS: { aliases?: string[]; kind: Kind; name: string }[] = [
+  { name: 'اپ تلویزیون اکوایران', aliases: ['اپلیکیشن تلویزیون اکوایران'], kind: 'app' },
+  { name: 'باز طراحی سایت دنیای اقتصاد', kind: 'site' },
+  { name: 'باز طراحی سایت اقتصادنیوز', kind: 'site' },
+  { name: 'داشبورد تحلیل شبکه های اجتماعی', kind: 'data' },
+  { name: 'امور روزانه مدیریت تکنولوژی', kind: 'ops' },
+  { name: 'باز طراحی سوپر اپ دنیای اقتصاد', kind: 'app' },
+  { name: 'چی چند کجا', kind: 'app' },
+  { name: 'باز طراحی سایت انتشارات دنیای اقتصاد', kind: 'site' },
+  { name: 'باز طراحی سایت مرکز همایش ها', kind: 'site' },
+  { name: 'سامانه اشتراک و پرداخت', kind: 'data' },
+  { name: 'پادکست دنیای اقتصاد', kind: 'app' },
+  { name: 'آرشیو دیجیتال روزنامه', kind: 'data' },
+  { name: 'کمپین نمایشگاه رسانه', kind: 'ops' },
+  { name: 'سامانه تبلیغات و آگهی', kind: 'data' },
+  { name: 'زیرساخت و امنیت', kind: 'ops' },
 ]
 
 const COMMON = [
@@ -269,7 +269,6 @@ export const seedTaskban = async (payload: Payload): Promise<void> => {
           data: {
             workspace: workspace.id,
             name: spec.name,
-            color: spec.color,
             description: `پروژه «${spec.name}» — برنامه‌ریزی، اجرا و پیگیری کارهای تیم.`,
             members: [...members.values()],
           },

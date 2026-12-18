@@ -112,7 +112,7 @@ export const FilterBar: React.FC<{
             <button
               className={cn(
                 filterPill,
-                'border-transparent bg-transparent text-muted-foreground hover:bg-destructive/10 hover:text-destructive-foreground',
+                'border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
               data-shortcut="clear"
               onClick={onClear}

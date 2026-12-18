@@ -103,7 +103,7 @@ const FileTiles: React.FC<{
           {onRemove && (
             <button
               aria-label={t('card.attach.remove')}
-              className="absolute end-1 top-1 grid size-6 cursor-pointer place-items-center rounded-full bg-background/90 text-muted-foreground shadow hover:text-destructive"
+              className="absolute end-1 top-1 grid size-6 cursor-pointer place-items-center rounded-full bg-background/90 text-muted-foreground shadow hover:text-foreground"
               onClick={() => onRemove(f.id)}
               type="button"
             >
@@ -893,8 +893,22 @@ export const TaskComments: React.FC<{
               {sending ? (
                 <Loader2 aria-hidden className="size-4 animate-spin" />
               ) : (
-                <SendHorizontal aria-hidden className="size-4 rtl:-scale-x-100" />
+                <SendHorizontal aria-hidden className="size-4 rotate-[130deg] rtl:-scale-x-100" />
               )}
+            </button>
+            <button
+              aria-hidden={draft.body.length > 0}
+              aria-label={t('comments.attach')}
+              className={cn(
+                'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-all duration-200 hover:bg-muted hover:text-primary',
+                draft.body.length > 0 && 'pointer-events-none -mx-1 w-0 scale-75 opacity-0',
+              )}
+              onClick={() => fileInput.current?.click()}
+              tabIndex={draft.body.length > 0 ? -1 : 0}
+              title={t('comments.attach')}
+              type="button"
+            >
+              <Paperclip aria-hidden className="size-5" />
             </button>
             <input
               ref={fileInput}
@@ -926,17 +940,7 @@ export const TaskComments: React.FC<{
               value={draft.body}
             />
             <EmojiButton onPick={insertText} />
-            <button
-              aria-label={t('comments.attach')}
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
-              onClick={() => fileInput.current?.click()}
-              title={t('comments.attach')}
-              type="button"
-            >
-              <Paperclip aria-hidden className="size-5" />
-            </button>
           </div>
-          <p className="px-2 text-[0.65rem] text-muted-foreground/80">{t('comments.hint')}</p>
         </div>
       )}
       <Dialog onOpenChange={(open) => !open && !removing && setDeleting(null)} open={!!deleting}>

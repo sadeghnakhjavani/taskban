@@ -150,7 +150,7 @@ export const DueRangePicker: React.FC<{
                 key={d}
                 className={cn(
                   'py-1 text-[0.7rem] font-semibold text-muted-foreground',
-                  locale === 'fa' && i === 6 && 'text-rose-500/80',
+                  locale === 'fa' && i === 6 && 'text-destructive-foreground/80',
                 )}
               >
                 {d}
@@ -194,7 +194,7 @@ export const DueRangePicker: React.FC<{
             <button
               className={cn(
                 footButton,
-                'px-3 text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
+                'px-3 text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
               onClick={() => {
                 onChange(null)

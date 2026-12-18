@@ -12,9 +12,9 @@ export const DIFFICULTY_LABEL: Record<Exclude<Difficulty, ''>, MessageKey> = {
 }
 
 export const DIFFICULTY_CHIP: Record<Exclude<Difficulty, ''>, string> = {
-  easy: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
-  hard: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
-  medium: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
+  easy: 'bg-muted text-muted-foreground',
+  hard: 'bg-warning/12 text-warning-foreground',
+  medium: 'bg-muted text-foreground',
 }
 
 export const asDifficulty = (value: unknown): Difficulty =>

@@ -541,10 +541,10 @@ export const TimeGrid: React.FC<{
                 {isToday && (
                   <div
                     aria-hidden
-                    className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-red-500"
+                    className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-destructive"
                     style={{ top: (minutesOf(now) / 60) * hour - 1 }}
                   >
-                    <span className="absolute -start-1.5 -top-[5px] size-3 rounded-full bg-red-500" />
+                    <span className="absolute -start-1.5 -top-[5px] size-3 rounded-full bg-destructive" />
                   </div>
                 )}
               </div>
@@ -647,8 +647,8 @@ export const YearGrid: React.FC<{
 /** The red "now" line of the schedule. */
 const NowLine: React.FC<{ nowRef?: React.Ref<HTMLDivElement> }> = ({ nowRef }) => (
   <div aria-hidden className="relative h-0 py-px" ref={nowRef}>
-    <span className="absolute inset-x-0 top-0 h-0.5 bg-red-500" />
-    <span className="absolute -start-1.5 -top-[5px] size-3 rounded-full bg-red-500" />
+    <span className="absolute inset-x-0 top-0 h-0.5 bg-destructive" />
+    <span className="absolute -start-1.5 -top-[5px] size-3 rounded-full bg-destructive" />
   </div>
 )
 

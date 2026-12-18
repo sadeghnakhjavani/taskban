@@ -58,7 +58,7 @@ export const TrashButton: React.FC<{ id: number; kind: PersonalKind }> = ({ id, 
   return (
     <button
       aria-label={t('list.trash.move')}
-      className={cn(iconButton, 'hover:bg-destructive/10 hover:text-destructive')}
+      className={cn(iconButton, 'hover:bg-muted hover:text-foreground')}
       disabled={pending}
       onClick={() =>
         start(async () => {
@@ -108,7 +108,7 @@ export const TrashRowActions: React.FC<{ id: number; kind: PersonalKind }> = ({ 
       </button>
       <button
         aria-label={t('list.deleteForever')}
-        className={cn(iconButton, 'hover:bg-destructive/10 hover:text-destructive')}
+        className={cn(iconButton, 'hover:bg-muted hover:text-foreground')}
         disabled={pending}
         onClick={() => window.confirm(t('list.deleteForeverConfirm')) && run(() => deletePersonalForever(kind, id))}
         title={t('list.deleteForever')}
@@ -127,7 +127,7 @@ export const EmptyTrashButton: React.FC<{ kind: PersonalKind; workspaceId?: numb
   const [pending, start] = useTransition()
   return (
     <button
-      className="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-wait"
+      className="flex h-9 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium text-destructive transition-colors hover:bg-muted disabled:cursor-wait"
       disabled={pending}
       onClick={() =>
         window.confirm(t('list.trash.emptyConfirm')) &&

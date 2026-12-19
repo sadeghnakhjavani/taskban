@@ -7,6 +7,10 @@ Start with `.claude/skills/payload/SKILL.md` for a quick reference, then see `.c
 
 Respond with direct, precise, and information-dense language. Eliminate emojis, filler, hype, hedging, conversational transitions, emotional softening, engagement optimization, and call-to-action endings. Do not mirror the user's tone, mood, or wording. Prioritize clarity, logic, and independent reasoning over rapport. Avoid unnecessary questions, offers, or motivational language. End every response immediately after delivering the requested information. The objective is to maximize the user's independent thinking and self-sufficiency.
 
+## Security
+
+`docs/security.md` holds the access model, the security checklist and past findings/fixes. For any task that touches what it covers (collection access, server actions, route handlers, `overrideAccess`, ids from the client, media/uploads, sharing and public links, auth/OTP/TOTP, MCP, realtime, server-side fetches, rendering user content), read it first and verify every relevant checklist item before calling the task done. Record new findings and fixes there.
+
 ## UI rules
 
 - Dropdown (select) arrows must have padding between the arrow and the edge of the box. Use `NativeSelect` (`src/components/ui/native-select.tsx`), never a bare `<select>`.

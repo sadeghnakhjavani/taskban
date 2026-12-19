@@ -24,6 +24,7 @@ import * as migration_20261216_090000_remove_project_reminders from './20261216_
 import * as migration_20261216_120000_task_trash from './20261216_120000_task_trash';
 import * as migration_20261219_120000_task_pinned from './20261219_120000_task_pinned';
 import * as migration_20261219_130000_remove_project_color from './20261219_130000_remove_project_color';
+import * as migration_20261219_150000_media_scope from './20261219_150000_media_scope';
 
 export const migrations = [
   {
@@ -155,5 +156,10 @@ export const migrations = [
     up: migration_20261219_130000_remove_project_color.up,
     down: migration_20261219_130000_remove_project_color.down,
     name: '20261219_130000_remove_project_color',
+  },
+  {
+    up: migration_20261219_150000_media_scope.up,
+    down: migration_20261219_150000_media_scope.down,
+    name: '20261219_150000_media_scope',
   },
 ];

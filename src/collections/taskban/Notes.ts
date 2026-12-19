@@ -1,5 +1,7 @@
 import { APIError, type CollectionBeforeChangeHook, type CollectionConfig, type Field } from 'payload'
 
+import { guardMediaRefs, mediaFields } from '@/access/taskban/mediaAccess'
+
 import { canCreateNote } from '@/access/taskban/freePlan'
 import { isPanelUser, relId, sameId, userId } from '@/access/taskban/roles'
 import { ownerOnly, sharedRead, sharedUpdate } from '@/access/taskban/shares'
@@ -80,6 +82,7 @@ export const Notes: CollectionConfig = {
   },
   hooks: {
     beforeChange: [
+      guardMediaRefs([mediaFields.noteImages]),
       async (args) => {
         if (args.operation === 'create' && args.req.user && !(await canCreateNote(args.req)))
           throw new APIError('Note limit reached on the free plan.', 403)

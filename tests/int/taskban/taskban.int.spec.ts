@@ -305,16 +305,17 @@ describe('TaskBan: workspaces, projects, statuses and approvals', () => {
   })
 
   it('files: anyone adds; creator, assignees and admins rename or remove; removed files are deleted', async () => {
-    const file = (name: string) =>
+    // Each file is uploaded by the person who puts it on a card (only visible files can be attached).
+    const file = (name: string, by: User) =>
       payload.create({
         collection: 'media',
         data: { alt: name },
         file: { data: Buffer.from(name), mimetype: 'text/plain', name: `${name}.txt`, size: name.length },
-        overrideAccess: true,
+        ...asU(by),
       })
-    const f1 = await file('one')
-    const f2 = await file('two')
-    const f3 = await file('three')
+    const f1 = await file('one', memberB)
+    const f2 = await file('two', memberD)
+    const f3 = await file('three', memberB)
     const task = await mkTask(memberB, { title: 'with files', assignees: [memberC.id], attachments: [f1.id] })
 
     // memberD adds a file but cannot rename or remove existing ones.

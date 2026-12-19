@@ -9,6 +9,8 @@ import {
   type Where,
 } from 'payload'
 
+import { guardMediaRefs, mediaFields } from '@/access/taskban/mediaAccess'
+
 import { isUser, isPanelUser, userId, relId, sameId } from '@/access/taskban/roles'
 import {
   canWriteInProject,
@@ -272,6 +274,7 @@ export const Tasks: CollectionConfig = {
       taskIntegrity,
       taskDependencies,
       guardAttachments,
+      guardMediaRefs([mediaFields.attachments, mediaFields.cover]),
       cleanAttachmentNames,
       taskApproval,
       computeTaskProgress,

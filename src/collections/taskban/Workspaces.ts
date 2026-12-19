@@ -1,5 +1,7 @@
 import { APIError, type CollectionConfig, type Endpoint, type PayloadRequest } from 'payload'
 
+import { guardMediaRefs, mediaFields } from '@/access/taskban/mediaAccess'
+
 import { canCreateWorkspace } from '@/access/taskban/freePlan'
 import { NONE } from '@/access/taskban/projectAccess'
 import { isPanelUser, isUser, relId, userId } from '@/access/taskban/roles'
@@ -148,6 +150,7 @@ export const Workspaces: CollectionConfig = {
   endpoints: [transferOwnership, leave],
   hooks: {
     beforeChange: [
+      guardMediaRefs([mediaFields.logo]),
       async ({ context, data, operation, originalDoc, req }) => {
         const uid = userId(req.user)
         if (operation === 'create') {

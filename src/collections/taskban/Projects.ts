@@ -1,5 +1,7 @@
 import { APIError, type CollectionConfig, type Endpoint, type PayloadRequest, type Where } from 'payload'
 
+import { guardMediaRefs, mediaFields } from '@/access/taskban/mediaAccess'
+
 import { canCreateProject } from '@/access/taskban/freePlan'
 import { isPanelUser, isUser, relId, userId } from '@/access/taskban/roles'
 import { logActivityAfterChange } from '@/hooks/taskban/logActivity'
@@ -142,6 +144,7 @@ export const Projects: CollectionConfig = {
       },
     ],
     beforeChange: [
+      guardMediaRefs([mediaFields.avatar]),
       async ({ data, operation, originalDoc, req, context }) => {
         if (operation === 'create') {
           // New projects land in the creator's active workspace unless one is given.

@@ -1,5 +1,7 @@
 import { APIError, type CollectionConfig, type Where } from 'payload'
 
+import { guardMediaRefs, mediaFields } from '@/access/taskban/mediaAccess'
+
 import { isUser, isPanelUser, userId, relId, sameId } from '@/access/taskban/roles'
 import {
   canWriteInProject,
@@ -60,6 +62,7 @@ export const Comments: CollectionConfig = {
   },
   hooks: {
     beforeChange: [
+      guardMediaRefs([mediaFields.attachments]),
       setCreatedBy('author'),
       async ({ context, data, operation, originalDoc, req }) => {
         // `moveTask` re-homes a moved card's comments: the project is read again from the card.

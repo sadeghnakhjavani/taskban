@@ -13,11 +13,25 @@
     },
     "shadcn": {
       "command": "npx",
-      "args": ["-y", "shadcn@latest", "mcp"]
+      "args": [
+        "-y",
+        "shadcn@latest",
+        "mcp"
+      ]
     },
     "next-devtools": {
       "command": "npx",
-      "args": ["-y", "next-devtools-mcp@latest"]
+      "args": [
+        "-y",
+        "next-devtools-mcp@latest"
+      ]
+    },
+    "taskban": {
+      "type": "http",
+      "url": "https://taskban.aban.dev/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${TASKBAN_MCP_KEY}"
+      }
     }
   }
 }

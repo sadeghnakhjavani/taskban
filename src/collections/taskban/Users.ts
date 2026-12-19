@@ -1,5 +1,7 @@
 import { APIError, type CollectionAfterChangeHook, type CollectionConfig, type FieldHook } from 'payload'
 
+import { guardMediaRefs, mediaFields } from '@/access/taskban/mediaAccess'
+
 import { colleagueIds } from '@/access/taskban/projectAccess'
 import { isPanelUser, isUser, relId, userId } from '@/access/taskban/roles'
 import { roleInWorkspace } from '@/access/taskban/workspaceAccess'
@@ -85,6 +87,7 @@ export const Users: CollectionConfig = {
   },
   hooks: {
     beforeChange: [
+      guardMediaRefs([mediaFields.avatar]),
       ({ context, data, operation }) => {
         // Self-registered (and invited) people start on the free plan.
         if (operation === 'create' && context?.selfRegistration) data.plan = 'free'

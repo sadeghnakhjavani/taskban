@@ -9,7 +9,9 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 import { adminOnly } from '@/access/adminOnly'
+import { mediaRead, stampMedia } from '@/access/taskban/mediaAccess'
 import { canUseApp } from '@/access/taskban/projectAccess'
+import { isPanelUser } from '@/access/taskban/roles'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -23,10 +25,30 @@ export const Media: CollectionConfig = {
     // TaskBan users upload attachments/avatars (and workspace logos).
     create: async (args) => Boolean(adminOnly(args)) || canUseApp(args.req),
     delete: adminOnly,
-    read: () => true,
+    // Private by default: see `MediaScope` in mediaAccess.ts.
+    read: mediaRead,
     update: adminOnly,
   },
+  hooks: {
+    beforeChange: [stampMedia],
+  },
   fields: [
+    /** Who uploaded it (a TaskBan user); set on upload, never by the caller. */
+    {
+      name: 'uploadedBy',
+      type: 'relationship',
+      relationTo: 'users',
+      index: true,
+      admin: { readOnly: true },
+    },
+    {
+      name: 'scope',
+      type: 'select',
+      defaultValue: 'private',
+      index: true,
+      options: ['private', 'profile', 'public'],
+      access: { create: ({ req }) => isPanelUser(req.user), update: ({ req }) => isPanelUser(req.user) },
+    },
     {
       name: 'alt',
       type: 'text',

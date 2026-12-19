@@ -1073,9 +1073,8 @@ const reminderTools: ToolDef[] = [
     name: 'list_reminders',
     resource: 'reminders',
     run: async (args, ctx) => {
-      const projects = args.projectId ? [await ctx.scope.project(args.projectId)] : await ctx.scope.projects()
-      if (!projects.length) return { result: paged({ docs: [], totalDocs: 0 }, []) }
-      const and: Where[] = [{ project: { in: projects.map((p) => p.id) } }]
+      // Personal reminders only: the caller's own, never holidays or other people's (a panel user can read all).
+      const and: Where[] = [{ kind: { equals: 'reminder' } }, { createdBy: { equals: ctx.caller.user.id } }]
       if (args.from) and.push({ start: { greater_than_equal: iso(args.from) } })
       if (args.to) and.push({ start: { less_than_equal: iso(args.to) } })
       const res = await ctx.payload.find({

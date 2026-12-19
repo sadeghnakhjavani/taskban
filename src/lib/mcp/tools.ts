@@ -346,7 +346,9 @@ const taskTools: ToolDef[] = [
     name: 'list_tasks',
     resource: 'tasks',
     run: async (args, ctx) => {
-      const and: Where[] = [{ kind: { equals: 'reminder' } }]
+      const projects = args.projectId ? [await ctx.scope.project(args.projectId)] : await ctx.scope.projects()
+      if (!projects.length) return { result: paged({ docs: [], totalDocs: 0 }, []) }
+      const and: Where[] = [{ project: { in: projects.map((p) => p.id) } }]
       if (!args.includeArchived) and.push({ archived: { not_equals: true } })
       if (args.status) and.push({ status: { equals: args.status } })
       if (args.assignedToMe) and.push({ assignees: { in: [ctx.caller.user.id] } })
